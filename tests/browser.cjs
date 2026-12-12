@@ -1,0 +1,17 @@
+const fs=require('fs'),path=require('path'),assert=require('assert/strict');
+const {chromium}=require(process.env.ORBIT_PLAYWRIGHT_PATH||process.env.USERPROFILE+'/AppData/Local/Temp/orbit-browser-check/node_modules/playwright-core');
+const project=JSON.parse(fs.readFileSync('.vercel/project.json.fixture','utf8'));
+async function download(page,button){const waiting=page.waitForEvent('download');await button.click();const file=await waiting;return {name:file.suggestedFilename(),data:fs.readFileSync(await file.path())}}
+(async()=>{const browser=await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshader']});try{for(const width of [1400,900]){
+ const page=await browser.newPage({viewport:{width,height:1000}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.addInitScript(project=>localStorage.setItem('mebel3d.workspace.2',JSON.stringify({tabs:[{project,dirty:false}],index:0})),project);
+ await page.route('**/*',route=>{const url=new URL(route.request().url());if(url.hostname!=='mebel.test')return route.abort();const file=path.join('dist',url.pathname==='/'?'index.html':url.pathname);return route.fulfill({path:file,contentType:({'.html':'text/html','.js':'application/javascript','.css':'text/css','.png':'image/png','.webp':'image/webp','.ico':'image/x-icon'})[path.extname(file)]})});
+ await page.goto('https://mebel.test');await page.locator('[data-mode="giblab"]').click();await page.getByRole('button',{name:'GibLab .project yuklash'}).waitFor();
+ const exported=await download(page,page.getByRole('button',{name:'GibLab .project yuklash'}));assert(exported.name.endsWith('.project'));
+ const xml=await page.evaluate(text=>{const doc=new DOMParser().parseFromString(text,'application/xml');return {error:!!doc.querySelector('parsererror'),parts:doc.querySelectorAll('good[typeId="product"] > part').length,operations:doc.querySelectorAll('operation[typeId="CS"]').length}},exported.data.toString());assert(!xml.error&&xml.parts>20&&xml.operations>0);
+ await page.locator('[data-mode="nesting"]').click();await page.locator('.rp-cut-thumb').first().waitFor();await page.getByRole('button',{name:'Guillotine · rasmga mos kesish'}).click();assert(await page.locator('.rp-cut-thumb').count()>1);await page.locator('.rp-cut-thumb').nth(1).click();assert((await page.locator('.rp-cut-main h3').textContent()).startsWith('2-list'));assert(await page.locator('.rp-cut-main svg rect[fill="#ffab00"]').count()>0);
+ await page.screenshot({path:`.vercel/online-raskroy-${width}.png`,fullPage:true});
+ await page.locator('[data-mode="estimate"]').click();const zip=await download(page,page.getByRole('button',{name:'Ishlab chiqarish ZIP',exact:true}));assert(zip.name.endsWith('.zip'));assert(zip.data.includes(Buffer.from('giblab.project')));assert(!zip.data.includes(Buffer.from('giblab.csv')));
+ await page.getByRole('button',{name:'Bulut / fayl',exact:true}).click();await page.getByRole('heading',{name:'Bulutdagi loyihalar'}).waitFor();const m3d=await download(page,page.getByRole('button',{name:'.m3d nusxasini yuklab olish'}));const restored=JSON.parse(m3d.data.toString());assert.equal(restored.modules.length,10);assert.equal(restored.settings.algorithm,'guillotine');assert.deepEqual(errors,[]);
+ console.log('PASS',width,'real app: .project download, XML structure, guillotine, sheet navigation, orange dimensioned map, production ZIP, browser/cloud file dialog and .m3d save');await page.close();
+}}finally{await browser.close()}})().catch(error=>{console.error(error);process.exit(1)});
