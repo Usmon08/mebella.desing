@@ -1,3 +1,4 @@
+import './production-regressions.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {nestParts} from '../src/core/nestingEngine.js';
