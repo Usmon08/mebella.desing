@@ -9,11 +9,12 @@ const literalText = value => typeof value === 'string' && /^\s*[=+@-]/.test(valu
 export function gibRows(parts, materials) {
   return parts.map(part => {
     const material = materials.get(part.material);
-    const turns = material?.grain && part.grainAxis === 'y';
+    const grain = part.grain ?? material?.grain;
+    const turns = grain && part.grainAxis === 'y';
     // For a lengthwise-grain import, rotate the blank and all four band labels together.
     const sides = turns ? ['left', 'right', 'bottom', 'top'] : rectangularEdgeSides;
     return [part.code || part.id, part.moduleName + ' / ' + part.name, turns ? part.h : part.w,
-      turns ? part.w : part.h, 1, material?.grain ? 1 : 0, ...sides.map(side=>edgeThicknessAt(part,side)), material?.name || part.material];
+      turns ? part.w : part.h, 1, grain ? 1 : 0, ...sides.map(side=>edgeThicknessAt(part,side)), material?.name || part.material];
   });
 }
 export function compactRows(rows) {
