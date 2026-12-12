@@ -21,7 +21,7 @@ export const blankPanelTemplate = {
 };
 
 export const defaultSettings = {
-  kitchenStyle:'handles', kerf:4, margin:10, algorithm:'maxrects', allowRotation:true, gap:2,
+  kitchenStyle:'handles', kerf:4, margin:10, algorithm:'guillotine', allowRotation:true, gap:2,
   edgePrice:4500, edgeWaste:5, laborBasis:'module', labor:180000, laborPerM2:95000, delivery:250000, extra:0, markup:15,
 };
 
