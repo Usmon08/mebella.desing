@@ -1,3 +1,4 @@
+import {gibProject} from './gibProject.js';
 import {holesByPart} from '../core/partQr.js';
 import {partLabel,replacementCard} from './productionPrint.js';
 import {assemblyCard} from './assemblyCard.js';
@@ -128,28 +129,19 @@ function drillingPanel(project,a,api,state) {
   return [el('div','rp-controls',field('Detal',picker),field('SVG masshtabi',scale)),area];
 }
 function gibPanel(project,a,api,state) {
-  const materials = materialMap(a);
-  const rows = gibRows(a.parts,materials);
-  const matPick = select([['','Barcha materiallar'],...[...new Set(a.parts.map(p => p.material))].map(id => [id,matName(materials,id)])],state.gibMaterial || '');
-  const sep = select([[';','Nuqtali vergul (;)'],[',','Vergul (,)'],['\t','Tabulyatsiya']],state.gibSep || ';');
-  const layout = select([['full','Kod va material · 11 ustun'],['compact','Ixcham · 9 ustun']],state.gibLayout || 'full');
-  const content = el('div','');
-  const update = () => {
-    Object.assign(state,{gibMaterial:matPick.value,gibSep:sep.value,gibLayout:layout.value});
-    const compact = layout.value === 'compact';
-    const subset = rows.filter((row,i) => !matPick.value || a.parts[i].material === matPick.value);
-    const exportBtn = saveButton('GibLab CSV yuklash',api,() => safeName(project.name)+'_giblab.csv',() => gibCSV(subset,sep.value,compact),true);
-    exportBtn.disabled = subset.length === 0;
-    const display = compact ? compactRows(subset) : subset;
-    content.replaceChildren(el('div','rp-actions',exportBtn,el('span','rp-caption',n(subset.length)+' qator · UTF-8 BOM')),
-      note('Har qator bitta zagotovka. Tola bo‘ylama yo‘nalishda beriladi. Kromka qalinligi millimetrda, 0 — qoplamasiz tomon.'),
-      ...(a.parts.some(part=>part.outlineEdgeKeys)
-        ? [note('L-shaklli detallarning ichki qirralari Excel faylidagi Detallar varag‘ida I1 va I2 ustunlarida ko‘rsatiladi.')] : []),
-      subset.length ? table(compact ? compactHeaders : gibHeaders,display) : empty('Eksport uchun detallar yo‘q.'));
+  const materials=materialMap(a),picker=select([['','Barcha materiallar'],...[...new Set(a.parts.map(p=>p.material))].map(id=>[id,matName(materials,id)])],state.gibMaterial||'');
+  const content=el('div','');
+  const update=()=>{
+    state.gibMaterial=picker.value;
+    const parts=a.parts.filter(p=>!picker.value||p.material===picker.value),rows=gibRows(parts,materials);
+    const download=saveButton('GibLab .project yuklash',api,()=>safeName(project.name)+'_giblab.project',()=>gibProject(project,a,picker.value),true);
+    download.disabled=!parts.length;
+    content.replaceChildren(el('div','rp-actions',download,el('span','rp-caption',parts.length+' detal · XML .project')),
+      note('GibLab loyiha fayli: detallar, materiallar, list o‘lchamlari, tola yo‘nalishi, arra izi va kromka operatsiyalari. GibLab ichida raskroyni hisoblash mumkin.'),
+      ...(parts.some(p=>p.outlineEdgeKeys)?[note('L-shaklli detallar tashqi to‘rtburchak zagotovka bilan eksport qilinadi. Kontur va ichki ishlovlar ishlab chiqarish ZIPidagi DXFda saqlanadi.')]:[]),
+      parts.length?table(gibHeaders,rows):empty('Eksport uchun detallar yo‘q.'));
   };
-  matPick.onchange = sep.onchange = layout.onchange = update;
-  update();
-  return [el('div','rp-controls',field('Import shabloni',layout),field('Ajratgich',sep),field('Material',matPick)),content];
+  picker.onchange=update;update();return [el('div','rp-controls',field('Material',picker)),content];
 }
 export function renderReport(container,mode,project,analysis,api) {
   const a = analysis;
@@ -159,7 +151,7 @@ export function renderReport(container,mode,project,analysis,api) {
   const modes = {
     parts: () => partsPanel(project,a,api),
     drilling: () => drillingPanel(project,a,api,state),
-    nesting: () => nestingPanel(project,a,api),
+    nesting: () => nestingPanel(project,a,api,state),
     estimate: () => estimatePanel(project,a,api),
     giblab: () => gibPanel(project,a,api,state),
     worktop: () => worktopPanel(project,a,api,printCurrent)

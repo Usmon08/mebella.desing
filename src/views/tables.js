@@ -63,7 +63,7 @@ export function unplacedBlock(a, materials) {
   return el('div', 'rp-alert', el('strong', '', 'Listga sig‘magan detallar · ' + a.unplaced.length),
     table(['Detal kodi','Modul', 'Detal', 'Material', 'O‘lcham, mm'], a.unplaced.map(p => [p.code,p.moduleName, p.name, matName(materials, p.material), dimensions(p.w, p.h)])));
 }
-export function nestingPanel(project, a, api) {
+export function nestingPanel(project, a, api, state={}) {
   const settings = a.settings || project.settings;
   const mats = materialMap(a), partLookup = new Map(a.parts.map(p => [p.id, p]));
   const kerf = numeric(settings.kerf, 0, 20), margin = numeric(settings.margin, 0, 100);
@@ -83,10 +83,23 @@ export function nestingPanel(project, a, api) {
       allowRotation: rotate.querySelector('input').checked, sheetW: width.value === '' ? null : width.valueAsNumber,
       sheetH: height.value === '' ? null : height.valueAsNumber });
   };
+  const main=el('div','rp-cut-main'),rail=el('div','rp-cut-rail'),buttons=[];
+  const draw=index=>{
+    const sheet=a.sheets[index];if(!sheet)return;
+    state.sheetId=sheet.id;
+    main.replaceChildren(sheetCard(sheet,mats,partLookup,settings));
+    buttons.forEach((b,i)=>{b.classList.toggle('active',i===index);b.setAttribute('aria-pressed',String(i===index))});
+  };
+  a.sheets.forEach((sheet,index)=>{
+    const thumb=button('',()=>draw(index));thumb.classList.add('rp-cut-thumb');thumb.setAttribute('aria-label',sheet.number+'-listni ochish');
+    thumb.append(sheetDrawing(sheet,0),el('span','',sheet.number+' · '+dimensions(sheet.w,sheet.h)+' · '+sheet.items.length+' detal'));
+    buttons.push(thumb);rail.append(thumb);
+  });
+  draw(Math.max(0,a.sheets.findIndex(s=>s.id===state.sheetId)));
   return [summary([['Listlar', a.sheets.length], ['Joylangan', a.sheets.reduce((s,b) => s + b.items.length, 0)], ['Qoldiq', n(a.totals.wastePct) + '%']]),
-    button('Qoldiq plitalar ombori',api.inventory),
+    el('div','rp-actions',button('Qoldiq plitalar ombori',api.inventory),button('Guillotine · rasmga mos kesish',()=>api.changeSettings({algorithm:'guillotine'}))),
     el('details', 'rp-details rp-formbox', el('summary', '', 'Kesish sozlamalari'), form),
-    unplacedBlock(a, mats), a.sheets.length ? el('div','rp-sheets', a.sheets.map(s => sheetCard(s, mats, partLookup, settings))) : empty('Joylangan listlar yo‘q.')];
+    unplacedBlock(a, mats), a.sheets.length ? el('div','rp-cut-workspace',main,rail) : empty('Joylangan listlar yo‘q.')];
 }
 export function costRows(a) {
   const t = a.totals;

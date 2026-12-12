@@ -37,11 +37,11 @@ export function sheetSize(mat,settings) {
   const standard=mat.type!=='Stoleshnitsa' && mat.type!=='Shisha';
   return {w: Number(standard && settings.sheetW) || mat.w, h:Number(standard && settings.sheetH) || mat.h};
 }
-export function nestParts(parts,stock,settings,offcuts=[]) {
+function nestOnce(parts,stock,settings,offcuts,compare) {
   const available=[...offcuts].sort((a,b)=>a.w*a.h-b.w*b.h);
   const kerf=Math.max(0,+settings.kerf || 0), margin=Math.max(0,+settings.margin || 0);
   const bins=new Map(), sheets=[], unplaced=[];
-  for(const p of [...parts].sort((a,b)=>Math.max(b.w,b.h)-Math.max(a.w,a.h) || b.w*b.h-a.w*a.h)) {
+  for(const p of [...parts].sort(compare)) {
     const mat=stock.get(p.material);
     if (!mat) {unplaced.push({...p,reason:'Material katalogda yo‘q'});continue;}
     let {w,h}=sheetSize(mat,settings);
@@ -86,4 +86,17 @@ export function nestParts(parts,stock,settings,offcuts=[]) {
   }
   sheets.forEach(s=>{s.wastePct=100*(1-s.usedArea/(s.w*s.h/1e6));});
   return {sheets,unplaced};
+}
+
+export function nestParts(parts,stock,settings,offcuts=[]) {
+  // Deterministic multi-start: a single longest-side order often wastes an extra sheet.
+  const longest=(a,b)=>Math.max(b.w,b.h)-Math.max(a.w,a.h)||b.w*b.h-a.w*a.h;
+  const sorts=[longest,(a,b)=>b.w*b.h-a.w*a.h||longest(a,b),
+    (a,b)=>b.h-a.h||b.w-a.w,(a,b)=>b.w-a.w||b.h-a.h,
+    (a,b)=>Math.min(b.w,b.h)-Math.min(a.w,a.h)||longest(a,b)];
+  // Bound interactive work on very large jobs.
+  const candidates=sorts.slice(0,parts.length>600?2:5).map(compare=>nestOnce(parts,stock,settings,offcuts,compare));
+  const score=result=>[result.unplaced.length,result.sheets.filter(s=>!s.offcutId&&!s.pricedByArea).length,
+    result.sheets.reduce((sum,s)=>sum+s.w*s.h,0),result.sheets.length];
+  return candidates.reduce((best,current)=>{const a=score(best),b=score(current);for(let i=0;i<a.length;i++){if(a[i]!==b[i])return b[i]<a[i]?current:best}return best});
 }

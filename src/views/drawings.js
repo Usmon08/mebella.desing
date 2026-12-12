@@ -87,9 +87,15 @@ export function sheetDrawing(sheet, margin) {
     const group = svgEl('g', {});
     const code=item.code || partCode(item.partId);
     group.append(svgEl('title', {}, [code, item.partName, dimensions(item.w, item.h), item.rotated ? '90°' : '0°'].join(' · ')),
-      svgEl('rect', { x: item.x, y: item.y, width: item.w, height: item.h, fill: sheetColors[i % sheetColors.length], stroke: ink, 'stroke-width': unit * .65 }));
+      svgEl('rect', { x: item.x, y: item.y, width: item.w, height: item.h, fill: '#ffab00', stroke: ink, 'stroke-width': unit * .65 }));
     const font = Math.min(unit*13,item.h*.53,item.w*1.62/code.length);
     if(font>0)group.append(label(item.x+item.w/2,item.y+item.h/2+font*.33,code,font,{'font-weight':600}));
+      const size=Math.min(unit*9,item.w*.18,item.h*.19);
+      if(size>=unit*2){
+        group.append(label(item.x+unit*2,item.y+item.h-unit*2,n(item.w),size,{'text-anchor':'start','font-weight':600}));
+        const tx=item.x+item.w-unit*2,ty=item.y+unit*2;
+        group.append(label(tx,ty,n(item.h),size,{'text-anchor':'end','dominant-baseline':'hanging','font-weight':600}));
+      }
     svg.append(group);
   });
   measures(svg, sheet.w, sheet.h, unit);
