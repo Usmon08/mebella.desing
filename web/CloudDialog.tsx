@@ -12,6 +12,9 @@ export function CloudDialog({close,importFile,downloadFile,onOpen}:Props){
   const [loading,setLoading]=useState(Boolean(account))
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
+  const [notice,setNotice]=useState('')
+  const [register,setRegister]=useState(false)
+  const [email,setEmail]=useState('')
   useEffect(()=>{
     if(!account)return
     let live=true
@@ -26,6 +29,37 @@ export function CloudDialog({close,importFile,downloadFile,onOpen}:Props){
     try {await action()}
     catch (reason:any) {setError(reason?.message||'Amal bajarilmadi.')}
     finally {setBusy(false)}
+  }
+
+  async function submitAuth(fields:FormData){
+    if(!cloud)return
+    const address=email.trim()
+    const password=String(fields.get('password'))
+    if(register){
+      if(password!==fields.get('confirmPassword'))throw Error('Parollar bir xil bo‘lishi kerak.')
+      const {data,error}=await cloud.auth.signUp({
+        email:address,password,
+        options:{emailRedirectTo:new URL('/',location.origin).href}
+      })
+      if(error){
+        if(error.code==='weak_password')throw Error('Uzunroq yoki murakkabroq parol tanlang.')
+        if(error.status===429)throw Error('So‘rovlar soni chegaraga yetdi. Birozdan keyin qayta urinib ko‘ring.')
+        if(error.code==='email_address_not_authorized'||error.code==='over_email_send_rate_limit'){
+          throw Error('Tasdiqlash xatini yuborib bo‘lmadi. Administrator bilan bog‘laning.')
+        }
+        throw Error('Ro‘yxatdan o‘tib bo‘lmadi. Email manzilini tekshiring yoki keyinroq qayta urinib ko‘ring.')
+      }
+      if(!data.session){
+        setRegister(false)
+        setNotice('Emailingizdagi tasdiqlash havolasini oching. Hisobni tasdiqlagach, email va parolingiz bilan kiring.')
+        return
+      }
+    }else{
+      const {error}=await cloud.auth.signInWithPassword({email:address,password})
+      if(error?.code==='email_not_confirmed')throw Error('Avval emailingizdagi havola orqali hisobni tasdiqlang.')
+      if(error)throw Error('Hisobga kirib bo‘lmadi. Email va parolni tekshiring.')
+    }
+    location.reload()
   }
 
   return <div className="scrim"><section className="dialog web-cloud-dialog" role="dialog" aria-modal="true" aria-labelledby="cloud-title">
@@ -48,19 +82,27 @@ export function CloudDialog({close,importFile,downloadFile,onOpen}:Props){
               onClick={()=>void run(async()=>onOpen(await loadProject(row.id)))}>
               <span>{row.name}<small>{new Date(row.updated_at).toLocaleString('uz-UZ')}</small></span><span>Ochish</span>
             </button>)}</div>}
-        </> : <form className="cloud-form" onSubmit={event=>{
-          event.preventDefault()
-          const fields=new FormData(event.currentTarget)
-          void run(async()=>{
-            const {error}=await cloud.auth.signInWithPassword({email:String(fields.get('email')).trim(),password:String(fields.get('password'))})
-            if(error)throw Error('Hisobga kirib bo‘lmadi. Email va parolni tekshiring.')
-            location.reload()
-          })
-        }}>
-          <label>Email<input type="email" name="email" autoComplete="username" required /></label>
-          <label>Parol<input type="password" name="password" autoComplete="current-password" required /></label>
-          <button className="primary" disabled={busy}>Hisobga kirish</button>
-        </form>}
+        </> : <>
+          {notice&&<p role="status" className="share-message">{notice}</p>}
+          <form key={register?'register':'login'} className="cloud-form" onSubmit={event=>{
+            event.preventDefault()
+            const fields=new FormData(event.currentTarget)
+            setNotice('')
+            void run(()=>submitAuth(fields))
+          }}>
+            <label>Email<input type="email" name="email" autoComplete="username" value={email} onChange={event=>setEmail(event.target.value)} disabled={busy} required /></label>
+            <label>{register?'Parol (kamida 8 belgi)':'Parol'}<input type="password" name="password" autoComplete={register?'new-password':'current-password'} minLength={register?8:undefined} disabled={busy} required /></label>
+            {register&&<label>Parolni takrorlang<input type="password" name="confirmPassword" autoComplete="new-password" minLength={8} disabled={busy} required /></label>}
+            <div className="cloud-auth-actions">
+              <button className="primary" type="submit" disabled={busy}>{register?'Hisob yaratish':'Hisobga kirish'}</button>
+              <button className="outline" type="button" disabled={busy} onClick={()=>{
+                setRegister(!register)
+                setError('')
+                setNotice('')
+              }}>{register?'Kirishga qaytish':'Ro‘yxatdan o‘tish'}</button>
+            </div>
+          </form>
+        </>}
       {error&&<p role="alert" className="share-error">{error}</p>}
     </div>
   </section></div>

@@ -4,7 +4,7 @@ declare const __SUPABASE_URL__: string
 declare const __SUPABASE_KEY__: string
 
 export const cloud = __SUPABASE_URL__ ? createClient(__SUPABASE_URL__,__SUPABASE_KEY__,{
-  auth:{detectSessionInUrl:false}
+  auth:{flowType:'pkce'}
 }) : null
 const table = 'mebella_projects'
 const tokenFields = 'id, revision, name, owner_id'
