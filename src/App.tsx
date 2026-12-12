@@ -272,7 +272,7 @@ function App(){
   'Tahrirlash':[['Qaytarish','undo','Ctrl+Z'],['Takrorlash','redo','Ctrl+Y'],['Modul detallarini siljitish','editParts'],['Guruhlab tahrirlash','batch'],['Nusxa olish','copy','Ctrl+D'],['90° burish','rotate'],['Qatorni tekislash','align'],['Modullarni devorga moslash','wall'],['O‘chirish','delete','Del']],
   'Ko‘rinish':[['Sahnaga sig‘dirish','fit'],['O‘lcham chiziqlari','dims'],['Kataklar','grid'],['Magnit bog‘lash','snap'],['Xona o‘lchamlari','settings'],['Boshqaruv tugmalari','help']],
   'Hisob-kitob':[['Montaj tekshiruvi','installation'],['Ishlab chiqarish tekshiruvi','review'],['Qoldiq plitalar ombori','inventory'],['Furnitura qoldig‘i','hardwareStock'],['Detallar jadvali','parts'],['Presadka','drilling'],['Raskroy xaritasi','nesting'],['Stoleshnitsa','worktop'],['Loyiha smetasi','estimate']],
-  'Eksport':[['Mijozga 3D yuborish','shareCustomer'],['GibLab CSV','giblab'],['Teshiklar DXF','drilling'],['Smeta va ishlab chiqarish paketi','estimate'],['A4 loyiha hisoboti','print'],['Yig‘ish kartasi PDF','assembly'],['Detal etiketkalari','partLabels'],['Detalni qayta ishlab chiqarish','remake']]
+  'Eksport':[['Mijozga 3D yuborish','shareCustomer'],['GibLab .project','giblab'],['Teshiklar DXF','drilling'],['Smeta va ishlab chiqarish paketi','estimate'],['A4 loyiha hisoboti','print'],['Yig‘ish kartasi PDF','assembly'],['Detal etiketkalari','partLabels'],['Detalni qayta ishlab chiqarish','remake']]
  }
  actions.current={edit,select,update,updatePart,openPartEditor,exitPartEditor,mode:switchMode,toast,fail,commands}
  useLayoutEffect(()=>{
