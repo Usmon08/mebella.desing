@@ -1,0 +1,29 @@
+.part-inspector .part-explode {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #e8d8bb;
+  font-size: 12px;
+}
+.part-explode input {accent-color: #ecba65}
+.part-choice {display: grid; gap: 6px; font-size: 12px}
+.part-choice select {width: 100%; color: var(--light)}
+.part-measure,.part-help {color: var(--muted); font-size: 11px}
+.part-inspector .part-reset {margin-top: 6px; font-size: 11px}
+.part-help {padding: 9px 0 14px}
+.part-inspector .part-close {justify-content: flex-start; align-items: center; gap: 7px}
+.part-edge-heading {display: flex; align-items: baseline; justify-content: space-between; gap: 8px}
+.part-edge-heading small {color: #efd0a2; font-size: 11px; white-space: nowrap}
+.part-edge-grid {display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px 8px}
+.part-edge-choice {display: grid; gap: 3px; min-width: 0; color: var(--muted); font-size: 10px}
+.part-edge-choice b {color: #e9c186; font-weight: 600}
+.part-edge-choice select {width: 100%; padding: 4px 5px; font-size: 11px}
+.rp-part-link.rp-module-link {font-weight: 650; color: var(--light)}
+.toolbar:has(.add-panel-btn) {overflow-x: auto}
+.toolbar .add-panel-btn {
+  flex: 0 0 auto;
+  border: 1px solid #685236;
+  color: #f3c981;
+}
+.toolbar .add-panel-btn span {display: inline}
+.toolbar .add-panel-btn:hover {background: #342c22}

@@ -1,0 +1,290 @@
+import {hasUpperCabinetJoint} from './upperCabinet.js';
+import {doorHingeSide} from './doorOpening.js';
+import {partCode} from './partCode.js';
+import {isLowerCabinet, LOWER_CABINET_WALL_GAP} from './lowerCabinet.js';
+import { effectiveCatalog, materials } from './catalog.js';
+import { edgeBand, edgeLengthM, edgeSegments, partEdgeBands } from './edgebandEngine.js';
+import { attachCutouts } from './worktops.js';
+import { partAxes, partOffset } from './partPositions.js';
+
+import { applyKitchenStyle, kitchenStyle } from './kitchenStyle.js';
+
+const round = n => Math.round(n * 100) / 100;
+const DOOR_CLEARANCE = 3;
+const DOOR_REVEAL = DOOR_CLEARANCE / 2;
+const appliance = new Set(['fridge','dishwasher','builtInOven']);
+export const isAppliance = m => appliance.has(m.kind);
+
+/** The local origin is the module's lower left rear corner. Each panel also has its
+ * own 2D cut plane. For XY, XZ and ZY its first two named axes are cut W and H.
+ * For profiles, outline vertices are expressed in those same cut coordinates. */
+export function partsForModule(m, project = {}, materialMap = null) {
+  const stock = materialMap || effectiveCatalog(materials, project.materials);
+  const panels=applyKitchenStyle(buildPanels(m, project, stock),m,project);
+  if(kitchenStyle(m,project)==='gola')for(const p of panels)p.edgeM=edgeLengthM(p);
+  return panels.flatMap(p=>{
+    if(m.facadeStyle==='facadeless' && ['door','drawerFront','filler'].includes(p.role))return [];
+    p.legacyName=legacyName(p,m);
+    const ov=(Array.isArray(m.overrides)?m.overrides:[]).find(o=>o && (o.partId===p.id || o.key===p.legacyName || o.key===p.name || o.key===p.id));
+    if(ov?.removed) return [];
+    if(ov) {
+      const [a,b,c]=p.plane==='xy'?['sx','sy','sz']:p.plane==='xz'?['sx','sz','sy']:['sz','sy','sx'];
+      const ow=p.w,oh=p.h;
+      if(Number.isFinite(+ov.w)&&+ov.w>0&&+ov.w<=15000) p[a]=p.w=+ov.w;
+      if(Number.isFinite(+ov.h)&&+ov.h>0&&+ov.h<=15000) p[b]=p.h=+ov.h;
+      if(p.outline) p.outline=p.outline.map(([x,y])=>[x*p.w/ow,y*p.h/oh]);
+      if(stock.has(ov.material)) {
+        const mat=stock.get(ov.material);
+        p.material=mat.id;p[c]=p.t=mat.thickness;p.grain=mat.grain;
+      }
+      if(ov.edge!=null && Number.isFinite(+ov.edge)) p.edgeM=Math.max(0,+ov.edge);
+      else p.edgeM=edgeLengthM(p);
+      p.overridden=true;
+    }
+    const offset=partOffset(m,p.id);
+    if (partAxes.some(axis=>offset[axis]!==0)) {
+      for (const axis of partAxes) p[axis]=round(p[axis]+offset[axis]);
+      p.overridden=true;
+    }
+    const bandOverrides=partEdgeBands(m,p.id);
+    if(Object.keys(bandOverrides).length){
+      for(const {side} of edgeSegments(p))if(bandOverrides[side]!=null)p.edges[side]=bandOverrides[side];
+      p.edgeM=edgeLengthM(p);
+    }
+    attachCutouts(p,m,project.settings);
+    return [p];
+  });
+}
+function legacyName(p,m) {
+  if(p.role==='frame')return ['Rom chap','Rom o‘ng','Rom pastki','Rom yuqori'][Number(p.id.match(/(\d+)$/)?.[1])-1];
+  if(p.role==='door') return m.kind==='door'?'Eshik fasadi':'Fasad '+(p.doorIndex+1);
+  if(p.drawerIndex!=null) {
+    const name={drawerFront:'fasad',drawerBottom:'tub',drawerSide:p.x<m.w/2?'chap':'o‘ng',drawerEnd:p.z>m.d/2?'old':'orqa'}[p.role];
+    return 'Tortma '+(p.drawerIndex+1)+' '+name;
+  }
+  if(m.kind==='table')return {left:'Chap tayanch',right:'O‘ng tayanch',top:'Stol usti',rail:'Bog‘lovchi'}[p.role];
+  return {left:'Chap yon',right:'O‘ng yon',back:'Orqa devor',bottom:'Pastki',top:'Yuqori',plinth:'Plintus'}[p.role] || p.name;
+}
+function buildPanels(m,project,stock) {
+  if (isAppliance(m)) return [];
+  const topThickness=m.worktop && m.kind!=='countertop' ? stock.get(m.worktop)?.thickness || 38 : 0;
+  const w = +m.w, h = +m.h-topThickness, d = +m.d;
+  if (![w,h,d].every(v => Number.isFinite(v) && v > 0)) return [];
+  const body = m.body || 'oak', front = m.front || 'oak', back = m.back || 'hdf';
+  const t = Math.min(+m.thickness || stock.get(body)?.thickness || 16, w / 5, h / 5, d / 4);
+  const ft = stock.get(front)?.thickness || t;
+  const bt = stock.get(back)?.thickness || 3;
+  const g = Math.max(0, +(m.gap ?? project.settings?.gap ?? 2));
+  const leg = Math.min(h * .55, Math.max(0, +m.leg || 0));
+  const ch = h - leg;
+  const doors = Math.min(24,Math.max(0, Math.floor(+m.doors || 0)));
+  const drawers = Math.min(24,Math.max(0, Math.floor(+m.drawers || 0)));
+  const shelves = Math.min(48,Math.max(0, Math.floor(+m.shelves || 0)));
+  const builtUnder=m.kind==='oven' && !doors && !drawers;
+  const depth = d - (doors || drawers || builtUnder ? ft : 0);
+  const parts = [];
+  const seq = {};
+  function panel(role,name,plane,x,y,z,sx,sy,sz,material,band='',extras={}) {
+    if (![sx,sy,sz].every(v => Number.isFinite(v) && v > 0)) return;
+    const dims = plane === 'xy' ? [sx,sy,sz] : plane === 'xz' ? [sx,sz,sy] : [sz,sy,sx];
+    const [pw,ph,th] = dims.map(round);
+    const {edges,edgeM} = edgeBand(pw,ph,band);
+    const idx = (seq[role] || 0) + 1;
+    seq[role] = idx;
+    const id=m.id+'/'+role+idx;
+    const p = {id,code:partCode(id), moduleId:m.id, moduleName:m.name, role,name,plane,
+      material,w:pw,h:ph,t:th, x:round(x),y:round(y),z:round(z), sx:round(sx),sy:round(sy),sz:round(sz),
+      grain:!!stock.get(material)?.grain,grainAxis:plane === 'zy' || role==='door' || role==='back' ? 'y':'x',
+      edges,edgeM,edgeThickness:band ? (role === 'door' || role === 'drawerFront' ? 2 : 1) : 0,
+      ...extras};
+    parts.push(p);
+    return p;
+  }
+  if (m.kind === 'countertop') {
+    const finish=m.front && m.front!=='worktop' ? m.front : m.worktop || 'worktop';
+    panel('worktop','Stoleshnitsa','xz',0,0,0,w,h,d,finish,'t');
+    return parts;
+  }
+  if (m.kind === 'panel') {
+    panel('panel',m.name,'xy',0,0,0,w,h,d,front,'',{grainAxis:'y'});
+    return parts;
+  }
+  if (m.kind === 'door') {
+    panel('door','Fasad','xy',0,0,0,w,h,d,front,'lrtb',{doorIndex:0,hingeSide:'left'});
+    return parts;
+  }
+  if (m.kind === 'window') {
+    const rail = Math.min(48, w/5, h/5);
+    [0,w-rail].forEach(x => panel('frame','Rom ustuni','xy',x,0,0,rail,h,d,body,'lr',{grainAxis:'y'}));
+    [0,h-rail].forEach(y => panel('frame','Rom ko‘ndalangi','xy',rail,y,0,w-2*rail,rail,d,body,'tb'));
+    const glass=stock.get(front)?.type==='Shisha' ? front:'glazing', gt=stock.get(glass)?.thickness || 6;
+    panel('glass','Oyna','xy',rail,rail,(d-gt)/2,w-2*rail,h-2*rail,gt,glass);
+    return parts;
+  }
+  if (m.kind === 'table') {
+    panel('top','Stol qopqog‘i','xz',0,h-ft,0,w,ft,d,front,'lrtb');
+    [0,w-t].forEach((x,i) => panel(i?'right':'left',i?'O‘ng tayanch':'Chap tayanch','zy',x,0,0,t,h-ft,d,body,'r'));
+    panel('rail','Ko‘ndalang bog‘lama','xy',t,h-ft-Math.min(160,h/3),0,w-2*t,Math.min(160,h/3),t,body,'b');
+    return parts;
+  }
+  const lowerCabinet = isLowerCabinet(m);
+  const topOverSides = hasUpperCabinetJoint(m);
+  const bottomUnderSides = topOverSides || lowerCabinet && m.bottomJoint!=='between';
+  const sideY = leg + (bottomUnderSides ? t : 0);
+  const sideH = h-sideY-(topOverSides ? t : 0);
+  const insideW = w - 2*t;
+  const bayCount = m.kind==='wardrobe' && w>=1200 ? Math.ceil(w/1050) : doors>2 && !m.sliding ? Math.ceil(doors/2) : 1;
+  const bayW = (insideW - t*(bayCount-1))/bayCount;
+  const isL = ['l_bifold','upper_corner'].includes(m.cornerStyle);
+  const blind = m.cornerStyle === 'blind_panel';
+  const arm = isL ? Math.min(560, Math.min(w,depth)*.70) : depth;
+  const makeL = (role,name,y) => {
+    const fullWidth = (bottomUnderSides && role==='bottom') || (topOverSides && role==='top');
+    const inset = fullWidth ? 0 : t;
+    const pw = w-2*inset, pd = depth-2*inset, a = arm-inset;
+    const outline = [[0,0],[pw,0],[pw,a],[a,a],[a,pd],[0,pd]];
+    const outlineEdgeKeys=['bottom','right','innerTop','innerRight','top','left'];
+    const p = panel(role,name,'xz',inset,y,inset,pw,t,pd,body,'',{outline,outlineEdgeKeys});
+    if(p) {
+      p.edges.innerTop=p.edges.innerRight=true;
+      p.edgeThickness=1;
+      p.edgeM=edgeLengthM(p);
+    }
+  };
+  function addCountertopRails(runDepth) {
+    const defaultDepth = Math.min(80,round(runDepth*.23));
+    const minDepth = Math.min(1,round(runDepth/4));
+    const usableDepth = Math.floor((runDepth-minDepth)*10)/10;
+    const clampDepth = (value,max) => Math.max(minDepth,Math.min(max,
+      typeof value==='number' && Number.isFinite(value) ? round(value) : defaultDepth));
+    const rearOnly = m.kind==='sink';
+    const rearLimit = rearOnly ? usableDepth : usableDepth-minDepth;
+    const rearDepth = clampDepth(m.rearRailDepth,rearLimit);
+    const frontDepth = rearOnly ? 0 : clampDepth(m.frontRailDepth,usableDepth-rearDepth);
+    panel('rail','Orqa planka','xz',t,h-t,0,insideW,t,rearDepth,body,'t',{
+      cabinetRail:{key:'rearRailDepth',depth:rearDepth,min:minDepth,max:round(usableDepth-frontDepth)}
+    });
+    if(!rearOnly)panel('rail','Old planka','xz',t,h-t,runDepth-frontDepth,insideW,t,frontDepth,body,'t',{
+      cabinetRail:{key:'frontRailDepth',depth:frontDepth,min:minDepth,max:round(usableDepth-rearDepth)}
+    });
+  }
+
+  const frontStart = blind ? w*.44 : 0;
+  if (isL) {
+    panel('left','Chap yon panel','xy',0,sideY,depth-t,arm,sideH,t,body,'r');
+    panel('right','O‘ng yon panel','zy',w-t,sideY,0,t,sideH,arm,body,'r');
+    panel('back','Orqa panel A','xy',0,sideY,0,w,sideH,bt,back);
+    panel('back','Orqa panel B','zy',0,sideY,bt,bt,sideH,depth-bt,back);
+    makeL('bottom','L shaklli tub',leg);
+    if(lowerCabinet) addCountertopRails(arm);
+    else makeL('top','L shaklli qopqoq',h-t);
+  } else {
+    panel('left','Chap yon panel','zy',0,sideY,0,t,sideH,depth,body,'r');
+    panel('right','O‘ng yon panel','zy',w-t,sideY,0,t,sideH,depth,body,'r');
+    panel('bottom','Tub','xz',bottomUnderSides?0:t,leg,0,bottomUnderSides?w:insideW,t,depth,body,'t');
+    if (lowerCabinet) {
+      addCountertopRails(depth);
+    } else if (m.kind === 'sink' || builtUnder) {
+      const braceDepth = Math.min(80,depth*.23);
+      const name=builtUnder?'Pech bog‘lamasi':'Moyka bog‘lamasi';
+      [0,depth-braceDepth].forEach(z => panel('rail',name,'xz',t,h-t,z,insideW,t,braceDepth,body,'t'));
+    } else {
+      panel('top','Yuqori qopqoq','xz',topOverSides?0:t,h-t,0,topOverSides?w:insideW,t,depth,body,'t');
+    }
+    if (m.kind !== 'sink') {
+      for(let i=0;i<bayCount;i++){
+        // The back joint rests at the center of a vertical divider.
+        const x=t+i*(bayW+t)-(i?t/2:0), width=bayW+(i?t/2:0)+(i<bayCount-1?t/2:0);
+        panel('back',bayCount===1?'Orqa panel':'Orqa panel '+(i+1),'xy',x,leg+t,0,width,ch-2*t,bt,back);
+      }
+    }
+    if (blind) panel('filler','Burchak falsh-paneli','xy',0,leg,depth,frontStart-(m.sliding ? g : DOOR_REVEAL),ch,ft,front,'lrtb');
+  }
+  if (leg > 0) {
+    if (isL) {
+      panel('plinth','Burchak sokli A','xy',arm,0,arm-40,w-arm,leg,t,body,'t');
+      panel('plinth','Burchak sokli B','zy',arm-40,0,arm,t,leg,depth-arm,body,'t');
+    } else panel('plinth','Old sokl','xy',0,0,Math.max(0,d-56-t),w,leg,t,body,'t');
+  }
+  const ovenH = (m.hasOven || m.kind==='oven') ? Math.min(600, builtUnder ? Math.max(0,ch-3*t) : ch*.7) : 0;
+  const microH = m.hasMicrowave ? Math.min(390,ch*.24) : 0;
+  const freeH = ch - ovenH - microH;
+  const drawerZone = drawers ? (doors || ovenH ? Math.min(freeH*.48,drawers*225) : ch) : 0;
+  const ovenBase = builtUnder ? h-t-ovenH : leg + drawerZone + (ovenH && doors ? freeH*.22 : t);
+  if (ovenH) {
+    panel('shelf','Pech tagligi','xz',t,ovenBase-t,bt,insideW,t,depth-bt,body,'t',{fixed:true,applianceHeight:ovenH,microwaveHeight:microH});
+    if(builtUnder) panel('filler','Pech osti fasadi','xy',g,leg+g,depth,w-2*g,ovenBase-leg-2*g,ft,front,'lrtb');
+    if (doors || microH) panel('shelf','Pech usti','xz',t,ovenBase+ovenH,bt,insideW,t,depth-bt,body,'t',{fixed:true});
+    if (microH) panel('shelf','Mikroto‘lqinli pech usti','xz',t,ovenBase+ovenH+microH,bt,insideW,t,depth-bt,body,'t',{fixed:true});
+  }
+  const shelfBottom = ovenH ? ovenBase+ovenH+microH : leg+drawerZone;
+  for (let bay=0; bay<bayCount; bay++) {
+    const x = t + bay*(bayW+t);
+    if (bay) panel('partition','Tik ajratgich','zy',x-t,leg+t,bt,t,ch-2*t,depth-bt,body,'r');
+    for (let i=1;i<=shelves;i++) {
+      const y = shelfBottom + (h-shelfBottom)*i/(shelves+1)-t/2;
+      if (isL) makeL('shelf','Burchak tokchasi '+i,y);
+      else panel('shelf','Tokcha '+i,'xz',x,y,bt,bayW,t,depth-bt-Math.min(18,depth*.06),body,'t');
+    }
+  }
+  const doorPanel = (i,left,y,width,height,side) => panel('door','Eshik '+(i+1),'xy',left,y,depth,width,height,ft,front,'lrtb',{doorIndex:i,hingeSide:side});
+  // Center each leaf in its opening. Two half reveals make one 3 mm joint
+  // between adjacent doors and leave 1.5 mm at each outer edge.
+  const insetDoor = (i,left,y,width,height,side) =>
+    doorPanel(i,left+DOOR_REVEAL,y+DOOR_REVEAL,width-DOOR_CLEARANCE,height-DOOR_CLEARANCE,side);
+  if (isL && doors) {
+    const first=insetDoor(0,arm,leg,w-arm,ch,'right');
+    if(first) first.z=round(arm);
+    if (doors>1) panel('door','Burchak eshigi 2','zy',arm,leg+DOOR_REVEAL,arm+DOOR_REVEAL,
+      ft,ch-DOOR_CLEARANCE,depth-arm-DOOR_CLEARANCE,front,'lrtb',{doorIndex:1,hingeSide:'right'});
+    else panel('filler','Burchak yon fasadi','zy',arm,leg+g,arm+g,ft,ch-2*g,depth-arm-2*g,front,'lrtb');
+  } else if (ovenH && doors) {
+    const upperStart=ovenBase+ovenH+microH+t;
+    if(doors===1) insetDoor(0,0,upperStart,w,h-upperStart,'left');
+    else {
+      insetDoor(0,0,leg+drawerZone,w,ovenBase-leg-drawerZone,'left');
+      insetDoor(1,0,upperStart,w,h-upperStart,'left');
+    }
+  } else if (doors) {
+    const doorBottom = leg+drawerZone;
+    const overlap=m.sliding ? Math.min(25,w*.03) : 0;
+    const slidingWidth = (w-2*g+overlap*(doors-1))/doors;
+    const slotWidth = (w-frontStart)/doors;
+    for (let i=0;i<doors;i++) {
+      const side = doorHingeSide(m,i);
+      const p = side==='slide'
+        ? doorPanel(i,frontStart+g+i*(slidingWidth-overlap),doorBottom+g,slidingWidth,h-doorBottom-2*g,side)
+        : insetDoor(i,frontStart+i*slotWidth,doorBottom,slotWidth,h-doorBottom,side);
+      if (side==='slide' && p && i%2===0) p.z-=ft+2;
+    }
+  }
+  for(let i=0;i<drawers;i++) {
+    const step=drawerZone/drawers, y=leg+i*step;
+    const boxW=insideW-26, boxD=Math.min(+m.runnerLen || 450,depth-22);
+    const boxH=Math.min(180,step-2*t-8), by=y+t+5, bz=depth-boxD;
+    const meta={drawerIndex:i};
+    panel('drawerFront','Tortma fasadi '+(i+1),'xy',g,y+g,depth,w-2*g,step-2*g,ft,front,'lrtb',meta);
+    [t+13,w-t-13-t].forEach(x=>panel('drawerSide','Tortma '+(i+1)+' yon devori','zy',x,by,bz,t,boxH,boxD,body,'t',meta));
+    [bz,bz+boxD-t].forEach(z=>panel('drawerEnd','Tortma '+(i+1)+' ko‘ndalangi','xy',2*t+13,by,z,boxW-2*t,boxH,t,body,'t',meta));
+    panel('drawerBottom','Tortma '+(i+1)+' tagi','xz',t+13,by-bt,bz,boxW,bt,boxD,back,'',meta);
+  }
+  if(m.worktop) {
+    if(isLowerCabinet(m)) {
+      const rearGap = m.rearWallGap ?? LOWER_CABINET_WALL_GAP;
+      const worktopDepth = d + rearGap;
+      panel('worktop','Stoleshnitsa','xz',0,h,-rearGap,w,topThickness,worktopDepth,m.worktop,'t');
+    } else if(isL) {
+      panel('worktop','Burchak stoleshnitsasi A','xz',0,h,0,w,topThickness,arm+25,m.worktop,'t');
+      panel('worktop','Burchak stoleshnitsasi B','xz',0,h,arm+25,arm+25,topThickness,d-arm,m.worktop,'r',{grainAxis:'y'});
+    } else {
+      const totalDepth=d+30;
+      const maxDepth=(stock.get(m.worktop)?.h || 650)-2*(project.settings?.margin ?? 10);
+      if(maxDepth>0 && totalDepth>maxDepth && m.templateId==='mod24') {
+        const rear=totalDepth-maxDepth;
+        panel('worktop','Stoleshnitsa · orqa qism','xz',0,h,0,w,topThickness,rear,m.worktop);
+        panel('worktop','Stoleshnitsa · old qism','xz',0,h,rear,w,topThickness,maxDepth,m.worktop,'t');
+      } else panel('worktop','Stoleshnitsa','xz',0,h,0,w,topThickness,totalDepth,m.worktop,'t');
+    }
+  }
+  return parts;
+}

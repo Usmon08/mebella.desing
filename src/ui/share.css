@@ -1,0 +1,23 @@
+.projectbar .share-client-btn {color: #efc788; border: 1px solid #5c4933; padding: 0 9px}
+.projectbar .share-client-btn:hover {background: #352b21}
+.share-dialog {width: min(560px,94vw)}
+.share-project {font-weight: 650; color: #f0cc91; overflow-wrap: anywhere}
+.share-tabs button {display: flex; justify-content: center; align-items: center; gap: 7px; padding: 7px}
+.share-detail {font-size: 12px; color: var(--muted); margin: 9px 0 13px}
+.share-action {min-height: 37px}
+.share-result,.share-preview {margin-top: 14px; padding: 12px; background: #1f2226; border: 1px solid #3c3e42; border-radius: 8px}
+.share-filename,.share-url {display: block; overflow-wrap: anywhere}
+.share-filename {color: #eace9d; font-size: 12px}
+.share-links {display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px}
+.share-links .outline {font-size: 11px; padding: 5px 7px}
+.share-preview {display: grid; grid-template-columns: 148px minmax(0,1fr); gap: 12px; align-items: center}
+.share-preview img {display: block; width: 100%; height: auto; border-radius: 5px; background: #fff; image-rendering: pixelated}
+.share-preview strong {font-size: 13px; overflow-wrap: anywhere}
+.share-url {margin-top: 5px; font: 11px/1.45 Consolas,monospace; color: #bec1c6; user-select: all}
+.share-message,.share-error {margin: 9px 0 0; font-size: 12px}
+.share-message {color: #dec08c}
+.share-error {color: #ffc2ab}
+@media(max-width:1100px) {
+  .projectbar .share-client-btn {padding-inline: 6px}
+  .projectbar .share-client-btn span {font-size: 11px}
+}

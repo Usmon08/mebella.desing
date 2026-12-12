@@ -1,0 +1,116 @@
+import {hasUpperCabinetJoint} from './upperCabinet.js';
+import {isLowerCabinet} from './lowerCabinet.js';
+// Based on generateDrillingPlan (gemini-code-1796063451491.html).
+// X/Y refer to the cutting plane, with the origin at the lower-left of the part.
+import {applyDrillEdits} from './drillEditing.js';
+export function hingeStations(length) {
+  if (length < 75) return [];
+  const n=length>1600 ? 4 : length>900 ? 3 : 2;
+  const end=Math.min(100,length*.24);
+  return Array.from({length:n},(_,i)=>end+i*(length-2*end)/(n-1));
+}
+function anchors(depth) {
+  const margin=Math.min(50,depth/4);
+  return depth>520 ? [margin,depth/2,depth-margin] : [margin,depth-margin];
+}
+const rnd=n=>Math.round(n*100)/100;
+export function drillModule(m, parts) {
+  const holes=[];
+  function add(p,type,label,face,x,y,diameter,depth,extra={}) {
+    if(!p || ![x,y,diameter,depth].every(Number.isFinite) || x<0 || y<0 || x>p.w+.01 || y>p.h+.01 || depth<=0 || diameter<=0) return;
+    holes.push({id:p.id+'/h'+(holes.length+1),moduleId:m.id,moduleName:m.name,partId:p.id,code:p.code,partName:p.name,
+      type,label,face,x:rnd(x),y:rnd(y),diameter,depth:rnd(depth),...extra});
+  }
+  const upperJoint=hasUpperCabinetJoint(m);
+  const deckOutsideSides=part=>part.plane==='xz' && (
+    (part.role==='top' && upperJoint) ||
+    (part.role==='bottom' && (upperJoint || isLowerCabinet(m) && m.bottomJoint!=='between'))
+  );
+  for(const deck of parts.filter(deckOutsideSides)){
+    const atTop=deck.role==='top';
+    for(const side of parts.filter(p=>['left','right','partition'].includes(p.role))){
+      const gap=atTop?deck.y-(side.y+side.sy):deck.y+deck.sy-side.y;
+      if(Math.abs(gap)>.2 || side.x<deck.x-.01 || side.x+side.sx>deck.x+deck.sx+.01 ||
+          side.z<deck.z-.01 || side.z+side.sz>deck.z+deck.sz+.01)continue;
+      for(const v of anchors(side.w)){
+        const alongDepth=side.plane==='zy';
+        const x=side.x-deck.x+(alongDepth?side.sx/2:v);
+        const z=side.z-deck.z+(alongDepth?v:side.sz/2);
+        add(deck,'confirmat','Konfirmat','Tashqi yuza',x,z,7,deck.t,{mates:side.id});
+        add(side,'confirmat','Konfirmat yo‘naltirgichi',atTop?'Yuqori qirra':'Pastki qirra',
+          v,atTop?side.h:0,5,Math.min(35,side.h/2),{mates:deck.id});
+      }
+    }
+  }
+  const sides=parts.filter(p=>['left','right','partition'].includes(p.role) && p.plane==='zy');
+  // The two end panels of an L-shaped cabinet meet perpendicular edges of the shelf.
+  for(const deck of parts.filter(p=>p.outline && ['bottom','top','shelf'].includes(p.role))){
+    if(deckOutsideSides(deck))continue;
+    for (const side of parts.filter(p=>p.role==='left' || p.role==='right')) {
+      const offset=side.plane==='xy'?deck.x:deck.z;
+      const span=side.w-offset;
+      for (const v of anchors(span)) {
+        const sy=deck.y-side.y+(deck.role==='shelf'?-2.5:deck.t/2);
+        if(deck.role==='shelf') add(side,'shelf','Burchak tokcha ushlagichi','Ichki yuza',v+offset,sy,5,Math.min(10,side.t-1));
+        else {
+          add(side,'confirmat','Burchak konfirmati','Ichki yuza',v+offset,sy,7,side.t,{mates:deck.id});
+          add(deck,'confirmat','Burchak konfirmat yo‘naltirgichi',side.plane==='xy'?'Old qirra':'O‘ng qirra',
+            side.plane==='xy'?v:deck.w,side.plane==='xy'?deck.h:v,5,35,{mates:side.id});
+        }
+      }
+    }
+  }
+  const horizontals=parts.filter(p=>['bottom','top','rail','shelf'].includes(p.role) && p.plane==='xz' && !p.outline && !deckOutsideSides(p));
+  for (const s of sides) {
+    for(const p of horizontals) {
+      const onLeft = Math.abs(s.x+s.sx-p.x)<.2, onRight=Math.abs(p.x+p.sx-s.x)<.2;
+      if(!onLeft && !onRight) continue;
+      const face = s.role==='partition' ? (onLeft?'O‘ng yuza':'Chap yuza') : 'Ichki yuza';
+      if(p.role==='shelf' && !p.fixed) {
+        const margin=Math.min(p.sz/4,60);
+        for(const z of [p.z+margin,p.z+p.sz-margin]) add(s,'shelf','Tokcha ushlagichi',face,z-s.z,p.y-s.y-2.5,5,Math.min(s.t-1,10));
+        continue;
+      }
+      const y=p.y+p.sy/2-s.y;
+      const edge=onLeft ? 'Chap qirra' : 'O‘ng qirra';
+      const points=anchors(p.sz);
+      const addConfirmat=v=>{
+        add(s,'confirmat','Konfirmat',face,p.z+v-s.z,y,7,s.t,{mates:p.id});
+        add(p,'confirmat','Konfirmat yo‘naltirgichi',edge,onLeft?0:p.w,v,5,Math.min(35,p.w/2),{mates:s.id});
+      };
+      if(p.cabinetRail)addConfirmat(p.sz/2);
+      points.forEach((v,i)=>{
+        if(!p.cabinetRail)addConfirmat(v);
+        if ((i===0 || i===points.length-1) && p.sz>=190) {
+          const v2=v+(i===0?32:-32);
+          add(s,'dowel','Shkant',face,p.z+v2-s.z,y,8,Math.min(12,s.t-1),{mates:p.id});
+          add(p,'dowel','Shkant',edge,onLeft?0:p.w,v2,8,Math.min(18,p.w/2),{mates:s.id});
+        }
+      });
+    }
+  }
+  for(const p of parts.filter(p=>p.role==='door')) {
+    const side=p.hingeSide, top=side==='top';
+    if(side==='slide') continue;
+    const stations=hingeStations(top?p.w:p.h);
+    const rim=side==='right' ? p.w-22.5 : 22.5;
+    const host=top ? parts.find(q=>q.role==='top' && q.plane==='xz') :
+      (p.plane==='xy' ? [...sides].sort((a,b)=>Math.abs(a.x-(p.x+(side==='right'?p.sx:0)))-Math.abs(b.x-(p.x+(side==='right'?p.sx:0))))[0] :
+      parts.find(q=>q.role==='left' && q.plane==='xy'));
+    for(const center of stations) {
+      add(p,'hinge','Petlya kosachasi','Ichki yuza',top?center:rim,top?p.h-22.5:center,35,Math.min(12.5,p.t-1));
+      for(const offset of [-24,24]) add(p,'hinge','Petlya mahkamlagichi','Ichki yuza',top?center+offset:(side==='right'?rim-9.5:rim+9.5),top?p.h-32:center+offset,3,3);
+      for(const offset of [-16,16]) {
+        if(!host) continue;
+        if(top) add(host,'hinge','Petlya javob plankasi','Ichki yuza',p.x-host.x+center+offset,host.h-37,3,3);
+        else add(host,'hinge','Petlya javob plankasi','Ichki yuza',host.w-37,p.y+center+offset-host.y,3,3);
+      }
+    }
+  }
+  for(const hole of Array.isArray(m.holes)?m.holes:[]) {
+    if(!hole)continue;
+    const p=parts.find(p=>p.id===hole.partId || p.name===hole.part || p.legacyName===hole.part);
+    add(p,'custom',hole.label || 'Qo‘shimcha teshik',hole.face || 'Ichki yuza',+hole.x,+hole.y,+hole.diameter,+hole.depth,{manualId:hole.id});
+  }
+  return applyDrillEdits(m,parts,holes);
+}

@@ -1,0 +1,223 @@
+import * as T from './vendor/three.module.min.js';
+import { partsForModule } from '../core/parametricEngine.js';
+import { box, rod, unitBox, v3 } from './surfaces.js';
+import { applianceShell, doorFittings, drawerSlides, fixtures, hasFitting, hob, installedFittings, oven, sink, undercarriage } from './fittings.js';
+import { updateHingeLink } from './hinges.js';
+
+const CABINET_DOOR_ANGLE = T.MathUtils.degToRad(85);
+
+function contour(path, points, plane) {
+  points.forEach(([a,b], index) => path[index?'lineTo':'moveTo'](plane==='zy'?-a:a,plane==='xz'?-b:b));
+  path.closePath();
+}
+
+function cutGeometry(p, holes) {
+  const points = p.outline || [[0,0],[p.w,0],[p.w,p.h],[0,p.h]];
+  const shape = new T.Shape();
+  contour(shape,points,p.plane);
+  for(const hole of holes){
+    const {x,y,w,h}=hole;
+    const path=new T.Path();
+    contour(path,[[x,y],[x,y+h],[x+w,y+h],[x+w,y]],p.plane);
+    shape.holes.push(path);
+  }
+  const g=new T.ExtrudeGeometry(shape,{depth:p.t,steps:1,bevelEnabled:false,curveSegments:1});
+  if(p.plane==='xz') g.rotateX(-Math.PI/2);
+  if(p.plane==='zy') g.rotateY(Math.PI/2);
+  return g;
+}
+
+function boardUV(g,p,unit) {
+  const coords=g.getAttribute('position'),normals=g.getAttribute('normal'), uv=g.getAttribute('uv');
+  const desired=p.grainAxis==='y' ? (p.plane==='xz'?2:1) : p.plane==='zy'?2:0;
+  const offset = (p.id || '').split('').reduce((n,c)=>(31*n+c.charCodeAt(0))>>>0,0) % 191;
+  const scale = unit ? [p.sx,p.sy,p.sz] : [1,1,1];
+  for(let i=0;i<coords.count;i++){
+    const values=[coords.getX(i),coords.getY(i),coords.getZ(i)].map((v,j)=>v*scale[j]);
+    const normal=[Math.abs(normals.getX(i)),Math.abs(normals.getY(i)),Math.abs(normals.getZ(i))];
+    const normalAxis=normal.indexOf(Math.max(...normal));
+    const inPlane=[0,1,2].filter(axis=>axis!==normalAxis);
+    const vAxis=inPlane.includes(desired)?desired:inPlane[1];
+    const uAxis=inPlane.find(axis=>axis!==vAxis);
+    uv.setXY(i,(values[uAxis]+offset)/470,(values[vAxis]+offset)/1420);
+  }
+}
+
+function boardCutouts(p) {
+  return (p.cutouts||[]).filter(c=>c.w>0&&c.h>0&&c.x>=0&&c.y>=0&&c.x+c.w<=p.w+.01&&c.y+c.h<=p.h+.01);
+}
+
+export function addBoardMesh(parent,p,surfaces,holes=boardCutouts(p)) {
+  const material=surfaces.board(p.material,p.role);
+  const shaped=!!(p.outline || holes.length);
+  let mesh;
+  if(shaped){
+    mesh=new T.Mesh(cutGeometry(p,holes),material);
+    mesh.position.set(p.x,p.y,p.z);
+    mesh.userData.ownGeometry=true;
+    mesh.castShadow=mesh.receiveShadow=true;
+    parent.add(mesh);
+  }else{
+    mesh=box(parent,material,p.x,p.y,p.z,p.sx,p.sy,p.sz);
+    if(!mesh)return null;
+    if(material.map) {
+      mesh.geometry=unitBox.clone();
+      mesh.userData.ownGeometry=true;
+    }
+  }
+  if(material.map) boardUV(mesh.geometry,p,!shaped);
+  mesh.userData.partId=p.id;
+  if(p.memberIds?.length>1)mesh.userData.topMembers=p.memberIds;
+  return mesh;
+}
+
+// All transforms are defined in module-local mm, so a rotated cabinet carries
+// the sliding rails and every moving component along its own axes.
+export function applyMotion(f) {
+  const t=f.value*f.value*(3-2*f.value);
+  f.pivot.position.copy(f.origin);
+  f.pivot.rotation.set(0,0,0);
+  if(f.mode==='drawer') f.pivot.position.z+=t*f.travel;
+  if(f.mode==='slide') {
+    f.pivot.position.x+=t*f.travel;
+    f.pivot.position.z+=f.trackOffset || 0;
+  }
+  if(f.mode==='left') f.pivot.rotation.y=-t*(f.openAngle ?? 1.82);
+  if(f.mode==='right') f.pivot.rotation.y=t*(f.openAngle ?? 1.82);
+  if(f.mode==='cornerSide') f.pivot.rotation.y=-t*CABINET_DOOR_ANGLE;
+  if(f.mode==='top') f.pivot.rotation.x=-t*CABINET_DOOR_ANGLE;
+  if(f.mode==='bottom') f.pivot.rotation.x=t*1.45;
+  for(const link of f.hingeLinks||[]) updateHingeLink(link);
+  for(const arm of f.arms||[]){
+    const end=arm.closed.clone().sub(f.origin).applyQuaternion(f.pivot.quaternion).add(f.pivot.position);
+    const dir=end.clone().sub(arm.start);
+    const length=dir.length();
+    if(!length)continue;
+    dir.normalize();
+    const outer=Math.min(arm.tubeLength,length*.85);
+    arm.tube.position.copy(arm.start).addScaledVector(dir,outer/2);
+    arm.tube.scale.y=outer;
+    arm.rod.position.copy(arm.start).addScaledVector(dir,(outer+length)/2);
+    arm.rod.scale.y=length-outer;
+    arm.tube.quaternion.setFromUnitVectors(v3(0,1,0),dir);
+    arm.rod.quaternion.copy(arm.tube.quaternion);
+  }
+}
+
+export function buildModule(mod,project,surfaces,finalRuns=null) {
+  const root=new T.Group();
+  root.userData.moduleId=mod.id;
+  const fronts=new Map();
+  const m=fixtures(surfaces);
+  const localParts=partsForModule(mod,project,surfaces.records);
+  const localTop=localParts.find(p=>p.role==='worktop');
+  const parts=finalRuns===null?localParts:[...localParts.filter(p=>!['worktop','plinth'].includes(p.role)),...finalRuns];
+  function makeFront(key,label,origin,mode,travel=0,trackOffset=0,openAngle) {
+    const pivot=new T.Group();
+    root.add(pivot);
+    const content=new T.Group();
+    content.position.copy(origin).multiplyScalar(-1);
+    content.userData.frontKey=key;
+    pivot.add(content);
+    const f={key,label,pivot,content,origin,mode,travel,trackOffset,openAngle,value:0,target:0};
+    fronts.set(key,f);
+    applyMotion(f);
+    return content;
+  }
+  if(['fridge','dishwasher','builtInOven'].includes(mod.kind)){
+    applianceShell(root,mod,makeFront,m);
+    return {root,fronts};
+  }
+  for(const p of parts.filter(p=>p.role==='door')){
+    const i=p.doorIndex, mode=p.plane==='zy'?'cornerSide':p.hingeSide||'left';
+    const origin=v3(p.x+(mode==='right'||mode==='cornerSide'?p.sx:0),p.y+(mode==='top'?p.sy:0),p.z+p.sz);
+    const lastOdd=mod.doors%2===1 && i===mod.doors-1;
+    const right=i%2===0 && !lastOdd;
+    const distance=right?Math.min(p.sx,mod.w-p.x-p.sx):-Math.min(p.sx,p.x);
+    const track=mode==='slide' && lastOdd && i>0 ? 2*(p.sz+3):0;
+    const prefix=mode==='slide'?'Kupe eshigi ':mode==='top'?'Ko‘tarma eshik ':'Eshik ';
+    const key='door:'+(i+1);
+    makeFront(key,prefix+(i+1),origin,mode,distance,track,CABINET_DOOR_ANGLE);
+    if(mode==='top' && hasFitting(mod,'lift',true)) {
+      const f=fronts.get(key);
+      f.arms=[];
+      for(const ax of [p.x+22,p.x+p.sx-22]){
+        const start=v3(ax,p.y+p.sy*.43,p.z-Math.min(mod.d*.42,130));
+        const closed=v3(ax,p.y+p.sy*.66,p.z-5);
+        const tube=rod(root,m.iron,start,closed,6), shaft=rod(root,m.steel,start,closed,3.3);
+        f.arms.push({start,closed,tube,rod:shaft,tubeLength:start.distanceTo(closed)*.81});
+      }
+      applyMotion(f);
+    }
+  }
+  const drawerIndices=new Set(parts.filter(p=>p.role==='drawerFront' ||
+    (mod.facadeStyle==='facadeless' && p.role==='drawerSide')).map(p=>p.drawerIndex));
+  for(const i of drawerIndices){
+    const members=parts.filter(q=>q.drawerIndex===i);
+    const drawerDepth=Math.min(...members.filter(q=>q.role==='drawerSide'||q.role==='drawerBottom').map(q=>q.sz));
+    const travel=Math.min(mod.runnerLen || 450, Number.isFinite(drawerDepth)?drawerDepth*.94:mod.d*.82);
+    const content=makeFront('drawer:'+(i+1),'Tortma '+(i+1),v3(0,0,0),'drawer',travel);
+    if(hasFitting(mod,'slide',true)||hasFitting(mod,'tandem'))drawerSlides(root, content, members, m);
+  }
+  let hasHob=false;
+  for(const p of parts){
+    const f=p.doorIndex!=null?fronts.get('door:'+(p.doorIndex+1)):p.drawerIndex!=null?fronts.get('drawer:'+(p.drawerIndex+1)):undefined;
+    const dest=f?.content||root;
+    const holes=boardCutouts(p);
+    addBoardMesh(dest,p,surfaces,holes);
+    if(p.role==='drawerFront' || p.role==='door') {
+      const links=doorFittings(dest,root,p,mod,p.hingeSide,m,parts);
+      if(f&&links.length) {
+        f.hingeLinks=links;
+        applyMotion(f);
+      }
+    }
+    if(p.role==='shelf' && !p.fixed && !p.outline && hasFitting(mod,'shelfpin',true)) {
+      for(const x of [p.x+1,p.x+p.sx-1]) for(const z of [p.z+22,p.z+p.sz-29]){
+        rod(root,m.rim,v3(x-4,p.y-4,z),v3(x+4,p.y-4,z),3);
+      }
+    }
+    if(p.role==='worktop' && holes.length) {
+      const accessories=new T.Group();
+      accessories.userData.topMembers=p.memberIds;
+      root.add(accessories);
+      for(const hole of holes){
+        if(hole.kind==='sink'){
+          sink(accessories,p.x+hole.x-4,p.y+p.sy,p.z+hole.y-4,hole.w+8,hole.h+8,m);
+        }
+        if(hole.kind==='hob'){
+          hob(accessories,p.x+hole.x-4,p.y+p.sy,p.z+hole.y-4,hole.w+8,hole.h+8,m);
+          hasHob=true;
+        }
+      }
+    }
+  }
+  const hasDevice = mod.hasOven || mod.kind==='oven';
+  if(hasDevice) {
+    const ovenShelf=parts.find(p=>p.role==='shelf' && p.fixed);
+    if(ovenShelf){
+      const topHeight=localTop?.sy||0;
+      const chassis=mod.h-topHeight-(mod.leg||0);
+      const oh=ovenShelf.applianceHeight??Math.min(600,chassis*.7);
+      const y=ovenShelf.y+ovenShelf.sy, x=ovenShelf.x;
+      const w=ovenShelf.sx, d=mod.d-20;
+      const content=makeFront('appliance:oven','Pech eshigi',v3(x,y,mod.d),'bottom');
+      oven(root,content,x,y,12,w,oh,d,m);
+      if(mod.hasMicrowave){
+        const my=y+oh+ovenShelf.sy, mh=(ovenShelf.microwaveHeight??Math.min(390,chassis*.24))-ovenShelf.sy;
+        const micro=makeFront('appliance:microwave','Mikroto‘lqinli pech eshigi',v3(x,my,mod.d),'left');
+        oven(root,micro,x,my,12,w,mh,d,m,true);
+      }
+    }
+  }
+  // An open cooker base can carry its freestanding accessory.
+  const ty=localTop ? localTop.y+localTop.sy : mod.h;
+  if(mod.kind==='oven' && !hasHob && !localTop) {
+    const w=Math.min(555,mod.w*.88),d=Math.min(474,mod.d*.82);
+    hob(root,(mod.w-w)/2,ty,(mod.d-d)/2,w,d,m);
+  }
+  undercarriage(root,mod,m);
+  installedFittings(root,mod,parts,m);
+  return {root,fronts};
+}
+

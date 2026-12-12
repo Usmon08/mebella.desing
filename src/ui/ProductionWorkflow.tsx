@@ -1,0 +1,159 @@
+import React,{useEffect,useMemo,useState} from 'react'
+import {defaultRoom} from '../scene/placement.js'
+import {isWallRowCabinet,wallLayout,productionManifest,productionChanges,
+  readProductionReleases,readReleasePackage,readHardwareStock,saveHardwareStock,hardwareShortages} from '../core/productionWorkflow.js'
+import {csvText} from '../views/exports.js'
+
+const titles:Record<string,string>={
+  wall:'Modullarni devorga moslash',releases:'Ishlab chiqarish versiyalari',
+  remake:'Detalni qayta ishlab chiqarish',hardwareStock:'Furnitura qoldig‘i',
+  partLabels:'Detal etiketkalari',
+}
+const quantity=new Intl.NumberFormat('uz-UZ',{maximumFractionDigits:4})
+
+export function ProductionWorkflow({type,project,selected,analysis,close,applyWall,exportPdf,
+  approve,saveFile}:any){
+  return <div className="scrim" onMouseDown={e=>{if(e.target===e.currentTarget)close()}}>
+    <section className="dialog wide" role="dialog" aria-modal="true" aria-label={titles[type]}>
+      <header><h2>{titles[type]}</h2><button onClick={close}>Yopish</button></header>
+      <div className="dialog-body">
+        {type==='wall'&&<Wall project={project} analysis={analysis} apply={applyWall}/>}
+        {type==='releases'&&<Releases project={project} analysis={analysis} approve={approve} saveFile={saveFile}/>}
+        {type==='remake'&&<PartExport analysis={analysis} selected={selected} exportPdf={exportPdf} labels={false}/>}
+        {type==='partLabels'&&<PartExport analysis={analysis} selected={selected} exportPdf={exportPdf} labels/>}
+        {type==='hardwareStock'&&<Hardware project={project} analysis={analysis} saveFile={saveFile}/>}
+      </div>
+    </section>
+  </div>
+}
+
+function Wall({project,analysis,apply}:any){
+  const eligible=project.modules.filter(isWallRowCabinet)
+  const room=project.room||project.settings?.room||defaultRoom
+  const [ids,I]=useState<string[]>(()=>eligible.map((m:any)=>m.id))
+  const [start,S]=useState('0'),[length,L]=useState(String(room.w))
+  const [filler,F]=useState(false)
+  const plan=useMemo(()=>wallLayout(project,analysis,ids,Number(start),Number(length),filler),
+    [project,analysis,ids,start,length,filler])
+  return <>
+    <p className="rp-note">Orqa devor bo‘ylab burilmagan pastki shkaflar chapdan o‘ngga joylashtiriladi.</p>
+    <div className="rp-actions">
+      <button className="rp-btn" onClick={()=>I(eligible.map((m:any)=>m.id))}>Barchasini tanlash</button>
+      <button className="rp-btn" onClick={()=>I([])}>Tanlovni tozalash</button>
+    </div>
+    <div className="production-picker">{eligible.map((m:any)=><label key={m.id}>
+      <input type="checkbox" checked={ids.includes(m.id)}
+        onChange={e=>I(e.target.checked?[...ids,m.id]:ids.filter(id=>id!==m.id))}/>
+      <span>{m.name} · {m.w} mm</span>
+    </label>)}</div>
+    <label className="form-row">Chapdan boshlanishi (mm)<input type="number" min="0" value={start} onChange={e=>S(e.target.value)}/></label>
+    <label className="form-row">Devor uzunligi (mm)<input type="number" min="10" value={length} onChange={e=>L(e.target.value)}/></label>
+    <label className="production-check"><input type="checkbox" checked={filler} onChange={e=>F(e.target.checked)}/>Qolgan joyga o‘ng to‘ldirgich qo‘shish</label>
+    <p>Shkaflar jami {quantity.format(plan.needed)} mm. {plan.remaining>=0?'Qolgan joy '+quantity.format(plan.remaining)+' mm.':''}</p>
+    {plan.error&&<p role="status">{plan.error}</p>}
+    <button className="rp-btn rp-primary" disabled={!start||!length||!!plan.error} onClick={()=>apply(plan)}>Joylashtirish</button>
+  </>
+}
+
+function Releases({project,analysis,approve,saveFile}:any){
+  const [versions,V]=useState<any[]>([]),[active,A]=useState(''),[note,N]=useState(''),
+    [busy,B]=useState(false),[loading,L]=useState(true),[message,M]=useState('')
+  useEffect(()=>{
+    let open=true
+    readProductionReleases(project.jobId).then(rows=>{
+      if(open){V(rows);A(rows[0]?.id||'')}
+    }).catch(error=>{if(open)M(error.message)}).finally(()=>{if(open)L(false)})
+    return ()=>{open=false}
+  },[project.jobId])
+  const selected=versions.find(v=>v.id===active)
+  const changes=useMemo(()=>selected?productionChanges(selected.parts,productionManifest(analysis)):[],[selected,analysis])
+  const confirm=async()=>{
+    B(true);M('')
+    try {
+      const version=await approve(note.trim(),(versions[0]?.number||0)+1)
+      V(rows=>[version,...rows]);A(version.id);N('');M('Ishlab chiqarish versiyasi saqlandi.')
+    }catch(error:any){M(error.message)}finally{B(false)}
+  }
+  const download=async()=>{
+    if(!selected)return
+    B(true);M('')
+    try{
+      const bytes=await readReleasePackage(selected.id)
+      if(!bytes)throw Error('Saqlangan ZIP topilmadi.')
+      await saveFile(selected.projectName.slice(0,95)+' - v'+selected.number+'.zip',bytes)
+    }catch(error:any){M(error.message)}finally{B(false)}
+  }
+  return <>
+    <label className="form-row">Versiya izohi<input value={note} maxLength={150} onChange={e=>N(e.target.value)}/></label>
+    <button className="rp-btn rp-primary" disabled={busy||loading||!analysis.parts.length} onClick={confirm}>
+      {busy?'Tayyorlanmoqda…':'Ishlab chiqarishga tasdiqlash'}
+    </button>
+    <p className="rp-note">Tasdiqlangan ZIPda o‘sha paytdagi loyiha, yig‘ish PDFi, raskroy, presadka va etiketkalar saqlanadi.</p>
+    {message&&<p role="status">{message}</p>}
+    {selected&&<>
+      <label className="form-row">Saqlangan versiya<select value={active} onChange={e=>A(e.target.value)}>
+        {versions.map(v=><option key={v.id} value={v.id}>v{v.number} · {new Date(v.at).toLocaleString('uz-UZ')} {v.note}</option>)}
+      </select></label>
+      <button className="rp-btn" disabled={busy} onClick={download}>Tasdiqlangan ZIPni yuklash</button>
+      <h3>Joriy loyiha bilan farqlar ({changes.length})</h3>
+      {changes.length?<div className="production-picker">{changes.map(p=><p key={p.code}>
+        <strong>{p.code}</strong> · {p.module} / {p.name} · {p.change}</p>)}</div>:<p>Detallarda farq yo‘q.</p>}
+    </>}
+  </>
+}
+
+function PartExport({analysis,selected,exportPdf,labels}:any){
+  const [query,Q]=useState(''),[choice,C]=useState(''),[busy,B]=useState(false)
+  const term=query.trim().toLowerCase()
+  const rows=analysis.parts.filter((p:any)=>(term?[p.code,p.name,p.moduleName].some(v=>String(v).toLowerCase().includes(term)):
+    !selected||p.moduleId===selected.id))
+  const part=rows.find((p:any)=>p.id===choice)||rows[0]
+  const save=async (mode:string)=>{
+    B(true)
+    try{await exportPdf(mode,part?.id)}finally{B(false)}
+  }
+  return <>
+    <label className="form-row">Detal kodi yoki nomi<input type="search" value={query} onChange={e=>Q(e.target.value)} placeholder="D-…"/></label>
+    {rows.length?<label className="form-row">Detal<select value={part.id} onChange={e=>C(e.target.value)}>
+      {rows.map((p:any)=><option key={p.id} value={p.id}>{p.code} · {p.moduleName} / {p.name}</option>)}
+    </select></label>:<p>Detal topilmadi.</p>}
+    {part&&!labels&&<p>{part.code} · {part.w} × {part.h} × {part.t} mm</p>}
+    {labels&&<p className="rp-note">Bitta QRni skanerlaganda o‘lcham, kromka va barcha presadka teshiklari bir matnda ochiladi.</p>}
+    <div className="rp-actions">
+      <button className="rp-btn rp-primary" disabled={!part||busy} onClick={()=>save(labels?'label':'remake')}>
+        {labels?'Bitta etiketka PDF':'Qayta ishlab chiqarish PDF'}
+      </button>
+      {labels&&<button className="rp-btn" disabled={!analysis.parts.length||busy} onClick={()=>save('allLabels')}>Barcha etiketkalar PDF</button>}
+    </div>
+  </>
+}
+
+function Hardware({project,analysis,saveFile}:any){
+  const [stock,S]=useState<Record<string,number>>(readHardwareStock)
+  const [message,M]=useState('')
+  const missing=hardwareShortages(analysis.hardware,stock)
+  const save=()=>{try{saveHardwareStock(stock);M('Ombor qoldig‘i saqlandi.')}catch{M('Ombor qoldig‘ini saqlab bo‘lmadi.')}}
+  return <>
+    <p>Loyihaga kerak bo‘lgan furnituradan {missing.length} turini xarid qilish kerak.</p>
+    <div className="production-picker"><table className="rp-table production-stock">
+      <thead><tr><th>Furnitura</th><th>Kerak</th><th>Omborda</th><th>Xarid</th></tr></thead>
+      <tbody>{analysis.hardware.map((row:any)=><tr key={row.id}>
+        <td>{row.name}</td><td>{quantity.format(row.qty)} {row.unit}</td>
+        <td><input aria-label={row.name+' ombor qoldig‘i'} type="number" min="0" step="any"
+          value={stock[row.id]??''} placeholder="0" onChange={e=>{
+            const value=e.target.valueAsNumber
+            S({...stock,[row.id]:Number.isFinite(value)?Math.max(0,value):0})
+          }}/></td>
+        <td>{quantity.format(missing.find(m=>m.id===row.id)?.missing||0)} {row.unit}</td>
+      </tr>)}</tbody>
+    </table></div>
+    <div className="rp-actions">
+      <button className="rp-btn rp-primary" onClick={save}>Qoldiqni saqlash</button>
+      <button className="rp-btn" disabled={!missing.length} onClick={()=>saveFile(project.name.slice(0,95)+' - furnitura xaridi.csv',
+        csvText([['Furnitura','Birlik','Kerak','Omborda','Xarid'],...missing.map(r=>[r.name,r.unit,r.qty,r.available,r.missing])]))}>
+        Xarid ro‘yxatini CSVga saqlash
+      </button>
+    </div>
+    {message&&<p role="status">{message}</p>}
+  </>
+}

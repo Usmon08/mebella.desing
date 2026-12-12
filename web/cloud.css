@@ -1,0 +1,7 @@
+.web-cloud-dialog{width:min(540px,94vw)}
+.cloud-file-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.cloud-form{display:grid;gap:12px}
+.cloud-form label{display:grid;gap:4px}
+.cloud-form button{justify-self:start}
+.cloud-projects{max-height:44vh;overflow:auto}
+.projectbar .cloud-open{display:flex;white-space:nowrap;margin-right:3px}

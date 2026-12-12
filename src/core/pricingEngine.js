@@ -1,0 +1,43 @@
+import {orderedEdge} from './edgebandEngine.js';
+import {isAppliance} from './parametricEngine.js';
+const cost=value=>Math.max(0,Number(value)||0);
+const partArea=part=>part.w*part.h/1e6;
+
+function priceWorktops(parts, stock, settings) {
+  const areas=new Map();
+  for(const part of parts) {
+    if(part.role!=='worktop')continue;
+    areas.set(part.material,(areas.get(part.material)||0)+partArea(part));
+  }
+  return [...areas].map(([material,area])=>{
+    const board=stock.get(material);
+    const sheetArea=board ? partArea(board) : 0;
+    const standardRate=sheetArea>0 ? Math.round(board.price/sheetArea) : 0;
+    const price=cost(settings.worktopPrices?.[material] ?? standardRate);
+    return {material,area,price,total:Math.round(area*price)};
+  });
+}
+
+export function priceProject(modules, parts, hardware, sheets, settings, stock, consumables) {
+  const sheetMaterial=sheets.reduce((value,sheet)=>value+(sheet.pricedByArea ? 0 : sheet.price),0);
+  const worktopCosts=priceWorktops(parts,stock,settings);
+  const worktop=worktopCosts.reduce((value,row)=>value+row.total,0);
+  const worktopArea=worktopCosts.reduce((value,row)=>value+row.area,0);
+  const material=sheetMaterial+worktop;
+  const hw=hardware.reduce((v,r)=>v+r.total,0);
+  const consumablesCost=consumables.reduce((sum,row)=>sum+row.total,0);
+  const edgeM=orderedEdge(parts,cost(settings.edgeWaste));
+  const edge=Math.round(edgeM*cost(settings.edgePrice));
+  const area=parts.reduce((v,p)=>v+partArea(p),0);
+  const labor=Math.round(settings.laborBasis==='area' ? area*cost(settings.laborPerM2) :
+    modules.filter(m=>!isAppliance(m)&&m.kind!=='panel').length*cost(settings.labor));
+  const delivery=modules.length ? cost(settings.delivery) : 0, extra=modules.length ? cost(settings.extra) : 0;
+  const subtotal=material+hw+consumablesCost+edge+labor+delivery+extra;
+  const markup=Math.round(subtotal*cost(settings.markup)/100);
+  const used=sheets.reduce((v,s)=>v+s.usedArea,0);
+  const purchased=sheets.reduce((v,s)=>v+s.w*s.h/1e6,0);
+  const totals={material,sheetMaterial,worktop,worktopArea,hardware:hw,consumables:consumablesCost,edge,labor,delivery,extra,markup,subtotal,total:subtotal+markup,
+    area,edgeM,wastePct:purchased?100*(1-used/purchased):0,
+    partCount:parts.length,sheetCount:sheets.length,moduleCount:modules.length};
+  return {totals,worktopCosts};
+}
