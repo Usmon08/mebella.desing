@@ -1,3 +1,4 @@
+import {gibProject} from './gibProject.js';
 import {labelsDocument} from './productionPrint.js';
 import { costRows, worktopHeaders, worktopCostRows, consumableHeaders, consumableCostRows } from './tables.js';
 import { materialMap, matName } from './common.js';
@@ -92,7 +93,7 @@ export function productionZip(project,a,extraFiles=[]) {
   const files=[{name:'loyiha.m3d',data:JSON.stringify(project,null,2)},
     {name:'smeta.xlsx',data:estimateXlsx(project,a)},
     {name:'etiketkalar.html',data:labelsDocument(project,a)},
-    {name:'giblab.csv',data:gibCSV(gibRows(a.parts,materialMap(a)))},
+    {name:'giblab.project',data:gibProject(project,a)},
     {name:'presadka.csv',data:csvText([['Kod','Modul','Detal','Teshik','Yuza','X (mm)','Y (mm)','Diametr (mm)','Chuqurlik (mm)'],
       ...a.holes.map(h=>[h.code,h.moduleName,h.partName,h.label||h.type,h.face,h.x,h.y,h.diameter,h.depth])])},
     {name:'raskroy/koordinatalar.csv',data:csvText([['List','№','Kod','Modul','Detal','X (mm)','Y (mm)','Eni (mm)','Bo‘yi (mm)','Burilish'],
