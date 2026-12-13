@@ -4,5 +4,11 @@
 .cloud-form label{display:grid;gap:4px}
 .cloud-form button{justify-self:start}
 .cloud-auth-actions{display:flex;gap:8px;flex-wrap:wrap}
+.cloud-social-login{display:grid;gap:10px;margin-top:14px}
+.cloud-or{display:flex;align-items:center;gap:12px;color:var(--muted,#8e98aa);font-size:13px;text-align:center}
+.cloud-or:before,.cloud-or:after{content:"";height:1px;flex:1;background:currentColor;opacity:.35}
+.cloud-google-button{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:42px}
+.cloud-google-mark{font-size:20px;font-weight:800;line-height:1;background:conic-gradient(#4285f4 0 28%,#34a853 28% 48%,#fbbc05 48% 67%,#ea4335 67% 84%,#4285f4 84%);background-clip:text;-webkit-background-clip:text;color:transparent}
 .cloud-projects{max-height:44vh;overflow:auto}
 .projectbar .cloud-open{display:flex;white-space:nowrap;margin-right:3px}
+
