@@ -52,19 +52,28 @@ function mountGate(state:'expired'|'unavailable', checkoutReady=false){
           instructions.replaceChildren(
             node('p','Paynet ilovasida «MEBELLA3D» xizmatini tanlang. Quyidagi kodni kiriting va 50 000 so‘m to‘lang.'),
             node('code',code,'billing-code'),copy,
-            node('p','Paynet tasdiqlagach, shu sahifa muharrirni ochadi.')
+            node('p','Paynet tasdiqlagach, shu sahifa muharrirni ochadi. To‘lagan bo‘lsangiz, qayta to‘lamang. «To‘lovni tekshirish»ni bosing.')
           )
           status.textContent=''
           pay.hidden=true
-          let checking=false
-          timer=window.setInterval(async()=>{
-            if(checking||document.visibilityState!=='visible')return
+          let checking=false,suspended=false
+          const checkPayment=async()=>{
+            if(checking||suspended||document.visibilityState!=='visible')return
             checking=true
-            try{if((await session()).status==='paid'){clearInterval(timer);location.reload()}}
+            try{if((await session()).status==='paid'){stopPolling();location.reload()}}
             catch{ /* keep the code visible */ }
             finally{checking=false}
-          },8000)
-          window.addEventListener('pagehide',()=>clearInterval(timer),{once:true})
+          }
+          const stopPolling=()=>{clearInterval(timer);timer=undefined}
+          const resume=()=>{
+            suspended=false
+            if(timer===undefined)timer=window.setInterval(checkPayment,8000)
+            void checkPayment()
+          }
+          window.addEventListener('pagehide',()=>{suspended=true;stopPolling()})
+          window.addEventListener('pageshow',resume)
+          document.addEventListener('visibilitychange',checkPayment)
+          resume()
         }catch{status.textContent='To‘lov kodini olish imkoni bo‘lmadi. Yana urinib ko‘ring.';pay.disabled=false}
       }
       card.append(pay,instructions)

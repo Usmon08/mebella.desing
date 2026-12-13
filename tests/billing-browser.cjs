@@ -77,9 +77,17 @@ const types={'.html':'text/html','.js':'application/javascript','.css':'text/css
         await code.waitFor()
         assert.match(await code.textContent(),/^[1-9]\d{11}$/)
         assert.equal(orders,1)
-        if(actual)await actual.pay(await code.textContent())
+        const billCode=await code.textContent()
+        assert.match(await page.locator('.billing-instructions').textContent(),/qayta to‘lamang/)
+        // Reproduce the page lifecycle of a cached browser return, without a real charge.
+        await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true})))
+        if(actual)await actual.pay(billCode)
         else state='paid'
+        const recheck=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/billing'&&r.request().method()==='GET',{timeout:5000})
+        await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})))
+        await recheck
         await page.locator('.studio').waitFor()
+        assert.equal(orders,1)
         assert.match(await page.locator('.billing-badge').textContent(),/Obuna/)
       }else{
         await page.getByRole('heading',{name:'Obuna holati tekshirilmadi'}).waitFor()
@@ -88,6 +96,6 @@ const types={'.html':'text/html','.js':'application/javascript','.css':'text/css
       assert.deepEqual(errors,[])
       await page.close()
     }
-    console.log('PASS: narrow-mobile payment wall, automatic unlock after verified provider status, active trial, paid editor, and outage UI')
+    console.log('PASS: narrow-mobile payment wall, automatic unlock on restored-page event after verified provider status, active trial, paid editor, and outage UI')
   }finally{await browser.close();await database?.close()}
 })().catch(error=>{console.error(error);process.exitCode=1})
