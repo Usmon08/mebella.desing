@@ -14,7 +14,7 @@ if (url && (!/^https:\/\/[\w.-]+\/?$/.test(url) || !/^sb_publishable_[\w-]+$/.te
 }
 const connect = url ? ' '+new URL(url).origin : ''
 const csp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'"+connect+"; object-src 'none'; base-uri 'none'; form-action 'self'"
-const styles = ['studio', 'catalog', 'partEditor', 'share', 'workshop'].map(name=>'src/ui/'+name+'.css').concat('src/views/views.css','web/cloud.css')
+const styles = ['studio', 'catalog', 'partEditor', 'share', 'workshop'].map(name=>'src/ui/'+name+'.css').concat('src/views/views.css','web/cloud.css','web/mobile.css')
 await mkdir('dist/assets', {recursive:true})
 await Promise.all([
   cp('assets','dist/assets',{recursive:true}),
@@ -32,7 +32,7 @@ await Promise.all([
   })
 ])
 await writeFile('dist/index.html',`<!doctype html>
-<html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="${csp}"><title>MEBELLA3D</title>
 <link rel="icon" href="/assets/app.ico">${styles.map(file=>`<link rel="stylesheet" href="/${file}">`).join('')}
 </head><body><div id="root">MEBELLA3D yuklanmoqda…</div><script defer src="/assets/app.js"></script></body></html>`)

@@ -15,3 +15,5 @@
 .palette-all.on,.material-apply-scope button.on { color:#ffe0a2; border:1px solid #d4a251; background:#332919; }
 .material-apply-scope { margin-bottom:10px; }
 .material-apply-scope label { display:flex; align-items:center; gap:6px; }
+
+.phone-panels{display:none}

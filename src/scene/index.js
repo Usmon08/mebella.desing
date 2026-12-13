@@ -79,13 +79,15 @@ export class FurnitureScene {
     fill.position.set(-3000,2600,4100);
     this.scene.add(fill);
     this.selectionColor='#f4c986';
+    this.touches=new Map();
+    this.touchZoom=false;
     this.events=new AbortController();
     const ev={signal:this.events.signal};
-    surface.addEventListener('pointerdown',e=>this.pointerDown(e),ev);
-    surface.addEventListener('pointermove',e=>this.pointerMove(e),ev);
-    surface.addEventListener('pointerup',e=>this.pointerEnd(e),ev);
-    surface.addEventListener('pointercancel',e=>this.pointerEnd(e,true),ev);
-    surface.addEventListener('lostpointercapture',e=>this.pointerEnd(e,true),ev);
+    surface.addEventListener('pointerdown',e=>this.beginPointer(e),ev);
+    surface.addEventListener('pointermove',e=>this.movePointer(e),ev);
+    surface.addEventListener('pointerup',e=>this.endPointer(e),ev);
+    surface.addEventListener('pointercancel',e=>this.endPointer(e,true),ev);
+    surface.addEventListener('lostpointercapture',e=>this.endPointer(e,true),ev);
     surface.addEventListener('contextmenu',e=>e.preventDefault(),ev);
     surface.addEventListener('dblclick',e=>{
       if(this.tool!=='select'||e.button!==0)return;
@@ -356,6 +358,45 @@ export class FurnitureScene {
     }
     return id!=null?{id,key,point:hit.point}:null;
   }
+  touchDistance(){
+    const [a,b]=this.touches.values();
+    return a&&b?Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)):null;
+  }
+  beginPointer(e){
+    if(e.pointerType!=='touch'){if(!this.touches.size)this.pointerDown(e);return;}
+    if(this.gesture && !this.touches.size)return;
+    this.touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(this.touches.size===1){this.pointerDown(e);return;}
+    // Adding a second finger cancels any uncommitted cabinet/part drag.
+    // Keep capture for both fingers and wait for a new gesture after either lifts.
+    if(this.gesture)this.pointerEnd({pointerId:this.gesture.id},true,true);
+    this.touchZoom=true;
+    this.renderer.domElement.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  }
+  movePointer(e){
+    if(e.pointerType==='touch'){
+      if(!this.touches.has(e.pointerId))return;
+      const previous=this.touchDistance();
+      this.touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+      const next=this.touchDistance();
+      if(this.touchZoom){
+        if(previous&&next&&next!==previous)this.zoom(clamp(next/previous,.6,1.6));
+        return;
+      }
+    }
+    this.pointerMove(e);
+  }
+  endPointer(e,cancelled=false){
+    if(e.pointerType==='touch'){
+      if(!this.touches.delete(e.pointerId))return;
+      if(this.touchZoom){
+        if(!this.touches.size)this.touchZoom=false;
+        return;
+      }
+    }
+    this.pointerEnd(e,cancelled);
+  }
   pointerDown(e) {
     if(this.gesture || e.button>2)return;
     const surface=this.renderer.domElement;
@@ -445,12 +486,12 @@ export class FurnitureScene {
     }
     this.invalidate();
   }
-  pointerEnd(e,cancelled=false){
+  pointerEnd(e,cancelled=false,retainCapture=false){
     const g=this.gesture;
     if(!g||g.id!==e.pointerId)return;
     this.gesture=null;
     const el=this.renderer.domElement;
-    if(el.hasPointerCapture(e.pointerId))el.releasePointerCapture(e.pointerId);
+    if(!retainCapture&&el.hasPointerCapture(e.pointerId))el.releasePointerCapture(e.pointerId);
     this.setTool(this.tool);
     if(g.mode==='part'){
       if(g.editor!==this.partEditor || !g.moved)return;
