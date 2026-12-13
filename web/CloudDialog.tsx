@@ -5,9 +5,10 @@ type CloudItem = {id:string;name:string;updated_at:string}
 type Props = {
   close:()=>void; importFile:()=>void; downloadFile:()=>void
   onOpen:(project:{content:string;token:ProjectToken})=>void
+  authOnly?:boolean
 }
 
-export function CloudDialog({close,importFile,downloadFile,onOpen}:Props){
+export function CloudDialog({close,importFile,downloadFile,onOpen,authOnly=false}:Props){
   const [rows,setRows]=useState<CloudItem[]>([])
   const [loading,setLoading]=useState(Boolean(account))
   const [busy,setBusy]=useState(false)
@@ -63,13 +64,14 @@ export function CloudDialog({close,importFile,downloadFile,onOpen}:Props){
   }
 
   return <div className="scrim"><section className="dialog web-cloud-dialog" role="dialog" aria-modal="true" aria-labelledby="cloud-title">
-    <header><h2 id="cloud-title">Bulutdagi loyihalar</h2><button type="button" disabled={busy} onClick={close}>Yopish</button></header>
+    <header><h2 id="cloud-title">{authOnly?'MEBELLA3D hisobiga kirish':'Bulutdagi loyihalar'}</h2>{!authOnly&&<button type="button" disabled={busy} onClick={close}>Yopish</button>}</header>
     <div className="dialog-body">
-      <div className="cloud-file-actions">
+      {authOnly&&<p className="muted">Davom etish uchun hisobingizga kiring yoki ro‘yxatdan o‘ting.</p>}
+      {!authOnly&&<div className="cloud-file-actions">
         <button className="outline" disabled={busy} onClick={importFile}>.m3d faylini ochish</button>
         <button className="outline" disabled={busy} onClick={downloadFile}>.m3d nusxasini yuklab olish</button>
-      </div>
-      {!cloud ? <p className="muted">Bu manzilda bulut sozlanmagan. Loyihalarni .m3d fayli orqali ochish va saqlash mumkin.</p>
+      </div>}
+      {!cloud ? <p className="muted">Kirish hozircha sozlanmagan. Sayt administratori bilan bog‘laning.</p>
         : account ? <>
           <div className="cloud-file-actions"><span>{account.email}</span>
             <button className="outline" disabled={busy} onClick={()=>void run(async()=>{
@@ -107,3 +109,4 @@ export function CloudDialog({close,importFile,downloadFile,onOpen}:Props){
     </div>
   </section></div>
 }
+
