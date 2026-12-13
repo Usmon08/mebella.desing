@@ -11,4 +11,8 @@
 .cloud-google-mark{font-size:20px;font-weight:800;line-height:1;background:conic-gradient(#4285f4 0 28%,#34a853 28% 48%,#fbbc05 48% 67%,#ea4335 67% 84%,#4285f4 84%);background-clip:text;-webkit-background-clip:text;color:transparent}
 .cloud-projects{max-height:44vh;overflow:auto}
 .projectbar .cloud-open{display:flex;white-space:nowrap;margin-right:3px}
-
+.access-clock{margin-left:auto;flex:0 0 auto;display:grid;gap:2px;min-width:151px;padding:4px 8px;border:1px solid #63533a;border-radius:7px;background:#26231d;color:#c5c1b8;line-height:1.1;white-space:nowrap;font-size:10px}
+.access-clock span{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.access-clock small{font-size:10px;color:#bcb7ac}
+.access-clock strong{font-size:10px;font-weight:650;font-variant-numeric:tabular-nums;color:#f0c984}
+.access-clock strong.ended{color:#f19a8f}
