@@ -24,6 +24,7 @@ import {InstallPanel} from './ui/InstallPanel'
 import {readStock,analyzeWithStock} from './core/offcuts.js'
 import {Send} from 'lucide-react'
 import {CloudDialog} from '../web/CloudDialog'
+import {AccessClock} from '../web/AccessClock'
 import {account,storageKey} from '../web/cloud'
 import {browserStudio, download} from '../web/browser'
 const modes=[['design','Konstruktor',Box],['catalog','Katalog',BookOpen],['parts','Detallar',Layers3],['drilling','Presadka',ScanLine],['nesting','Raskroy',Scissors],['worktop','Stoleshnitsa',PanelsTopLeft],['estimate','Smeta',ReceiptText],['giblab','GibLab',FileSpreadsheet]] as const
@@ -319,7 +320,7 @@ function App(){
  return <div className="studio">
  <header className="titlebar"><div className="brand"><span className="brand-mark"><img src="./assets/brand-mark.png" width={38} height={26} alt=""/></span><strong>Mebel<span>3D</span></strong><small>PRO</small></div>
  <nav className="menus">{Object.keys(menus).map(k=><div key={k}><button onClick={()=>Menu(menu===k?'':k)} className={menu===k?'open':''}>{k}</button>{menu===k&&<div className="flyout">{menus[k].map(([label,cmd,hint]:any)=><button key={cmd} onClick={()=>{Menu('');if(commands[cmd])commands[cmd]();else switchMode(cmd)}}><span>{label}</span><kbd>{hint}</kbd></button>)}</div>}</div>)}</nav>
- <button className="assistant-btn" aria-label="Matndan loyiha" onClick={()=>D('layout')}><Sparkles size={14}/><span>Matndan loyiha</span></button></header>
+ <button className="assistant-btn" aria-label="Matndan loyiha" onClick={()=>D('layout')}><Sparkles size={14}/><span>Matndan loyiha</span></button><AccessClock/></header>
  {menu&&<div className="dismiss-menu" onClick={()=>Menu('')}/>}
  {dialog==='cloud'&&<CloudDialog close={()=>D('')} importFile={()=>{D('');void open()}} downloadFile={downloadProject}
   onOpen={v=>{newTab(parseProject(v.content),false,v.token);D('');toast('Bulutdagi loyiha ochildi')}}/>}
