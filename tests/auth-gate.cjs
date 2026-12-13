@@ -11,7 +11,9 @@ async function main(){
       page.on('pageerror',error=>errors.push(error.message))
       await page.route('**/*',route=>{
         const url=new URL(route.request().url())
-        if(url.hostname==='example.supabase.co')return route.fulfill({status:400,contentType:'application/json',body:JSON.stringify({code:'invalid_credentials',message:'Invalid login credentials'})})
+        if(url.hostname==='example.supabase.co')return route.fulfill(url.pathname.endsWith('/authorize')
+          ? {status:200,contentType:'text/html',body:'Google OAuth request captured'}
+          : {status:400,contentType:'application/json',body:JSON.stringify({code:'invalid_credentials',message:'Invalid login credentials'})})
         if(url.hostname!=='mebel.test')return route.abort()
         const file=path.join('dist',url.pathname==='/'?'index.html':url.pathname)
         return route.fulfill({path:file,contentType:({'.html':'text/html','.js':'application/javascript','.css':'text/css','.png':'image/png','.webp':'image/webp','.ico':'image/x-icon'})[path.extname(file)]})
@@ -29,8 +31,14 @@ async function main(){
       await page.getByRole('button',{name:'Hisobga kirish'}).click()
       await page.getByRole('alert').waitFor()
       assert.equal(await page.locator('.studio').count(),0)
+      const google=page.getByRole('button',{name:'Google orqali kirish'})
+      const authRequest=page.waitForRequest(request=>request.url().includes('/auth/v1/authorize'))
+      await google.click()
+      const authUrl=new URL((await authRequest).url())
+      assert.equal(authUrl.searchParams.get('provider'),'google')
+      assert.equal(authUrl.searchParams.get('redirect_to'),'https://mebel.test/')
       assert.deepEqual(errors,[])
-      console.log('PASS',width,'no session: mandatory login/register, rejected login stays gated')
+      console.log('PASS',width,'no session: mandatory login/register, rejected login stays gated, Google OAuth redirect')
       await page.close()
     }
     const page=await browser.newPage()
