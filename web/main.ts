@@ -1,7 +1,26 @@
 import {createElement} from 'react'
 import {createRoot} from 'react-dom/client'
 import {CloudDialog} from './CloudDialog'
-import {account,restoreAccount} from './cloud'
+import {AccessWall} from './AccessWall'
+import {account,cloud,restoreAccount} from './cloud'
+
+type AccessStatus = {
+  trial_ends_at:string
+  subscription_ends_at:string|null
+  server_now:string
+}
+
+function accessWindow(data:AccessStatus){
+  const now=Date.parse(data.server_now)
+  const trial=Date.parse(data.trial_ends_at)
+  const subscription=data.subscription_ends_at ? Date.parse(data.subscription_ends_at) : 0
+  if(!Number.isFinite(now)||!Number.isFinite(trial)||!Number.isFinite(subscription))return null
+  return {active:trial>now||subscription>now,endsAt:Math.max(trial,subscription),serverNow:now}
+}
+
+function showWall(reason:'expired'|'unavailable'){
+  createRoot(document.getElementById('root')!).render(createElement(AccessWall,{reason}))
+}
 
 async function start(){
   await restoreAccount()
@@ -11,10 +30,36 @@ async function start(){
     }))
     return
   }
+  if(!cloud){showWall('unavailable');return}
+
+  const result=await cloud.rpc('mebella_access_status').single()
+  const window=result.error||!result.data ? null : accessWindow(result.data as AccessStatus)
+  if(!window){showWall('unavailable');return}
+  if(!window.active){showWall('expired');return}
+
   await import('../src/App')
+  let deadline=window.endsAt
+  let serverOffset=window.serverNow-Date.now()
+  function expireWhenDue(){
+    const left=deadline-(Date.now()+serverOffset)
+    if(left<=0){location.reload();return}
+    window.setTimeout(expireWhenDue,Math.min(left+250,2147483647))
+  }
+  expireWhenDue()
+
+  async function recheck(){
+    const result=await cloud!.rpc('mebella_access_status').single()
+    const current=result.error||!result.data ? null : accessWindow(result.data as AccessStatus)
+    if(!current||!current.active){location.reload();return}
+    deadline=current.endsAt
+    serverOffset=current.serverNow-Date.now()
+  }
+  window.setInterval(()=>void recheck(),60000)
+  document.addEventListener('visibilitychange',()=>{
+    if(document.visibilityState==='visible')void recheck()
+  })
 }
 start().catch(error=>{
   console.error(error)
   document.getElementById('root')!.textContent='MEBELLA3D yuklanmadi. Sahifani qayta oching.'
 })
-
