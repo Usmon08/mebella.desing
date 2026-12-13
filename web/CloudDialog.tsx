@@ -63,6 +63,15 @@ export function CloudDialog({close,importFile,downloadFile,onOpen,authOnly=false
     location.reload()
   }
 
+  async function signInWithGoogle(){
+    if(!cloud)throw Error('Google orqali kirish hozircha sozlanmagan.')
+    const {error}=await cloud.auth.signInWithOAuth({
+      provider:'google',
+      options:{redirectTo:new URL('/',location.origin).href}
+    })
+    if(error)throw Error('Google orqali kirib bo‘lmadi. Keyinroq qayta urinib ko‘ring.')
+  }
+
   return <div className="scrim"><section className="dialog web-cloud-dialog" role="dialog" aria-modal="true" aria-labelledby="cloud-title">
     <header><h2 id="cloud-title">{authOnly?'MEBELLA3D hisobiga kirish':'Bulutdagi loyihalar'}</h2>{!authOnly&&<button type="button" disabled={busy} onClick={close}>Yopish</button>}</header>
     <div className="dialog-body">
@@ -104,6 +113,12 @@ export function CloudDialog({close,importFile,downloadFile,onOpen,authOnly=false
               }}>{register?'Kirishga qaytish':'Ro‘yxatdan o‘tish'}</button>
             </div>
           </form>
+          <div className="cloud-social-login">
+            <span className="cloud-or">yoki</span>
+            <button className="outline cloud-google-button" type="button" disabled={busy} onClick={()=>void run(signInWithGoogle)}>
+              <span className="cloud-google-mark" aria-hidden="true">G</span>Google orqali kirish
+            </button>
+          </div>
         </>}
       {error&&<p role="alert" className="share-error">{error}</p>}
     </div>
