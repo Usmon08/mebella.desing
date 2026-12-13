@@ -71,7 +71,7 @@ export function CloudDialog({close,importFile,downloadFile,onOpen,authOnly=false
         <button className="outline" disabled={busy} onClick={importFile}>.m3d faylini ochish</button>
         <button className="outline" disabled={busy} onClick={downloadFile}>.m3d nusxasini yuklab olish</button>
       </div>}
-      {!cloud ? <p className="muted">Kirish hozircha sozlanmagan. Sayt administratori bilan bog‘laning.</p>
+      {!cloud ? <p className="muted">{authOnly?'Kirish hozircha sozlanmagan. Sayt administratori bilan bog‘laning.':'Bu manzilda bulut sozlanmagan. Loyihalarni .m3d fayli orqali ochish va saqlash mumkin.'}</p>
         : account ? <>
           <div className="cloud-file-actions"><span>{account.email}</span>
             <button className="outline" disabled={busy} onClick={()=>void run(async()=>{
