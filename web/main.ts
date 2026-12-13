@@ -33,13 +33,13 @@ async function start(){
   if(!cloud){showWall('unavailable');return}
 
   const result=await cloud.rpc('mebella_access_status').single()
-  const window=result.error||!result.data ? null : accessWindow(result.data as AccessStatus)
-  if(!window){showWall('unavailable');return}
-  if(!window.active){showWall('expired');return}
+  const access=result.error||!result.data ? null : accessWindow(result.data as AccessStatus)
+  if(!access){showWall('unavailable');return}
+  if(!access.active){showWall('expired');return}
 
   await import('../src/App')
-  let deadline=window.endsAt
-  let serverOffset=window.serverNow-Date.now()
+  let deadline=access.endsAt
+  let serverOffset=access.serverNow-Date.now()
   function expireWhenDue(){
     const left=deadline-(Date.now()+serverOffset)
     if(left<=0){location.reload();return}
