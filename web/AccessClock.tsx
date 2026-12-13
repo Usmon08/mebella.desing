@@ -54,9 +54,11 @@ export function AccessClock(){
 
   const serverNow=now+serverOffset
   const trial=status ? countdown(status.trial_ends_at,serverNow) : error||'Yuklanmoqda'
-  const subscription=status?.subscription_ends_at
-    ? countdown(status.subscription_ends_at,serverNow)
-    : status ? 'Obuna yo‘q' : error||'Yuklanmoqda'
+  const subscription=status?.subscription_ends_at==='infinity'
+    ? 'Umrbod'
+    : status?.subscription_ends_at
+      ? countdown(status.subscription_ends_at,serverNow)
+      : status ? 'Obuna yo‘q' : error||'Yuklanmoqda'
 
   return <aside className="access-clock" aria-label="Sinov va obuna muddatlari" title="Sinov ro‘yxatdan o‘tgan kundan 7 kun. Obuna muddati serverda tasdiqlangan sanadan olinadi.">
     <span><small>Sinov</small><strong className={trial==='Tugagan'?'ended':''}>{trial}</strong></span>
