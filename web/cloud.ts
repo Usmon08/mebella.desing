@@ -28,7 +28,7 @@ function activeAccount(){
 
 export async function listProjects(){
   const {client,owner}=activeAccount()
-  const {data,error}=await client.from(table).select('id, name, updated_at').eq('owner_id',owner)
+  const {data,error}=await client.from(table).select('id, name, updated_at, document').eq('owner_id',owner)
     .order('updated_at',{ascending:false}).limit(500)
   if(error)throw error
   return data
