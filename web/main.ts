@@ -53,8 +53,10 @@ async function start(){
     const result=await cloud!.rpc('mebella_access_status').single()
     const current=result.error||!result.data ? null : accessWindow(result.data as AccessStatus)
     if(!current||!current.active){location.reload();return}
+    const previousDeadline=deadline
     deadline=current.endsAt
     serverOffset=current.serverNow-Date.now()
+    if(previousDeadline===Infinity&&deadline!==Infinity)expireWhenDue()
   }
   window.setInterval(()=>void recheck(),60000)
   document.addEventListener('visibilitychange',()=>{
