@@ -1,0 +1,28 @@
+.innovation-dialog{width:min(850px,96vw);max-height:90dvh}
+.innovation-tabs{display:flex;gap:6px;overflow-x:auto;padding:11px 17px;border-bottom:1px solid #3a3c3e}
+.innovation-tabs button{flex:0 0 auto;padding:8px 11px;border:1px solid #454748;border-radius:8px;background:#25282b;color:#d9d6d0;font-size:12px}
+.innovation-tabs button.on{border-color:#e2b66e;background:#463723;color:#ffe1ae}
+.innovation-body{max-height:68dvh;overflow:auto}
+.innovation-body section{display:grid;gap:12px}
+.innovation-body h3{font-size:17px;margin:0;color:#f6ead4}
+.innovation-body p{margin:0;line-height:1.5}
+.innovation-body .muted{padding:0;color:#b6b4ae;font-size:12px}
+.innovation-body label{display:grid;gap:5px;font-size:12px;color:#dedbd4}
+.innovation-body input,.innovation-body textarea,.innovation-body select{width:100%;padding:9px 11px;border:1px solid #55534e;border-radius:8px;background:#24272a;color:#f8f4eb}
+.innovation-body button{justify-self:start}
+.innovation-results{display:grid;gap:7px;max-height:310px;overflow:auto}
+.innovation-result,.innovation-template{display:flex;justify-content:space-between;align-items:start;gap:12px;padding:11px;border:1px solid #444747;border-radius:9px;background:#242629}
+.innovation-result span,.innovation-template>div:first-child{display:grid;gap:4px;min-width:0}
+.innovation-result small,.innovation-template small{display:block;color:#b7b6b1;font-size:11px;line-height:1.35}
+.innovation-actions{display:flex;gap:8px;flex-wrap:wrap}
+.innovation-publish{display:grid;gap:10px;border:1px solid #555049;border-radius:10px;padding:12px;background:#252523}
+.innovation-publish[open]{display:grid}
+.innovation-publish summary{cursor:pointer;color:#f1cd90}
+.innovation-market-list{display:grid;gap:8px;max-height:300px;overflow:auto}
+.innovation-template b{font-size:13px;color:#f4e9d8}
+.innovation-template p{font-size:11px;color:#c4c0ba}
+.innovation-voice-preview{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:13px;border:1px solid #846946;border-radius:9px;background:#352c21}
+.innovation-voice-preview p{color:#edb3a5}
+.innovation-message{padding:9px;border-radius:8px;background:#373327;color:#f1d6aa}
+.innovation-body>section>small{color:#aaa9a5;font-size:11px;line-height:1.4}
+@media(max-width:600px){.innovation-dialog{width:100vw;max-height:100dvh;border-radius:0}.innovation-body{max-height:calc(100dvh - 150px)}.innovation-tabs{padding:8px}.innovation-result,.innovation-template{flex-direction:column}.innovation-voice-preview{flex-direction:column;align-items:stretch}}
