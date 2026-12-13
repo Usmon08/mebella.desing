@@ -1,0 +1,11 @@
+.billing-screen{min-height:100dvh;display:grid;place-items:center;padding:24px;box-sizing:border-box;background:#0b1423;color:#f4f7fc;overflow:auto}
+.billing-card{width:min(100%,460px);box-sizing:border-box;padding:clamp(20px,5vw,44px);border:1px solid #36465b;border-radius:22px;background:#131f31;display:grid;gap:14px;box-shadow:0 20px 65px #03081288}
+.billing-card h1,.billing-card p{margin:0}.billing-card p{color:#c8d6e8;line-height:1.5}.billing-card .billing-price{color:#fff;font-size:1.55rem;font-weight:750}
+.billing-brand{font-size:.85rem;font-weight:750;letter-spacing:.17em;color:#aaccff}
+.billing-card button{min-height:44px;border-radius:9px;font:inherit;cursor:pointer;padding:8px 14px}
+.billing-card button:disabled{opacity:.6;cursor:wait}.billing-card button:focus-visible{outline:3px solid #99c9ff;outline-offset:2px}
+.billing-primary{background:#aaccff;color:#0c1931;border:0;font-weight:700 !important}
+.billing-secondary{background:#202f46;color:#fff;border:1px solid #5c718f}
+.billing-link{background:transparent;color:#c0d9ff;border:0;text-decoration:underline}
+.billing-status:empty{display:none}
+.billing-badge{position:fixed;z-index:8;bottom:max(46px,calc(env(safe-area-inset-bottom) + 42px));right:12px;pointer-events:none;background:#14243a;color:#f0f7ff;padding:4px 8px;border-radius:5px;font:11px system-ui;max-width:calc(100vw - 24px);box-sizing:border-box}
