@@ -112,3 +112,23 @@ export function voicePlan(input,project,selected){
   if(issue)return {error:issue.message+' Buyruqni yoki joylashuvni o‘zgartiring.'};
   return {type:'add',module,label:module.name+' '+module.w+' mm o‘lchamda qo‘shiladi.'};
 }
+
+export function kitchenRoutes(project){
+  const wanted=[['sink','Moyka'],['fridge','Muzlatgich'],['oven','Pech']];
+  const found=wanted.map(([kind,label])=>{
+    const module=project.modules.find(item=>item.kind===kind || (kind==='oven'&&item.hasOven));
+    if(!module)return null;
+    const angle=(Number(module.rotation)||0)*Math.PI/180;
+    const x=(Number(module.x)||0)+(Number(module.w)||0)*Math.cos(angle)/2+
+      (Number(module.d)||0)*Math.sin(angle)/2;
+    const z=(Number(module.z)||0)-(Number(module.w)||0)*Math.sin(angle)/2+
+      (Number(module.d)||0)*Math.cos(angle)/2;
+    return {kind,label,x,z};
+  }).filter(Boolean);
+  const routes=[];
+  for(let i=0;i<found.length;i++)for(let j=i+1;j<found.length;j++){
+    const a=found[i],b=found[j];
+    routes.push({label:a.label+' ↔ '+b.label,meters:Math.round(Math.hypot(a.x-b.x,a.z-b.z)/100)/10});
+  }
+  return routes;
+}
