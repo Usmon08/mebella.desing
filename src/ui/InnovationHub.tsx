@@ -1,5 +1,5 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react'
-import {stockFitSuggestions,usageClearance,voicePlan} from '../core/innovation.js'
+import {stockFitSuggestions,usageClearance,voicePlan,kitchenRoutes} from '../core/innovation.js'
 import {productionReview} from '../core/productionReview.js'
 import {account} from '../../web/cloud'
 import {cloneTemplate,listTemplates,publishTemplate,removeTemplate,type TemplateRow} from '../store/templates'
@@ -14,16 +14,17 @@ export function InnovationHub({type,project,selected,analysis,stock,scene,close,
   const [message,Message]=useState('')
   const [busy,Busy]=useState(false)
   const [suggestions,Suggestions]=useState<any[]|null>(null)
-  const [open,Open]=useState(false)
   const [templates,Templates]=useState<TemplateRow[]>([])
   const [query,Query]=useState('')
   const [title,Title]=useState(project.name)
   const [description,Description]=useState('')
   const [category,Category]=useState('Oshxona')
+  const [rights,Rights]=useState(false)
   const [voiceText,VoiceText]=useState('')
   const [listening,Listening]=useState(false)
   const recognition=useRef<any>(null)
   const usage=useMemo(()=>tab==='usage'?usageClearance(project,analysis):[],[tab,project,analysis])
+  const routes=useMemo(()=>tab==='usage'?kitchenRoutes(project):[],[tab,project])
   const voice=useMemo(()=>tab==='voice'?voicePlan(voiceText,project,selected):null,[tab,voiceText,project,selected])
   const publishIssues=useMemo(()=>tab==='market'?productionReview(project,analysis):[],[tab,project,analysis])
   const found=templates.filter(item=>(item.title+' '+item.description+' '+item.category).toLocaleLowerCase('uz-UZ')
@@ -47,7 +48,6 @@ export function InnovationHub({type,project,selected,analysis,stock,scene,close,
         if(Boolean(front.open)!==target)scene.toggleFront(module.id,front.key)
       }
     }
-    Open(target)
   }
   function startSpeech(){
     const Engine=(window as any).SpeechRecognition||(window as any).webkitSpeechRecognition
@@ -88,6 +88,7 @@ export function InnovationHub({type,project,selected,analysis,stock,scene,close,
           <p className="muted">Eshik va tortmalar oldidagi bo‘sh joy hamda mavjud eshik ochilish tekshiruvi hisoblanadi. 3D sahnada barcha fasadni ochib ko‘rishingiz mumkin.</p>
           <div className="innovation-actions"><button className="outline" type="button" onClick={()=>toggleFronts(true)}>Fasadlarni ochish</button>
             <button className="outline" type="button" onClick={()=>toggleFronts(false)}>Yopish</button></div>
+          {routes.length>0&&<div className="innovation-routes"><b>Asosiy harakat yo‘llari</b>{routes.map(route=><span key={route.label}>{route.label}: {route.meters} m</span>)}</div>}
           <p>{usage.length?usage.length+' ta ehtimoliy to‘siq topildi.':'Tekshirilgan ochilish zonalarida to‘siq topilmadi.'}</p>
           <div className="innovation-results">{usage.map((item:any,index:number)=><div className="innovation-result" key={item.moduleId+'-'+index}>
             <span><b>{item.moduleName} · {item.type}</b><small>{item.message}</small></span>
@@ -102,11 +103,12 @@ export function InnovationHub({type,project,selected,analysis,stock,scene,close,
               <label>Nomi<input value={title} maxLength={120} onChange={e=>Title(e.target.value)}/></label>
               <label>Tur<select value={category} onChange={e=>Category(e.target.value)}><option>Oshxona</option><option>Shkaf</option><option>TV zona</option><option>Boshqa</option></select></label>
               <label>Tavsif<textarea value={description} maxLength={600} rows={2} onChange={e=>Description(e.target.value)}/></label>
+              <label className="innovation-rights"><input type="checkbox" checked={rights} onChange={e=>Rights(e.target.checked)}/>Bu loyiha huquqi menga tegishli va uni ommaga bepul ulashishga roziman.</label>
               <small>{publishIssues.length||analysis.unplaced.length?
                 'Avval ishlab chiqarish tekshiruvidagi ogohlantirishlarni va raskroy xatolarini tuzating.':
                 'Avtomatik tekshiruv o‘tdi. Bu ekspert tasdig‘i emas.'}</small>
               <button className="primary" type="button" disabled={busy||!account||!project.modules.length||
-                publishIssues.length>0||analysis.unplaced.length>0||title.trim().length<3}
+                publishIssues.length>0||analysis.unplaced.length>0||title.trim().length<3||!rights}
                 onClick={()=>void run(async()=>{
                   await publishTemplate(project,title,description,category)
                   Templates(await listTemplates())
