@@ -16,3 +16,12 @@
 .access-clock small{font-size:10px;color:#bcb7ac}
 .access-clock strong{font-size:10px;font-weight:650;font-variant-numeric:tabular-nums;color:#f0c984}
 .access-clock strong.ended{color:#f19a8f}
+
+.access-wall{min-height:100dvh;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 50% 10%,#29251f,#101215 70%)}
+.access-wall-card{width:min(480px,100%);padding:32px;border:1px solid #665034;border-radius:16px;background:#1b1d21;box-shadow:0 20px 65px #0008;color:#f1ede6}
+.access-wall-brand{display:block;margin-bottom:22px;color:#efbb62;font-size:12px;font-weight:750;letter-spacing:.14em}
+.access-wall-card h1{margin:0 0 12px;font-size:24px;line-height:1.2}
+.access-wall-card p{color:#b8b8b6;font-size:14px;line-height:1.55}
+.access-wall-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:24px}
+.access-wall-actions button{min-height:42px}
+@media(max-width:480px){.access-wall{padding:16px}.access-wall-card{padding:24px}.access-wall-actions button{flex:1 1 auto}}
