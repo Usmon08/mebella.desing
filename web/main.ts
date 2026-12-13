@@ -13,9 +13,10 @@ type AccessStatus = {
 function accessWindow(data:AccessStatus){
   const now=Date.parse(data.server_now)
   const trial=Date.parse(data.trial_ends_at)
-  const subscription=data.subscription_ends_at ? Date.parse(data.subscription_ends_at) : 0
-  if(!Number.isFinite(now)||!Number.isFinite(trial)||!Number.isFinite(subscription))return null
-  return {active:trial>now||subscription>now,endsAt:Math.max(trial,subscription),serverNow:now}
+  const lifetime=data.subscription_ends_at==='infinity'
+  const subscription=lifetime ? Infinity : data.subscription_ends_at ? Date.parse(data.subscription_ends_at) : 0
+  if(!Number.isFinite(now)||!Number.isFinite(trial)||(!lifetime&&!Number.isFinite(subscription)))return null
+  return {active:lifetime||trial>now||subscription>now,endsAt:Math.max(trial,subscription),serverNow:now}
 }
 
 function showWall(reason:'expired'|'unavailable'){
@@ -41,6 +42,7 @@ async function start(){
   let deadline=access.endsAt
   let serverOffset=access.serverNow-Date.now()
   function expireWhenDue(){
+    if(deadline===Infinity)return
     const left=deadline-(Date.now()+serverOffset)
     if(left<=0){location.reload();return}
     window.setTimeout(expireWhenDue,Math.min(left+250,2147483647))
