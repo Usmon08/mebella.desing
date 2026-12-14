@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Suratdan oshxona loyihasi — sinov</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#15191b;color:#f3efe6}
+*{box-sizing:border-box}body{margin:0;padding:24px}main{max-width:800px;margin:auto}
+h1{font-size:25px}p,small{color:#c4c3bd;line-height:1.5}
+.card{background:#22292b;border:1px solid #485356;border-radius:14px;padding:20px;margin:15px 0}
+label{display:grid;gap:8px;margin:12px 0}input{font:inherit;color:inherit}
+input[type=number]{background:#11191a;border:1px solid #657174;border-radius:8px;padding:10px;max-width:200px}
+button,a.action{display:inline-block;border:0;border-radius:9px;background:#edbd72;color:#1c1b18;padding:11px 17px;font-weight:700;cursor:pointer;text-decoration:none}
+button:disabled{opacity:.5;cursor:not-allowed}.outline{background:#354144;color:#f3efe6}
+img{max-width:100%;max-height:340px;border-radius:9px;display:block;margin:12px 0}
+pre{white-space:pre-wrap;background:#101719;padding:12px;border-radius:8px;line-height:1.5}
+.status{border-left:3px solid #edbd72;padding-left:12px}.note{font-size:13px}
+</style>
+</head>
+<body><main>
+<a href="/">← MEBELLA3D</a>
+<h1>Suratdan oshxona loyihasi · SINOV</h1>
+<p>Suratdagi jihozlarni kichik ochiq model bilan taxminan tanib, o‘lchamingiz asosida tahrirlanadigan MEBELLA3D loyiha faylini tuzing. Surat serverga yuborilmaydi; model kodi va fayllari Hugging Face hamda jsDelivr’dan brauzerga yuklanadi.</p>
+<div class="card">
+<label>Oshxona surati (JPG, PNG yoki WebP; 4 MB gacha)<input id="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
+<img id="preview" alt="Tanlangan oshxona surati" hidden>
+<label>Suratdagi to‘g‘ri devorning o‘lchangan uzunligi, mm<input id="wall" type="number" min="1800" max="6000" step="10" value="3000"></label>
+<p class="note">Aniq o‘lchamni suratdan topib bo‘lmaydi. Devordagi to‘siqlar, gaz/suv nuqtalari va montaj sharoitlarini loyihada o‘zingiz tekshiring.</p>
+<button id="analyze" type="button" disabled>Modelni yuklab, suratni tahlil qilish</button>
+<p id="status" class="status" role="status">Surat tanlang. WebGPU qo‘llaydigan kompyuter brauzeri kerak.</p>
+</div>
+<div class="card" id="results" hidden>
+<h2>Model ko‘rgan narsalar</h2><pre id="description"></pre>
+<h2>Sinov loyihasi</h2><p id="summary"></p>
+<button id="download" type="button">.m3d faylni yuklab olish</button>
+<p class="note">Bu avtomatik qoralama. MEBELLA3D’da “Bulut / fayl” orqali ochib, o‘lchamlar, joylashuv va raskroyni tekshiring.</p>
+</div>
+</main>
+<script type="module">
+const photo=document.querySelector('#photo'), wall=document.querySelector('#wall'), preview=document.querySelector('#preview');
+const analyze=document.querySelector('#analyze'), status=document.querySelector('#status');
+const results=document.querySelector('#results'), description=document.querySelector('#description');
+const summary=document.querySelector('#summary'), download=document.querySelector('#download');
+let imageData='',project=null,worker=null;
+const setStatus=text=>{status.textContent=text};
+photo.addEventListener('change',async()=>{
+  results.hidden=true;project=null;imageData='';analyze.disabled=true;
+  const file=photo.files?.[0];if(!file)return;
+  if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>4*1024*1024){setStatus('JPG, PNG yoki WebP tanlang (4 MB gacha).');return}
+  try{
+    const bitmap=await createImageBitmap(file);const scale=Math.min(1,768/Math.max(bitmap.width,bitmap.height));
+    const canvas=document.createElement('canvas');canvas.width=Math.round(bitmap.width*scale);canvas.height=Math.round(bitmap.height*scale);
+    canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
+    imageData=canvas.toDataURL('image/jpeg',.82);preview.src=imageData;preview.hidden=false;
+    analyze.disabled=false;setStatus('Surat tayyor. Modelni yuklash uchun tugmani bosing.');
+  }catch{setStatus('Suratni ochib bo‘lmadi. Boshqa fayl tanlang.')}
+});
+function makeProject(text,width){
+  const seen={sink:/\b(sink|basin|faucet|tap)\b/i.test(text),oven:/\b(oven|stove|cooktop|hob|range)\b/i.test(text),
+    fridge:/\b(fridge|refrigerator)\b/i.test(text),drawer:/\b(drawer)\b/i.test(text),
+    upper:/\b(upper|wall cabinet|overhead cabinet)\b/i.test(text)};
+  const items=[];let used=0;
+  const add=(id,w,name,kind,y=0)=>{if(used+w<=width){items.push({id:crypto.randomUUID(),templateId:id,name,kind,x:used,y,z:kind==='wall'?0:100,w,rotation:0});used+=w;return true}return false};
+  if(seen.fridge)add('mod58',600,'Sovutgich','fridge');
+  if(seen.sink)add('mod19',800,'Rakovina shkafi','sink');
+  if(seen.oven)add('mod18',600,'Pech shkafi','oven');
+  if(seen.drawer)add('mod10',600,'Tortmali shkaf','drawer');
+  const sizes=[[800,'mod6'],[600,'mod5'],[500,'mod4'],[400,'mod2'],[300,'mod1']];
+  while(width-used>=300 && items.length<10){
+    const choice=sizes.find(([size])=>size<=width-used && ((width-used-size)===0||(width-used-size)>=300));
+    if(!choice)break;
+    add(choice[1],choice[0],'Pastki shkaf','base');
+  }
+  const lower=items.slice(),upper=[];
+  if(seen.upper){for(const item of lower){if(item.kind==='fridge')continue;const id=item.w>=800?'mod16':item.w>=600?'mod15':item.w>=500?'mod14':item.w>=400?'mod13':'mod12';
+    upper.push({id:crypto.randomUUID(),templateId:id,name:'Yuqori shkaf',kind:'wall',x:item.x,y:1450,z:0,w:item.w,rotation:0})}}
+  return {format:'Mebel3D',version:2,name:'Suratdan qoralama — tekshirish kerak',room:{w:width,h:2600,d:3000},
+    modules:[...lower,...upper],settings:{kitchenStyle:'handles'},customCatalog:[]};
+}
+analyze.addEventListener('click',()=>{
+  const width=Number(wall.value);
+  if(!imageData||!Number.isInteger(width)||width<1800||width>6000){setStatus('Devor uzunligini 1800–6000 mm oralig‘ida kiriting.');return}
+  if(!navigator.gpu){setStatus('WebGPU topilmadi. Kompyuterda yangilangan Chrome yoki Edge brauzerida sinang.');return}
+  analyze.disabled=true;setStatus('Model yuklanmoqda. Birinchi yuklash katta hajmli va bir necha daqiqa olishi mumkin…');
+  if(!worker){worker=new Worker('/assets/photo-ai-worker.js',{type:'module'});worker.onerror=()=>{setStatus('Model kodi yuklanmadi. Internet va brauzer sozlamalarini tekshiring.');analyze.disabled=false};
+    worker.onmessage=event=>{
+      const data=event.data||{};
+      if(data.type==='progress'){setStatus(data.message);return}
+      analyze.disabled=false;
+      if(data.type==='error'){setStatus('Tahlil bajarilmadi: '+data.message);return}
+      if(data.type==='result'){
+        const text=String(data.text||'').trim();
+        if(!text){setStatus('Model javob bermadi. Boshqa surat bilan sinang.');return}
+        description.textContent=text;project=makeProject(text,Number(wall.value));
+        summary.textContent=project.modules.length+' ta taxminiy modul. Devor: '+wall.value+' mm. Barcha modullarni tekshiring.';
+        results.hidden=false;setStatus('Qoralama tayyor. Natijani yuklab, konstruktorda tekshiring.');
+      }
+    }
+  }
+  worker.postMessage({type:'analyze',image:imageData});
+});
+download.addEventListener('click',()=>{
+  if(!project)return;
+  const url=URL.createObjectURL(new Blob([JSON.stringify(project,null,2)],{type:'application/json'}));
+  const a=document.createElement('a');a.href=url;a.download='suratdan-qoralama.m3d';a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+});
+</script>
+</body></html>
