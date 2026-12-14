@@ -1,4 +1,4 @@
-import {AutoProcessor,AutoModelForVision2Seq,TextStreamer,load_image} from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/+esm';
+import {AutoProcessor,AutoModelForVision2Seq,TextStreamer,load_image} from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1';
 
 const modelId='HuggingFaceTB/SmolVLM-256M-Instruct';
 let loading;
