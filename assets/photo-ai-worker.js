@@ -1,5 +1,8 @@
-import {AutoProcessor,AutoModelForVision2Seq,TextStreamer,load_image} from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1';
+import {AutoProcessor,AutoModelForVision2Seq,TextStreamer,load_image,env} from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1';
 
+// Cache model weights and WASM across page reloads when the browser permits it.
+env.useBrowserCache=true;
+env.useWasmCache=true;
 const modelId='HuggingFaceTB/SmolVLM-256M-Instruct';
 let loading;
 function report(message){self.postMessage({type:'progress',message})}
