@@ -22,7 +22,7 @@ self.onmessage=async event=>{
     const image=await load_image(event.data.image);
     const messages=[{role:'user',content:[
       {type:'image'},
-      {type:'text',text:'Inspect the kitchen photo. Reply with exactly five lines, each yes or no: sink: yes/no; oven: yes/no; fridge: yes/no; drawers: yes/no; upper: yes/no. Use yes only if clearly visible. Do not guess dimensions.'}
+      {type:'text',text:'Inspect the kitchen photo. Reply with exactly five separate lines using the keys sink, oven, fridge, drawers, upper. Each value must be either yes or no. Example line: sink: no. Say yes only if that item is clearly visible. Upper means wall cabinets. Do not guess dimensions or add explanation.'}
     ]}];
     const prompt=processor.apply_chat_template(messages,{add_generation_prompt:true});
     const inputs=await processor(prompt,[image],{do_image_splitting:false});
