@@ -56,9 +56,8 @@ photo.addEventListener('change',async()=>{
   }catch{setStatus('Suratni ochib bo‘lmadi. Boshqa fayl tanlang.')}
 });
 function makeProject(text,width){
-  const seen={sink:/\b(sink|basin|faucet|tap)\b/i.test(text),oven:/\b(oven|stove|cooktop|hob|range)\b/i.test(text),
-    fridge:/\b(fridge|refrigerator)\b/i.test(text),drawer:/\b(drawer)\b/i.test(text),
-    upper:/\b(upper|wall cabinet|overhead cabinet)\b/i.test(text)};
+  const has=key=>new RegExp('^'+key+':\\s*yes\\b','im').test(text);
+  const seen={sink:has('sink'),oven:has('oven'),fridge:has('fridge'),drawer:has('drawers'),upper:has('upper')};
   const items=[];let used=0;
   const add=(id,w,name,kind,y=0)=>{if(used+w<=width){items.push({id:crypto.randomUUID(),templateId:id,name,kind,x:used,y,z:kind==='wall'?0:100,w,rotation:0});used+=w;return true}return false};
   if(seen.fridge)add('mod58',600,'Sovutgich','fridge');
