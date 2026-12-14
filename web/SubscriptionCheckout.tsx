@@ -21,6 +21,15 @@ export function SubscriptionCheckout({onClose}:{onClose:()=>void}){
         if(error)Error('Tariflarni yuklab bo‘lmadi.')
         else Plans((data||[]) as Plan[])
       })
+    cloud.from('mebella_payment_orders')
+      .select('id,provider_payment_id,amount_uzs,destination_card,expires_at')
+      .eq('status','pending').order('created_at',{ascending:false}).limit(1).maybeSingle()
+      .then(({data})=>{
+        if(!live||!data?.provider_payment_id)return
+        Payment({order_id:data.id,payment_id:data.provider_payment_id,
+          amount_uzs:data.amount_uzs,card_number:data.destination_card,
+          expires_at:data.expires_at})
+      })
     return ()=>{live=false}
   },[])
   useEffect(()=>{
