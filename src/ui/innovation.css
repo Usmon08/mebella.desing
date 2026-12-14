@@ -37,3 +37,6 @@
 .photo-ai-result pre{white-space:pre-wrap;margin:0;max-height:180px;overflow:auto;font:12px/1.5 ui-monospace,monospace;color:#eee4d3}
 
 .photo-ai-panel .photo-ai-saved{display:grid;justify-items:start;gap:8px}
+
+.photo-ai-panel .photo-ai-cpu{display:flex;align-items:center;gap:8px}
+.photo-ai-panel .photo-ai-cpu input{width:auto;margin:0}
