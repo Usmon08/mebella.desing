@@ -10,6 +10,7 @@ export function PhotoAiPanel({onCreate}: {onCreate:(project:any)=>void}){
   const [draft,Draft]=useState<any>(null)
   const [busy,Busy]=useState(false)
   const worker=useRef<Worker|null>(null)
+  const requestedWidth=useRef(width)
   useEffect(()=>()=>{worker.current?.terminate();worker.current=null},[])
   async function selectImage(file?:File){
     Image('');Result('');Draft(null)
@@ -36,6 +37,7 @@ export function PhotoAiPanel({onCreate}: {onCreate:(project:any)=>void}){
     if(!(navigator as any).gpu){
       Status('WebGPU topilmadi. Yangilangan Chrome yoki Edge brauzerida sinang.');return
     }
+    requestedWidth.current=width
     Busy(true);Result('');Draft(null)
     Status('Model yuklanmoqda. Birinchi safar bir necha daqiqa olishi mumkin…')
     if(!worker.current){
@@ -53,7 +55,7 @@ export function PhotoAiPanel({onCreate}: {onCreate:(project:any)=>void}){
           if(data.type==='error'){Status('Tahlil bajarilmadi: '+String(data.message||'noma’lum xato'));return}
           if(data.type!=='result')return
           const text=String(data.text||'').trim()
-          const project=photoProject(text,width)
+          const project=photoProject(text,requestedWidth.current)
           Result(text)
           if(!project){
             Status('Model aniq natija qaytarmadi. Boshqa surat tanlang yoki qayta sinang.')
