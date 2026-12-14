@@ -6,7 +6,7 @@ const xml=value=>String(value??'').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u0
 const tag=(name,attrs,body)=>'<'+name+Object.entries(attrs).filter(([,v])=>v!==undefined).map(([k,v])=>' '+k+'="'+xml(v)+'"').join('')+(body===undefined?'/>':'>'+body+'</'+name+'>');
 // Rotate local cutting-plane coordinates together with GibLab's grain-axis swap.
 function xncForPart(part,row,holes){
- const turned=!!(part.grain && part.grainAxis==='y');
+ const turned=!!(row[5] && part.grainAxis==='y');
  const groups=new Map();
  for(const hole of holes){
   const error=drillError(part,hole);
