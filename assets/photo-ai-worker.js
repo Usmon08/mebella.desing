@@ -22,7 +22,7 @@ self.onmessage=async event=>{
     const image=await load_image(event.data.image);
     const messages=[{role:'user',content:[
       {type:'image'},
-      {type:'text',text:'Describe only the visible kitchen cabinetry and appliances. State whether you see a sink, oven or stove, refrigerator, drawers, and upper wall cabinets. Do not guess measurements. Keep the answer short.'}
+      {type:'text',text:'Inspect the kitchen photo. Reply with exactly five lines, each yes or no: sink: yes/no; oven: yes/no; fridge: yes/no; drawers: yes/no; upper: yes/no. Use yes only if clearly visible. Do not guess dimensions.'}
     ]}];
     const prompt=processor.apply_chat_template(messages,{add_generation_prompt:true});
     const inputs=await processor(prompt,[image],{do_image_splitting:false});
