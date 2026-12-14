@@ -129,19 +129,17 @@ function drillingPanel(project,a,api,state) {
   return [el('div','rp-controls',field('Detal',picker),field('SVG masshtabi',scale)),area];
 }
 function gibPanel(project,a,api,state) {
-  const materials=materialMap(a),picker=select([['','Barcha materiallar'],...[...new Set(a.parts.map(p=>p.material))].map(id=>[id,matName(materials,id)])],state.gibMaterial||'');
-  const content=el('div','');
-  const update=()=>{
-    state.gibMaterial=picker.value;
-    const parts=a.parts.filter(p=>!picker.value||p.material===picker.value),rows=gibRows(parts,materials);
-    const download=saveButton('GibLab .project yuklash',api,()=>safeName(project.name)+'_giblab.project',()=>gibProject(project,a,picker.value),true);
-    download.disabled=!parts.length;
-    content.replaceChildren(el('div','rp-actions',download,el('span','rp-caption',parts.length+' detal · XML .project')),
-      note('GibLab loyiha fayli: detallar, materiallar, list o‘lchamlari, tola yo‘nalishi, arra izi va kromka operatsiyalari. GibLab ichida raskroyni hisoblash mumkin.'),
-      ...(parts.some(p=>p.outlineEdgeKeys)?[note('L-shaklli detallar tashqi to‘rtburchak zagotovka bilan eksport qilinadi. Kontur va ichki ishlovlar ishlab chiqarish ZIPidagi DXFda saqlanadi.')]:[]),
-      parts.length?table(gibHeaders,rows):empty('Eksport uchun detallar yo‘q.'));
-  };
-  picker.onchange=update;update();return [el('div','rp-controls',field('Material',picker)),content];
+  const parts=a.parts,materials=materialMap(a),rows=gibRows(parts,materials);
+  const partIds=new Set(parts.map(p=>p.id));
+  const holeCount=(a.holes||[]).filter(h=>partIds.has(h.partId)).length;
+  const download=saveButton('Barcha modullarni GibLab .project ga yuklash',api,
+    ()=>safeName(project.name)+'_giblab.project',()=>gibProject(project,a),true);
+  download.disabled=!parts.length;
+  return [el('div','rp-actions',download,
+      el('span','rp-caption',project.modules.length+' modul · '+parts.length+' detal · '+holeCount+' teshik')),
+    note('Bitta .project fayliga joriy loyihadagi barcha materiallar, detallar, raskroy va kromka bilan birga XNC presadka operatsiyalari kiritiladi. GibLab ichida XNC dasturini va stanok yuzalarini ishlab chiqarishdan oldin tekshiring.'),
+    ...(parts.some(p=>p.outlineEdgeKeys)?[note('L-shaklli detallar tashqi to‘rtburchak zagotovka bilan eksport qilinadi. Kontur va ichki ishlovlar ishlab chiqarish ZIPidagi DXFda saqlanadi.')]:[]),
+    parts.length?table(gibHeaders,rows):empty('Eksport uchun detallar yo‘q.')];
 }
 export function renderReport(container,mode,project,analysis,api) {
   const a = analysis;

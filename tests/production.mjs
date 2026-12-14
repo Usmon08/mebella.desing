@@ -18,4 +18,17 @@ const full=p(2730,1810);assert.equal(nestParts([full],stock,settings).sheets.len
 const offcut={id:'stock-1',material:'oak',t:18,w:1000,h:800};const reuse=nestParts([p(600,500)],stock,settings,[offcut]);assert.equal(reuse.sheets[0].offcutId,'stock-1');assert.equal(offcut.w,1000);
 const analysis={...result,settings,parts,materials:[mat]};fs.writeFileSync('.vercel/fixture.project',gibProject({name:'Sinov & <Shkaf>'},analysis));
 fs.writeFileSync('.vercel/fixture.json',JSON.stringify(analysis));
-console.log('PASS 80 randomized packing jobs, kerf/margins/no overlap, grain, exact fit, oversized rejection, offcut preservation; XML fixture generated');
+const drilled={...analysis,holes:[
+ {partId:parts[0].id,face:'Ichki yuza',x:100,y:80,diameter:5,depth:10,label:'Raf'},
+ {partId:parts[0].id,face:'Chap qirra',x:0,y:80,diameter:5,depth:20,label:'Konfirmat'},
+ {partId:parts.at(-2).id,face:'Tashqi yuza',x:40,y:60,diameter:3,depth:3,label:'Ruchka'},
+ {partId:parts.at(-2).id,face:'Chap qirra',x:0,y:100,diameter:5,depth:20,label:'Qirra'}
+]};
+const drilledXml=gibProject({name:'Hamma modullar'},drilled);
+assert.equal((drilledXml.match(/typeId="XNC"/g)||[]).length,3);
+assert.equal((drilledXml.match(/&lt;(?:bf|bl|br|bt|bb) /g)||[]).length,4);
+assert.match(drilledXml,/&lt;program dx=&quot;400&quot; dy=&quot;700&quot;/);
+assert.match(drilledXml,/&lt;bt /);
+assert.match(drilledXml,/side="false"/);
+
+console.log('PASS 80 randomized packing jobs, kerf/margins/no overlap, grain, exact fit, oversized rejection, offcut preservation; XML fixture and XNC drilling checked');
