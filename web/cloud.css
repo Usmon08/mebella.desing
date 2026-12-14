@@ -48,3 +48,20 @@
 .access-wall-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:24px}
 .access-wall-actions button{min-height:42px}
 @media(max-width:480px){.access-wall{padding:16px}.access-wall-card{padding:24px}.access-wall-actions button{flex:1 1 auto}}
+
+.access-buy{margin-top:3px;padding:3px 6px;border:1px solid #a58147;border-radius:5px;background:#43341e;color:#ffe0a6;font-size:10px;cursor:pointer}
+.subscription-dialog{width:min(600px,96vw);max-height:92dvh}
+.subscription-body{display:grid;gap:12px;overflow:auto;max-height:72dvh}
+.subscription-body>p{margin:0;line-height:1.5;color:#d0c9bf;font-size:13px}
+.subscription-plans{display:grid;gap:10px}
+.subscription-plans article{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;border:1px solid #665339;border-radius:10px;background:#282723}
+.subscription-plans article div{display:grid;gap:5px}
+.subscription-plans small{color:#cfc0a8}
+.subscription-payment{display:grid;gap:10px;padding:14px;border:1px solid #816238;border-radius:10px;background:#29261e}
+.subscription-payment p{margin:0;line-height:1.5;word-break:break-word}
+.subscription-payment strong{font-size:18px;color:#f2c581}
+.subscription-payment small{color:#c2b5a2;line-height:1.4}
+.subscription-payment .outline{margin-left:8px}
+.subscription-status{padding:10px;border-radius:7px;background:#27372d;color:#bde0c4!important}
+.subscription-error{padding:10px;border-radius:7px;background:#462c2b;color:#ffd1cb!important}
+@media(max-width:600px){.subscription-dialog{width:100vw;max-height:100dvh;border-radius:0}.subscription-body{max-height:calc(100dvh - 90px)}}

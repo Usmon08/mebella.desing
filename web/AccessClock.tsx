@@ -1,5 +1,6 @@
 import React,{useEffect,useState} from 'react'
 import {cloud} from './cloud'
+import {SubscriptionCheckout} from './SubscriptionCheckout'
 
 type AccessStatus = {
   trial_ends_at:string
@@ -24,6 +25,7 @@ export function AccessClock(){
   const [serverOffset,setServerOffset]=useState(0)
   const [now,setNow]=useState(Date.now())
   const [error,setError]=useState('')
+  const [checkout,Checkout]=useState(false)
 
   useEffect(()=>{
     let mounted=true
@@ -60,8 +62,9 @@ export function AccessClock(){
       ? countdown(status.subscription_ends_at,serverNow)
       : status ? 'Obuna yo‘q' : error||'Yuklanmoqda'
 
-  return <aside className="access-clock" aria-label="Sinov va obuna muddatlari" title="Sinov ro‘yxatdan o‘tgan kundan 7 kun. Obuna muddati serverda tasdiqlangan sanadan olinadi.">
+  return <><aside className="access-clock" aria-label="Sinov va obuna muddatlari" title="Sinov ro‘yxatdan o‘tgan kundan 7 kun. Obuna muddati serverda tasdiqlangan sanadan olinadi.">
     <span><small>Sinov</small><strong className={trial==='Tugagan'?'ended':''}>{trial}</strong></span>
     <span><small>Obuna</small><strong className={subscription==='Tugagan'?'ended':''}>{subscription}</strong></span>
-  </aside>
+    <button className="access-buy" type="button" onClick={()=>Checkout(true)}>Obuna olish</button>
+  </aside>{checkout&&<SubscriptionCheckout onClose={()=>Checkout(false)}/>}</>
 }
