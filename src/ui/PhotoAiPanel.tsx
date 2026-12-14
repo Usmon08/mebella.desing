@@ -7,7 +7,8 @@ import {readSavedPhoto,savePhoto,forgetPhoto} from '../../web/photoCache'
 export function PhotoAiPanel({onCreate}: {onCreate:(project:any)=>void}){
   const [image,Image]=useState('')
   const [width,Width]=useState(3000)
-  const [status,Status]=useState('Surat tanlang. WebGPU qo‘llaydigan brauzer kerak.')
+  const [cpu,Cpu]=useState(()=>!(navigator as any).gpu)
+  const [status,Status]=useState('Surat tanlang. WebGPU bo‘lmasa CPU rejimida tahlil qiling.')
   const [result,Result]=useState('')
   const [draft,Draft]=useState<any>(null)
   const [busy,Busy]=useState(false)
@@ -60,13 +61,10 @@ export function PhotoAiPanel({onCreate}: {onCreate:(project:any)=>void}){
     if(!image||!Number.isInteger(width)||width<1800||width>6000){
       Status('Devor uzunligini 1800–6000 mm oralig‘ida kiriting.');return
     }
-    if(!(navigator as any).gpu){
-      Status('WebGPU topilmadi. Yangilangan Chrome yoki Edge brauzerida sinang.');return
-    }
     if(navigator.storage?.persist)void navigator.storage.persist().catch(()=>false)
     requestedWidth.current=width
     Busy(true);Result('');Draft(null)
-    Status('Model keshdan tayyorlanmoqda. Birinchi safar yuklanishi bir necha daqiqa olishi mumkin…')
+    Status(cpu?'CPU modeli tayyorlanmoqda. Bu rejim sekin ishlashi mumkin…':'Model keshdan tayyorlanmoqda. Birinchi safar yuklanishi bir necha daqiqa olishi mumkin…')
     if(!worker.current){
       try{
         const next=new Worker('/assets/photo-ai-worker.js',{type:'module'})
@@ -93,7 +91,7 @@ export function PhotoAiPanel({onCreate}: {onCreate:(project:any)=>void}){
         }
       }catch{Status('WebGPU ishchisini boshlashning iloji bo‘lmadi.');Busy(false);return}
     }
-    worker.current.postMessage({type:'analyze',image})
+    worker.current.postMessage({type:'analyze',image,device:cpu?'wasm':'webgpu'})
   }
   return <section className="photo-ai-panel">
     <h3>Suratdan oshxona loyihasi · sinov</h3>
@@ -108,6 +106,8 @@ export function PhotoAiPanel({onCreate}: {onCreate:(project:any)=>void}){
       <input type="number" min="1800" max="6000" step="10" value={width} disabled={busy}
         onChange={event=>{Width(Number(event.target.value));Draft(null)}}/>
     </label>
+    <label className="photo-ai-cpu"><input type="checkbox" checked={cpu} disabled={busy}
+      onChange={event=>Cpu(event.target.checked)}/> CPU rejimi (WebGPU kerak emas; sekinroq ishlaydi)</label>
     <button type="button" className="primary" disabled={!image||busy} onClick={analyze}>
       {busy?'Tahlil qilinmoqda…':'Suratni tahlil qilish'}
     </button>
@@ -121,6 +121,6 @@ export function PhotoAiPanel({onCreate}: {onCreate:(project:any)=>void}){
         <button type="button" className="outline" onClick={()=>download('suratdan-qoralama.m3d',JSON.stringify(draft,null,2))}>.m3d yuklab olish</button>
       </div>
     </div>}
-    <small>Surat shu brauzerda hisobingiz uchun saqlanadi; serverimizga yuborilmaydi. Model fayllari birinchi safar yuklanadi, keyin brauzer keshidan ishlatiladi. Brauzer ma’lumotlari o‘chirilsa yoki joy yetmasa, modelni qayta yuklash kerak bo‘ladi. WebGPU bo‘lmagan qurilmada ishlamaydi.</small>
+    <small>Surat shu brauzerda hisobingiz uchun saqlanadi; serverimizga yuborilmaydi. Model fayllari birinchi safar yuklanadi, keyin brauzer keshidan ishlatiladi. Brauzer ma’lumotlari o‘chirilsa yoki joy yetmasa, modelni qayta yuklash kerak bo‘ladi. CPU rejimi WebGPU bo‘lmagan qurilmalarda ham ishlaydi, lekin ko‘proq xotira va vaqt talab qiladi.</small>
   </section>
 }
