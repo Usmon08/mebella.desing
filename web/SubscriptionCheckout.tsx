@@ -9,8 +9,17 @@ export function SubscriptionCheckout({onClose}:{onClose:()=>void}){
   const [plans,Plans]=useState<Plan[]>([])
   const [payment,Payment]=useState<Payment|null>(null)
   const [busy,Busy]=useState(false)
+  const [available,Available]=useState<boolean|null>(null)
   const [error,Error]=useState('')
   const [status,Status]=useState('')
+  useEffect(()=>{
+    let live=true
+    fetch('/api/hamyon-status',{cache:'no-store'})
+      .then(response=>response.ok?response.json():null)
+      .then(data=>{if(live)Available(data?.available===true)})
+      .catch(()=>{if(live)Available(false)})
+    return ()=>{live=false}
+  },[])
   useEffect(()=>{
     let live=true
     if(!cloud){Error('Bulut sozlanmagan.');return}
@@ -52,7 +61,7 @@ export function SubscriptionCheckout({onClose}:{onClose:()=>void}){
     return ()=>{live=false;window.clearInterval(timer)}
   },[payment])
   async function buy(plan:Plan){
-    if(!cloud)return
+    if(!cloud||available!==true)return
     Busy(true);Error('');Status('')
     try{
       const {data,error}=await cloud.auth.getSession()
@@ -75,10 +84,12 @@ export function SubscriptionCheckout({onClose}:{onClose:()=>void}){
       <header><h2>Obuna sotib olish</h2><button type="button" onClick={onClose}>Yopish</button></header>
       <div className="dialog-body subscription-body">
         <p>HUMO yoki UZCARD orqali kartaga o‘tkazma qiling. HamyonAPI to‘lovni tasdiqlagach, obuna avtomatik yoqiladi.</p>
+        {available===false&&<p role="alert" className="subscription-error">Onlayn to‘lov hozircha sozlanmagan. Hozir pul o‘tkazmang.</p>}
+        {available===null&&<p role="status">To‘lov xizmati tekshirilmoqda…</p>}
         {!payment?<div className="subscription-plans">
           {plans.map(plan=><article key={plan.code}>
             <div><b>{plan.title}</b><small>{plan.duration_days} kun · {money(plan.amount_uzs)}</small></div>
-            <button type="button" className="primary" disabled={busy} onClick={()=>void buy(plan)}>
+            <button type="button" className="primary" disabled={busy||available!==true} onClick={()=>void buy(plan)}>
               {busy?'Kutilmoqda…':'Tanlash'}
             </button>
           </article>)}
