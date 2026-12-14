@@ -7,7 +7,7 @@ type Props = {reason:'expired'|'unavailable'}
 export function AccessWall({reason}:Props){
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
-  const [checkout,Checkout]=useState(false)
+  const [checkout,Checkout]=useState(reason==='expired')
   const expired=reason==='expired'
 
   async function signOut(){
