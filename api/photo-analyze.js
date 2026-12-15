@@ -24,6 +24,9 @@ export function createHandler({clientFactory=createClient,aiFetch=fetch}={}){
     const supabaseKey=process.env.SUPABASE_PUBLISHABLE_KEY
     if(!supabaseUrl||!supabaseKey)return res.status(503).json({error:'Hisobni tekshirish sozlanmagan.'})
     if(!process.env.OPENAI_API_KEY)return res.status(503).json({error:'OpenAI kaliti Vercel’da sozlanmagan.'})
+    if(!process.env.MEBELLA_PAYMENT_RPC_SECRET)return res.status(503).json({error:'AI foydalanish hisoblagichi sozlanmagan.'})
+    let reservationId=''
+    let finalized=false
     try{
       const cloud=clientFactory(supabaseUrl,supabaseKey,{global:{headers:{Authorization:`Bearer ${accessToken}`}},auth:{persistSession:false,autoRefreshToken:false}})
       const {data:user,error:userError}=await cloud.auth.getUser(accessToken)
@@ -31,6 +34,10 @@ export function createHandler({clientFactory=createClient,aiFetch=fetch}={}){
       const {data:access,error:accessError}=await cloud.rpc('mebella_access_status').single()
       if(accessError||!access)return res.status(503).json({error:'Obuna holatini tekshirib bo‘lmadi.'})
       if(!hasAccess(access))return res.status(403).json({error:'Sinov yoki obuna muddati tugagan.'})
+      const {data:reservation,error:reserveError}=await cloud.rpc('mebella_photo_reserve').single()
+      if(reserveError||!reservation?.reservation_id)
+        return res.status(403).json({error:reserveError?.message||'Suratdan loyiha limiti tugagan.'})
+      reservationId=reservation.reservation_id
 
       const response=await aiFetch('https://api.openai.com/v1/chat/completions',{
         method:'POST',headers:{Authorization:`Bearer ${process.env.OPENAI_API_KEY}`,'Content-Type':'application/json'},
@@ -47,11 +54,26 @@ export function createHandler({clientFactory=createClient,aiFetch=fetch}={}){
       let features
       try{features=JSON.parse(content)}catch{return res.status(502).json({error:'Model tushunarli natija qaytarmadi.'})}
       if(!features||!KEYS.every(key=>typeof features[key]==='boolean'))return res.status(502).json({error:'Model natijasi tekshiruvdan o‘tmadi.'})
-      const text=KEYS.map(key=>`${key}: ${features[key]?'yes':'no'}`).join('\n')
+      const text=KEYS.map(key=>`${key}: ${features[key]?'yes':'no'}`).join('\\n')
+      const serverCloud=clientFactory(supabaseUrl,supabaseKey,{auth:{persistSession:false,autoRefreshToken:false}})
+      const {error:finalizeError}=await serverCloud.rpc('mebella_photo_finalize',{
+        p_secret:process.env.MEBELLA_PAYMENT_RPC_SECRET,p_reservation_id:reservationId,p_success:true
+      })
+      if(finalizeError)return res.status(503).json({error:'Tahlil bajarildi, ammo foydalanish limiti saqlanmadi. Qayta urinib ko‘ring.'})
+      finalized=true
       return res.status(200).json({text,model:MODEL})
     }catch(error){
       if(error?.name==='TimeoutError')return res.status(504).json({error:'Surat tahlili vaqti tugadi. Qayta urinib ko‘ring.'})
       return res.status(502).json({error:'Tarmoq xatosi. Qayta urinib ko‘ring.'})
+    }finally{
+      if(reservationId&&!finalized){
+        try{
+          const serverCloud=clientFactory(supabaseUrl,supabaseKey,{auth:{persistSession:false,autoRefreshToken:false}})
+          await serverCloud.rpc('mebella_photo_finalize',{
+            p_secret:process.env.MEBELLA_PAYMENT_RPC_SECRET,p_reservation_id:reservationId,p_success:false
+          })
+        }catch{}
+      }
     }
   }
 }
