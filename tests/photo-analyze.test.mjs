@@ -70,3 +70,12 @@ test('accepts alternative Cloudflare response field',async()=>{
   assert.match(res.body.text,/^sink: yes/)
 })
 
+test('accepts Cloudflare string result',async()=>{
+  const handler=makePhotoHandler({clientFactory:()=>client(),aiFetch:async()=>({ok:true,json:async()=>({
+    success:true,result:'sink: yes\noven: no\nfridge: no\ndrawers: yes\nupper: yes'
+  })})})
+  const res=await run(handler)
+  assert.equal(res.statusCode,200)
+  assert.match(res.body.text,/^sink: yes/)
+})
+
