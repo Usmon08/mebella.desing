@@ -49,6 +49,7 @@ function App(){
  const sc=useRef<any>(null),mount=useRef<HTMLDivElement>(null),report=useRef<HTMLDivElement>(null),actions=useRef<any>({}),closing=useRef(''),timer=useRef<any>(),lastTab=useRef(''),cacheWarned=useRef(false),saving=useRef(new Set<string>())
  const [stock,Stock]=useState(readStock),[installation,Installation]=useState(false)
  useEffect(()=>{const refresh=()=>Stock(readStock());window.addEventListener('stock-updated',refresh);window.addEventListener('storage',refresh);return ()=>{window.removeEventListener('stock-updated',refresh);window.removeEventListener('storage',refresh)}},[])
+ useLayoutEffect(()=>{document.querySelector('.project-tab.on')?.scrollIntoView({block:'nearest',inline:'end',behavior:'smooth'})},[index,tabs.length])
  const {signature,cut,analysis:a}=useMemo(()=>analyzeWithStock(p,stock),[p,stock])
  function toast(v:string){Note(v);clearTimeout(timer.current);timer.current=setTimeout(()=>Note(''),3200)}
  function mapTab(fn:(s:any)=>any,id=active.id){Tabs(ss=>ss.map(t=>t.id===id?fn(t):t))}
@@ -366,7 +367,7 @@ function App(){
  {mode!=='catalog'&&mode!=='design'&&<main className="report-page" ref={report}/>}</div>
  <footer className="status"><span><FileBox size={14}/>{p.name}</span><span>{p.modules.length} modul</span><span>{a.parts.length} detal</span><span>{a.sheets.length} list</span>{a.unplaced?.length>0&&<button onClick={()=>switchMode('nesting')}>{a.unplaced.length} detal sig‘madi</button>}<div className="fill"/><span>Jami narx</span><strong>{money(a.totals.total)}</strong></footer>
  {note&&<div role="status" className="toast"><Check size={16}/>{note}</div>}
- {dialog==='business'?<BusinessCenter project={p} projectKey={active.token?.id||p.jobId} analysis={a} close={()=>D('')} updateProject={edit} createFromVoice={(modules:any[])=>{newTab(makeProject('Ovozdan tuzilgan loyiha',modules));D('');toast(modules.length+' ta modul tayyorlandi. O‘lchamlarni tekshiring.')}}/>:['wall','releases','remake','hardwareStock','partLabels'].includes(dialog)?<ProductionWorkflow key={dialog}
+ {dialog==='business'?<BusinessCenter project={p} projectKey={active.token?.id||p.jobId} analysis={a} close={()=>D('')} updateProject={edit} createFromVoice={(modules:any[])=>{try{if(!Array.isArray(modules)||!modules.length)throw Error('Natijada loyiha modullari topilmadi. Matnni o‘zgartiring va qayta urinib ko‘ring.');const project=makeProject('Ovozdan tuzilgan loyiha',modules);if(project.modules.length!==modules.length)throw Error('Modullar loyihaga qo‘shilmadi. Qayta urinib ko‘ring.');newTab(project);D('');toast('Yangi loyiha yaratildi — yuqoridagi loyiha tabiga o‘tdim.')}catch(error:any){toast(error?.message||'Loyiha yaratilmadi.');return false}return true}}/>:['wall','releases','remake','hardwareStock','partLabels'].includes(dialog)?<ProductionWorkflow key={dialog}
    type={dialog} project={p} selected={m} analysis={a} close={()=>D('')} applyWall={applyWallPlan}
    exportPdf={exportProductionPdf} approve={approveRelease} saveFile={api.saveFile}/>:['presets','batch','review','assembly'].includes(dialog)?<ProductionTools key={dialog} type={dialog} project={p}
    module={m} analysis={a} close={()=>D('')} applyPreset={useCabinetPreset} applyBatch={applyModuleBatch}
