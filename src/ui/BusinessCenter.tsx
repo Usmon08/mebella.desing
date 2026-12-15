@@ -7,12 +7,16 @@ const stages=['Taklif','Tasdiqlandi','Ishlab chiqarishda','Tayyor','Yetkazildi']
 const money=(value:number)=>new Intl.NumberFormat('uz-UZ').format(Math.round(value||0))+' so‘m'
 const safeRead=(key:string,fallback:any)=>{try{return JSON.parse(localStorage.getItem(storageKey(key))||'null')??fallback}catch{return fallback}}
 
-export function BusinessCenter({project,analysis,close,updateProject,createFromVoice}:any){
+export function BusinessCenter({project,projectKey,analysis,close,updateProject,createFromVoice}:any){
+  const identity=String(projectKey||project.jobId)
+  const orderKey=storageKey('mebel3d.order.'+identity)
+  const supplierPrefix=storageKey('mebel3d.supplier.'+identity+'.')
+  const partPrefix=storageKey('mebel3d.part.'+identity+'.')
   const [tab,setTab]=useState('order')
   const [online,setOnline]=useState(navigator.onLine)
   const [notice,setNotice]=useState('')
-  const [orders,setOrders]=useState<any[]>(()=>safeRead('mebel3d.orders.1',[]))
-  const [supplierMeta,setSupplierMeta]=useState<Record<string,any>>(()=>safeRead('mebel3d.suppliers.1',{}))
+  const [orders,setOrders]=useState<any[]>(()=>{const row=safeRead(orderKey,null);return row?[row]:[]})
+  const [supplierMeta,setSupplierMeta]=useState<Record<string,any>>(()=>Object.fromEntries((analysis.materials||[]).map((material:any)=>[material.id,safeRead(supplierPrefix+material.id,{})])))
   const existing=orders.find(row=>row.jobId===project.jobId)
   const [customer,setCustomer]=useState(existing?.customer||'')
   const [phone,setPhone]=useState(existing?.phone||'')
@@ -22,7 +26,7 @@ export function BusinessCenter({project,analysis,close,updateProject,createFromV
   const [obstacles,setObstacles]=useState<any[]>(()=>structuredClone(project.settings?.obstacles||[]))
   const [room,setRoom]=useState<any>(()=>project.room||project.settings?.room||{w:6000,h:2800,d:4000})
   const [materialPrices,setMaterialPrices]=useState<Record<string,number>>(()=>({...project.settings?.materialPrices}))
-  const [partStates,setPartStates]=useState<Record<string,string>>(()=>safeRead('mebel3d.partFlow.1',{}))
+  const [partStates,setPartStates]=useState<Record<string,string>>(()=>Object.fromEntries((analysis.parts||[]).map((part:any)=>{const saved=safeRead(partPrefix+part.id,null);return [part.id,saved?.fingerprint===partFingerprint(part)?saved.status:'Kutilmoqda']})))
   const [voiceText,setVoiceText]=useState(''),[listening,setListening]=useState(false)
   const parts=analysis.parts||[]
   const voiceLayout=useMemo(()=>parseLayout(voiceText),[voiceText])
@@ -32,35 +36,61 @@ export function BusinessCenter({project,analysis,close,updateProject,createFromV
     window.addEventListener('online',update);window.addEventListener('offline',update)
     return()=>{window.removeEventListener('online',update);window.removeEventListener('offline',update)}
   },[])
-  function setOrderRows(next:any[]){setOrders(next);localStorage.setItem(storageKey('mebel3d.orders.1'),JSON.stringify(next))}
+  function setOrderRows(next:any[]){
+    const previous=safeRead(orderKey,null)
+    const baseline=existing?.updatedAt||null
+    if((previous?.updatedAt||null)!==baseline){setNotice('Buyurtma boshqa oynada o‘zgargan. Oynani yopib qayta oching; yangilangan ma’lumot ustidan yozilmadi.');return false}
+    try{const row=next[0]||null;if(row)localStorage.setItem(orderKey,JSON.stringify(row));else localStorage.removeItem(orderKey);setOrders(row?[row]:[]);return true}
+    catch{setNotice('Buyurtma qurilmaga saqlanmadi. Ma’lumot oynada qoldi; joy yoki ruxsatni tekshirib qayta urinib ko‘ring.');return false}
+  }
   function saveOrder(){
     const row={jobId:project.jobId,project:project.name,customer:customer.trim(),phone:phone.trim(),stage,due,note:note.trim(),price:analysis.totals.total,updatedAt:new Date().toISOString()}
     const next=[row,...orders.filter(item=>item.jobId!==project.jobId)]
-    setOrderRows(next);setNotice('Buyurtma kartasi saqlandi.')
+    if(setOrderRows(next))setNotice('Buyurtma kartasi saqlandi.')
   }
   function saveQuote(){
     const body=[`MEBELLA3D · ${project.name}`,`Mijoz: ${customer||'—'}`,`Telefon: ${phone||'—'}`,`Jami: ${money(analysis.totals.total)}`,`Bosqich: ${stage}`,`Muddat: ${due||'kelishiladi'}`,note].filter(Boolean).join('\n')
     void navigator.clipboard?.writeText(body).then(()=>setNotice('Taklif matni nusxalandi.')).catch(()=>setNotice('Nusxalashga ruxsat berilmadi.'))
   }
   function saveRoom(){
+    const valid=(value:number,min:number,max:number)=>Number.isFinite(value)&&value>=min&&value<=max
+    if(!valid(Number(room.w),500,50000)||!valid(Number(room.h),500,50000)||!valid(Number(room.d),500,50000)){
+      setNotice('Xona o‘lchamlari 500–50 000 mm oralig‘ida bo‘lishi kerak.');return
+    }
+    if(obstacles.length>100||obstacles.some((item:any)=>!['x','y','z'].every(k=>Number.isFinite(item[k])&&Math.abs(item[k])<=100000)||!['w','h','d'].every(k=>Number.isFinite(item[k])&&item[k]>0&&item[k]<=100000))){
+      setNotice('To‘siq qiymati noto‘g‘ri. Koordinata ±100 000 mm, o‘lcham 1–100 000 mm va jami 100 tagacha bo‘lsin.');return
+    }
     updateProject((p:any)=>{p.room={w:Number(room.w),h:Number(room.h),d:Number(room.d)};p.settings.obstacles=obstacles})
     setNotice('Xona va to‘siqlar o‘lchovi loyihaga saqlandi; ishlab chiqarish tekshiruvi bilan solishtiring.')
   }
   function savePrices(){
+    if(Object.values(materialPrices).some(value=>!Number.isFinite(Number(value))||Number(value)<0)){
+      setNotice('Narx bo‘sh yoki manfiy bo‘lmasin. 0 so‘mni ataylab kiritish mumkin.');return
+    }
     updateProject((p:any)=>{p.settings.materialPrices={...materialPrices}})
-    localStorage.setItem(storageKey('mebel3d.suppliers.1'),JSON.stringify(supplierMeta))
-    setNotice('Material narxlari loyiha smetasiga qo‘llandi.')
+    setNotice('Material narxlari loyiha smetasiga qo‘llandi. Yetkazib beruvchi kontakti qurilmaga alohida saqlanadi.')
+  }
+  function setSupplierField(id:string,field:string,value:string){
+    const next={...supplierMeta,[id]:{...supplierMeta[id],[field]:value}}
+    setSupplierMeta(next)
+    try{const key=supplierPrefix+id;const current=safeRead(key,{});localStorage.setItem(key,JSON.stringify({...current,[field]:value}))}
+    catch{setNotice('Yetkazib beruvchi ma’lumoti qurilmaga saqlanmadi. Maydonni yana tahrirlab qayta urinib ko‘ring.')}
   }
   function setPartStage(code:string,value:string){
-    const next={...partStates,[project.jobId+':'+code]:value}
-    setPartStates(next);localStorage.setItem(storageKey('mebel3d.partFlow.1'),JSON.stringify(next))
+    const part=parts.find((item:any)=>item.code===code)
+    if(!part)return
+    try{localStorage.setItem(partPrefix+part.id,JSON.stringify({fingerprint:partFingerprint(part),status:value}));setPartStates(state=>({...state,[part.id]:value}))}
+    catch{setNotice('Sex bosqichi saqlanmadi. Ma’lumot oynada qoldi; saqlash uchun bosqichni qayta tanlang.')}
   }
+  function partFingerprint(part:any){return JSON.stringify([part.w,part.h,part.t,part.material,part.front,part.body,part.moduleName])}
   function addObstacle(){
+    if(obstacles.length>=100){setNotice('Bir loyihada 100 tagacha to‘siq kiritish mumkin.');return}
     setObstacles(rows=>[...rows,{id:crypto.randomUUID(),name:'Deraza / quvur',x:0,y:0,z:0,w:600,h:700,d:100}])
   }
   function dictate(){
     const Speech=(window as any).SpeechRecognition||(window as any).webkitSpeechRecognition
     if(!Speech){setNotice('Bu brauzerda ovozli kiritish yo‘q. Matn maydonidan foydalaning.');return}
+    if(!window.confirm('Ovozli kiritishda brauzer tanish xizmati audioni qurilmadan tashqariga yuborishi mumkin. Maxfiy ma’lumotlarni aytmang. Davom etasizmi?'))return
     const recognition=new Speech();recognition.lang='uz-UZ';recognition.interimResults=false;recognition.maxAlternatives=1
     recognition.onstart=()=>setListening(true)
     recognition.onerror=()=>{setListening(false);setNotice('Mikrofon ishlamadi. Ruxsat va brauzer sozlamalarini tekshiring.')}
@@ -75,7 +105,7 @@ export function BusinessCenter({project,analysis,close,updateProject,createFromV
     <nav className="business-tabs" aria-label="Ish markazi bo‘limlari">{tabs.map(([id,label,Icon])=><button type="button" key={id} className={tab===id?'on':''} aria-pressed={tab===id} onClick={()=>setTab(id)}><Icon size={16}/>{label}</button>)}</nav>
     <div className="dialog-body business-body">
       {tab==='voice'&&<>
-        <p className="rp-note">Buyruq qurilmada matnga aylantiriladi, andoza lokal ravishda tanlanadi. Natijani ko‘rib chiqibgina yangi loyiha yarating.</p>
+        <p className="rp-note">Nutqni aniqlash brauzerga bog‘liq va audio tarmoqdagi xizmatga yuborilishi mumkin. Qo‘lda matn kiritish ham mumkin. Andoza tanlash qurilmada bajariladi.</p>
         <label className="form-row">Oshxona tarkibi<textarea rows={3} maxLength={1200} value={voiceText} onChange={e=>setVoiceText(e.target.value)} placeholder="Masalan: 3 metr oshxona, moyka 800, 2 ta tortmali 600, pech 600"/></label>
         <div className="rp-actions"><button type="button" className="rp-btn" onClick={dictate}><Mic size={14}/>{listening?'Tinglayapman…':'Ovozdan kiritish'}</button><span>{voiceLayout.length} ta modul topildi</span></div>
         {!!voiceLayout.length&&<div className="rp-scroll"><table className="rp-table"><thead><tr><th>Modul</th><th>O‘lcham</th><th>Qavat</th></tr></thead><tbody>{voiceLayout.map((item:any,i:number)=><tr key={item.id||i}><td>{item.name}</td><td>{item.w} × {item.h} × {item.d} mm</td><td>{item.category}</td></tr>)}</tbody></table></div>}
@@ -107,8 +137,8 @@ export function BusinessCenter({project,analysis,close,updateProject,createFromV
         <p className="rp-note">Har bir material uchun mahalliy yetkazib beruvchi va kelishilgan narxni kiriting. Narxlar real vaqt onlayn API’sidan olinmaydi; kiritilgan ma’lumot smetaga qo‘llanadi.</p>
         <div className="rp-scroll"><table className="rp-table"><thead><tr><th>Material</th><th>Yetkazib beruvchi</th><th>Telefon / havola</th><th>Narx / list</th></tr></thead><tbody>
           {(analysis.materials||[]).map((material:any)=><tr key={material.id}><td>{material.name}<small className="business-inline">{material.thickness} mm · {material.w} × {material.h}</small></td>
-            <td><input aria-label={material.name+' yetkazib beruvchi'} value={supplierMeta[material.id]?.name||''} onChange={e=>setSupplierMeta({...supplierMeta,[material.id]:{...supplierMeta[material.id],name:e.target.value}})} placeholder="Kompaniya nomi"/></td>
-            <td><input aria-label={material.name+' aloqa'} value={supplierMeta[material.id]?.contact||''} onChange={e=>setSupplierMeta({...supplierMeta,[material.id]:{...supplierMeta[material.id],contact:e.target.value}})} placeholder="Telefon yoki URL"/></td>
+            <td><input aria-label={material.name+' yetkazib beruvchi'} value={supplierMeta[material.id]?.name||''} onChange={e=>setSupplierField(material.id,'name',e.target.value)} placeholder="Kompaniya nomi"/></td>
+            <td><input aria-label={material.name+' aloqa'} value={supplierMeta[material.id]?.contact||''} onChange={e=>setSupplierField(material.id,'contact',e.target.value)} placeholder="Telefon yoki URL"/></td>
             <td><input aria-label={material.name+' narxi'} type="number" min="0" value={materialPrices[material.id]??material.price??0} onChange={e=>setMaterialPrices({...materialPrices,[material.id]:e.target.valueAsNumber})}/></td></tr>)}
         </tbody></table></div><button type="button" className="rp-btn rp-primary" onClick={savePrices}>Yetkazib beruvchi va narxlarni saqlash</button>
       </>}
