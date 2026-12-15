@@ -25,6 +25,7 @@ export function ShareDialog({project,projectKey,price=0,close}:{project:any;proj
       }
     }
     void restore()
+    return()=>{active=false}
   },[projectKey])
 
   useEffect(()=>{
