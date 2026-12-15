@@ -32,3 +32,13 @@ Hisobga kirgandan keyin **Saqlash** faol loyihani Supabase’ga yozadi. **Bulut 
 Aqlli vositalar oynasidagi **Suratdan loyiha** funksiyasi kichraytirilgan oshxona suratini serverdagi `/api/photo-analyze` funksiyasiga yuboradi. Server Supabase sessiyasi va sinov/obuna muddatini tekshiradi, keyin rasmni OpenAI’ning `gpt-6-luna` vision modeliga jo‘natadi. Model faqat ko‘rinib turgan jihozlarni belgilaydi; yaratilgan joylashuv taxminiy qoralama bo‘lib, o‘lcham, montaj yoki raskroy uchun kafolat bermaydi.
 
 Vercel project sozlamalarida `OPENAI_API_KEY` ni **Secret** sifatida kiriting (Production’da mavjud bo‘lsa, qayta kiritish shart emas). Preview sinovlari uchun Preview muhitiga ham kalit qo‘shing. Kalit hech qachon `VITE_*` prefiksi bilan berilmaydi va brauzerga yuborilmaydi. OpenAI API alohida billing asosida ishlaydi; ChatGPT obunasi API kreditini bermaydi. Surat OpenAI’ga yuborilishidan oldin brauzerda JPEG ko‘rinishiga kichraytiriladi.
+
+## Suratdan loyiha limiti va AI tokenlari
+
+- Yangi hisoblarda bepul sinov Supabase Auth `created_at` vaqtiga qarab **3 kun** davom etadi. Sinov paytida rasm tahlili faqat **1 marta** ishlaydi.
+- Faol obunada har bir hisobga harakatlanuvchi 30 kunlik davr uchun **5 ta** tahlil beriladi. Limit tugagach, AI token ishlatiladi; **1 token = 1 tahlil**.
+- Token paketlari: **1 ta — 4 990 so‘m**, **5 ta — 20 990 so‘m**, **10 ta — 34 990 so‘m**. Buyurtma va balans Supabase RPC orqali himoyalangan.
+- Vercel server secrets: `OPENAI_API_KEY`, `HAMYON_SHOP_ID`, `HAMYON_SHOP_KEY`, `MEBELLA_PAYMENT_RPC_SECRET`. Ularni frontend `VITE_*` o‘zgaruvchisi qilib bermang.
+- HamyonAPI do‘kon sozlamalarida `complete_url` quyidagiga o‘rnatilishi kerak: `https://mebella.vercel.app/api/hamyon-photo-complete`. Callback imzosi serverda tekshiriladi; tokenlar faqat `paid` tasdiqidan keyin qo‘shiladi. HamyonAPI qo‘llanmasi callback manzilini do‘kon sozlamalarida belgilashni va imzoni tekshirishni talab qiladi: https://hamyon-api.uz/.
+
+Rasm tahlili faqat ko‘rinadigan jihozlarni aniqlab, taxminiy qoralama yaratadi; ishlab chiqarish o‘lchamlari va raskroyni foydalanuvchi tekshirishi kerak. OpenAI API chaqiruvi haqiqiy so‘rov yuborilganda alohida hisoblanadi.
