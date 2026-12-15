@@ -79,3 +79,18 @@ test('accepts Cloudflare string result',async()=>{
   assert.match(res.body.text,/^sink: yes/)
 })
 
+test('falls back to visible fixtures in caption when query result is empty',async()=>{
+  const tasks=[]
+  const handler=makePhotoHandler({clientFactory:()=>client(),aiFetch:async(_url,options)=>{
+    const task=JSON.parse(options.body).task
+    tasks.push(task)
+    return {ok:true,json:async()=>task==='query'
+      ? {success:true,result:{}}
+      : {success:true,result:{caption:'White upper cabinets, a sink, drawers and an oven are visible.'}}}
+  }})
+  const res=await run(handler)
+  assert.equal(res.statusCode,200)
+  assert.deepEqual(tasks,['query','caption'])
+  assert.equal(res.body.text,'sink: yes\noven: yes\nfridge: no\ndrawers: yes\nupper: yes')
+})
+
