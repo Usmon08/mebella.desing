@@ -1,16 +1,15 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react'
 import {stockFitSuggestions,usageClearance,voicePlan,kitchenRoutes} from '../core/innovation.js'
 import {productionReview} from '../core/productionReview.js'
-import {PhotoAiPanel} from './PhotoAiPanel'
 import {account} from '../../web/cloud'
 import {cloneTemplate,listTemplates,publishTemplate,removeTemplate,type TemplateRow} from '../store/templates'
 
-type HubTab='stockfit'|'usage'|'market'|'voice'|'photo'
+type HubTab='stockfit'|'usage'|'market'|'voice'
 const labels:Record<HubTab,string>={
   stockfit:'Qoldiqdan loyihalash',usage:'Foydalanish sinovi',
-  market:'Shablonlar bozori',voice:'Ovozli konstruktor',photo:'Suratdan loyiha'
+  market:'Shablonlar bozori',voice:'Ovozli konstruktor'
 }
-export function InnovationHub({type,project,selected,analysis,stock,scene,close,apply,onClone,onPhotoCreate}:any){
+export function InnovationHub({type,project,selected,analysis,stock,scene,close,apply,onClone}:any){
   const [tab,Tab]=useState<HubTab>(type)
   const [message,Message]=useState('')
   const [busy,Busy]=useState(false)
@@ -140,7 +139,6 @@ export function InnovationHub({type,project,selected,analysis,stock,scene,close,
           </>}</div>}
           <small>Mikrofonni brauzer qo‘llab-quvvatlamasa, shu matn maydoni ishlaydi. Buyruqlar mahalliy qoidalar bilan talqin qilinadi.</small>
         </section>}
-        {tab==='photo'&&<PhotoAiPanel onCreate={onPhotoCreate}/>}
         {message&&<p role="status" className="innovation-message">{message}</p>}
       </div>
     </section>
