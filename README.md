@@ -26,3 +26,9 @@ Hisobga kirgandan keyin **Saqlash** faol loyihani Supabase’ga yozadi. **Bulut 
 - Yig‘ish kartasi, etiketka yoki hisobotda brauzer chop etish oynasidan **Save as PDF**ni tanlang. Ishlab chiqarish versiyasi ZIP faylida yig‘ish kartalari chop etiladigan HTML ko‘rinishida saqlanadi.
 - Mijozga yuborish uchun HTML, GLB va USDZ fayllari mavjud. Mahalliy Wi-Fi havolalari va Windows’dagi taklifni tasdiqlash servisi ushbu brauzer versiyasiga ko‘chirilmagan.
 - Qoldiq ombori, furnitura qoldig‘i, andozalar va ishlab chiqarish versiyasi ZIP arxivlari shu brauzerda saqlanadi. Supabase hisobdagi loyiha hujjatlarini saqlaydi.
+
+## Suratdan qoralama: Cloudflare Workers AI
+
+`Suratdan loyiha` panelidagi `Bulutda tahlil qilish` tugmasi `/api/photo-analyze` orqali `@cf/moondream/moondream3.1-9B-A2B` modelini chaqiradi. Vercel'da `CLOUDFLARE_ACCOUNT_ID` va `CLOUDFLARE_AI_TOKEN` ni Production va Preview uchun maxfiy environment variable sifatida kiriting va qayta deploy qiling. Tokenni `VITE_` prefiksi bilan yoki brauzer kodida saqlamang. Cloudflare Workers AI REST API tokenini Workers AI sahifasida yarating. API Supabase sessiyasi va faol sinov/obunani tekshiradi; bulut sozlanmagan bo‘lsa xabar ko‘rsatadi. Mahalliy WebGPU tugmasi zaxira sifatida qoladi. Natija taxminiy: haqiqiy o‘lchamlar va ishlab chiqarish detallarini tekshiring.
+
+API testlari: `node --test tests/photo-analyze.test.mjs`.
