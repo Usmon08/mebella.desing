@@ -232,6 +232,7 @@ declare
   v_count integer;
   v_amount integer;
   v_id uuid;
+  v_expires timestamptz;
 begin
   if v_user is null then raise exception 'Kirish talab qilinadi'; end if;
   if not exists(select 1 from public.mebella_subscriptions s where s.user_id=v_user and s.ends_at>now()) then
@@ -254,10 +255,10 @@ begin
       where user_id=v_user and created_at>now()-interval '15 minutes')>=5 then
     raise exception 'To‘lov so‘rovlari ko‘p. Keyinroq qayta urinib ko‘ring.';
   end if;
-  insert into public.mebella_photo_token_orders(user_id,pack_code,token_count,amount_uzs)
-    values(v_user,p_pack_code,v_count,v_amount) returning id,public.mebella_photo_token_orders.expires_at into v_id,expires_at;
-  return query select v_id,v_amount,v_count,public.mebella_photo_token_orders.expires_at
-    from public.mebella_photo_token_orders where id=v_id;
+  insert into public.mebella_photo_token_orders as new_order(user_id,pack_code,token_count,amount_uzs)
+    values(v_user,p_pack_code,v_count,v_amount)
+    returning new_order.id,new_order.expires_at into v_id,v_expires;
+  return query select v_id,v_amount,v_count,v_expires;
 end
 $$;
 revoke all on function public.mebella_create_photo_token_order(text) from public, anon;
