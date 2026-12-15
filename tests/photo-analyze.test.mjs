@@ -61,3 +61,12 @@ test('reports free tier exhaustion without exposing provider details',async()=>{
   assert.match(res.body.error,/limit/)
 })
 
+test('accepts alternative Cloudflare response field',async()=>{
+  const handler=makePhotoHandler({clientFactory:()=>client(),aiFetch:async()=>({ok:true,json:async()=>({
+    success:true,result:{response:'sink: yes\noven: no\nfridge: no\ndrawers: yes\nupper: yes'}
+  })})})
+  const res=await run(handler)
+  assert.equal(res.statusCode,200)
+  assert.match(res.body.text,/^sink: yes/)
+})
+

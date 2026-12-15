@@ -15,6 +15,12 @@ function normalizeAnswer(answer){
   return lines.join('\n')
 }
 
+function modelAnswer(payload){
+  const candidates=[payload?.result?.answer,payload?.result?.response,payload?.answer,
+    payload?.response,payload?.result?.output?.[0]?.content?.[0]?.text]
+  return candidates.find(value=>typeof value==='string' && value.trim())||null
+}
+
 function accessActive(row){
   const now=Date.parse(row?.server_now)
   const trial=Date.parse(row?.trial_ends_at)
@@ -59,8 +65,16 @@ return async function handler(req,res){
     if(response.status===429)return res.status(429).json({error:'Bepul kunlik limit tugagan. Ertaga qayta urinib ko‘ring.'})
     if(!response.ok)return res.status(502).json({error:'Rasm tahlili vaqtincha ishlamayapti.'})
     const payload=await response.json()
-    const answer=payload?.result?.answer
-    if(typeof answer!=='string'||answer.length>4000)return res.status(502).json({error:'Model tushunarli natija qaytarmadi.'})
+    const answer=modelAnswer(payload)
+    if(!answer||answer.length>4000){
+      console.warn('photo-ai unexpected response shape',{
+        success:payload?.success,
+        topKeys:payload&&typeof payload==='object'?Object.keys(payload):[],
+        resultKeys:payload?.result&&typeof payload.result==='object'?Object.keys(payload.result):[],
+        errorCodes:Array.isArray(payload?.errors)?payload.errors.map(item=>item?.code):[]
+      })
+      return res.status(502).json({error:'Cloudflare model javob bermadi. Xatolik qayd etildi.'})
+    }
     const text=normalizeAnswer(answer)
     if(!text)return res.status(502).json({error:'Rasmdagi jihozlarni aniqlab bo‘lmadi. Boshqa surat tanlang.'})
     return res.status(200).json({text})
