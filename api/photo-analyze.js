@@ -16,7 +16,7 @@ function normalizeAnswer(answer){
 }
 
 function modelAnswer(payload){
-  const candidates=[payload?.result?.answer,payload?.result?.response,payload?.answer,
+  const candidates=[payload?.result,payload?.result?.answer,payload?.result?.response,payload?.answer,
     payload?.response,payload?.result?.output?.[0]?.content?.[0]?.text]
   return candidates.find(value=>typeof value==='string' && value.trim())||null
 }
@@ -70,6 +70,8 @@ return async function handler(req,res){
       console.warn('photo-ai unexpected response shape',{
         success:payload?.success,
         topKeys:payload&&typeof payload==='object'?Object.keys(payload):[],
+        resultType:typeof payload?.result,
+        resultIsArray:Array.isArray(payload?.result),
         resultKeys:payload?.result&&typeof payload.result==='object'?Object.keys(payload.result):[],
         errorCodes:Array.isArray(payload?.errors)?payload.errors.map(item=>item?.code):[]
       })
