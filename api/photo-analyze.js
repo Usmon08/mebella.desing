@@ -21,6 +21,25 @@ function modelAnswer(payload){
   return candidates.find(value=>typeof value==='string' && value.trim())||null
 }
 
+function captionAnswer(payload){
+  const candidates=[payload?.result?.caption,payload?.caption,payload?.result]
+  return candidates.find(value=>typeof value==='string' && value.trim())||null
+}
+
+function featuresFromCaption(caption){
+  const text=caption.toLowerCase()
+  const visible=(pattern)=>pattern.test(text)
+  const features={
+    sink:visible(/\b(sink|faucet|tap)\b/),
+    oven:visible(/\b(oven|stove|cooktop|hob)\b/),
+    fridge:visible(/\b(fridge|refrigerator)\b/),
+    drawers:visible(/\b(drawer|drawers)\b/),
+    upper:visible(/\b(upper|overhead|wall.mounted)\s+(cabinets?|cupboards?)\b|\b(cabinets?|cupboards?)\s+above\b/)
+  }
+  if(!Object.values(features).some(Boolean))return null
+  return FEATURES.map(key=>`${key}: ${features[key]?'yes':'no'}`).join('\n')
+}
+
 function accessActive(row){
   const now=Date.parse(row?.server_now)
   const trial=Date.parse(row?.trial_ends_at)
@@ -56,30 +75,44 @@ return async function handler(req,res){
     const accountId=process.env.CLOUDFLARE_ACCOUNT_ID
     const apiToken=process.env.CLOUDFLARE_AI_TOKEN
     if(!accountId||!apiToken)return res.status(503).json({error:'Bulutli surat tahlili hali sozlanmagan.'})
-    const response=await aiFetch(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/run/${MODEL}`,{
+    const endpoint=`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/run/${MODEL}`
+    const run=body=>aiFetch(endpoint,{
       method:'POST',
       headers:{Authorization:`Bearer ${apiToken}`,'Content-Type':'application/json'},
-      body:JSON.stringify({task:'query',image,question:QUESTION,max_tokens:120,reasoning:false}),
+      body:JSON.stringify(body),
       signal:AbortSignal.timeout(25000)
     })
+    const response=await run({task:'query',image,question:QUESTION})
     if(response.status===429)return res.status(429).json({error:'Bepul kunlik limit tugagan. Ertaga qayta urinib ko‘ring.'})
     if(!response.ok)return res.status(502).json({error:'Rasm tahlili vaqtincha ishlamayapti.'})
     const payload=await response.json()
     const answer=modelAnswer(payload)
-    if(!answer||answer.length>4000){
+    const parsed=answer&&answer.length<=4000?normalizeAnswer(answer):null
+    if(parsed)return res.status(200).json({text:parsed})
+
+    const captionResponse=await run({task:'caption',image,caption_length:'long'})
+    if(captionResponse.status===429)return res.status(429).json({error:'Bepul kunlik limit tugagan. Ertaga qayta urinib ko‘ring.'})
+    const captionPayload=captionResponse.ok?await captionResponse.json():null
+    const caption=captionAnswer(captionPayload)
+    const captionFeatures=caption&&caption.length<=4000?featuresFromCaption(caption):null
+    if(captionFeatures)return res.status(200).json({text:captionFeatures})
+
+    {
       console.warn('photo-ai unexpected response shape',{
         success:payload?.success,
         topKeys:payload&&typeof payload==='object'?Object.keys(payload):[],
         resultType:typeof payload?.result,
+        resultIsNull:payload?.result===null,
         resultIsArray:Array.isArray(payload?.result),
         resultKeys:payload?.result&&typeof payload.result==='object'?Object.keys(payload.result):[],
-        errorCodes:Array.isArray(payload?.errors)?payload.errors.map(item=>item?.code):[]
+        errorCodes:Array.isArray(payload?.errors)?payload.errors.map(item=>item?.code):[],
+        captionSuccess:captionPayload?.success,
+        captionResultType:typeof captionPayload?.result,
+        captionResultIsNull:captionPayload?.result===null,
+        captionResultKeys:captionPayload?.result&&typeof captionPayload.result==='object'?Object.keys(captionPayload.result):[]
       })
       return res.status(502).json({error:'Cloudflare model javob bermadi. Xatolik qayd etildi.'})
     }
-    const text=normalizeAnswer(answer)
-    if(!text)return res.status(502).json({error:'Rasmdagi jihozlarni aniqlab bo‘lmadi. Boshqa surat tanlang.'})
-    return res.status(200).json({text})
   }catch(error){
     if(error?.name==='TimeoutError')return res.status(504).json({error:'Tahlil vaqti tugadi. Qayta urinib ko‘ring.'})
     return res.status(502).json({error:'Tarmoq xatosi. Qayta urinib ko‘ring.'})
