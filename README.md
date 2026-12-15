@@ -39,6 +39,6 @@ Vercel project sozlamalarida `OPENAI_API_KEY` ni **Secret** sifatida kiriting (P
 - Faol obunada har bir hisobga harakatlanuvchi 30 kunlik davr uchun **5 ta** tahlil beriladi. Limit tugagach, AI token ishlatiladi; **1 token = 1 tahlil**.
 - Token paketlari: **1 ta — 4 990 so‘m**, **5 ta — 20 990 so‘m**, **10 ta — 34 990 so‘m**. Buyurtma va balans Supabase RPC orqali himoyalangan.
 - Vercel server secrets: `OPENAI_API_KEY`, `HAMYON_SHOP_ID`, `HAMYON_SHOP_KEY`, `MEBELLA_PAYMENT_RPC_SECRET`. Ularni frontend `VITE_*` o‘zgaruvchisi qilib bermang.
-- HamyonAPI do‘kon sozlamalarida `complete_url` quyidagiga o‘rnatilishi kerak: `https://mebella.vercel.app/api/hamyon-photo-complete`. Callback imzosi serverda tekshiriladi; tokenlar faqat `paid` tasdiqidan keyin qo‘shiladi. HamyonAPI qo‘llanmasi callback manzilini do‘kon sozlamalarida belgilashni va imzoni tekshirishni talab qiladi: https://hamyon-api.uz/.
+- HamyonAPI’da faqat bitta `complete_url` sozlang: `https://mebella.vercel.app/api/hamyon-complete`. Shu endpoint obuna va AI-token buyurtmalarini buyurtma ID orqali ajratadi; callback imzosi serverda tekshiriladi. Ixtiyoriy `prepare_url` bo‘sh qoldirilishi mumkin. Tokenlar faqat `paid` tasdiqidan keyin qo‘shiladi. HamyonAPI callback manzilini do‘kon sozlamalarida qabul qiladi: https://hamyon-api.uz/.
 
 Rasm tahlili faqat ko‘rinadigan jihozlarni aniqlab, taxminiy qoralama yaratadi; ishlab chiqarish o‘lchamlari va raskroyni foydalanuvchi tekshirishi kerak. OpenAI API chaqiruvi haqiqiy so‘rov yuborilganda alohida hisoblanadi.
