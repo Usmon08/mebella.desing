@@ -19,6 +19,7 @@ import {Catalog,initialLibraryView} from './ui/Catalog'
 import {PartInspector} from './ui/PartInspector'
 import {Dialog} from './ui/Dialog'
 import {ShareDialog} from './ui/ShareDialog'
+import {BusinessCenter} from './ui/BusinessCenter'
 import {StockPanel} from './ui/StockPanel'
 import {InstallPanel} from './ui/InstallPanel'
 import {readStock,analyzeWithStock} from './core/offcuts.js'
@@ -274,13 +275,13 @@ function App(){
   wall:()=>D('wall'),releases:()=>D('releases'),remake:()=>D('remake'),
   hardwareStock:()=>D('hardwareStock'),partLabels:()=>D('partLabels'),
   stockfit:()=>D('stockfit'),usage:()=>D('usage'),market:()=>D('market'),voice:()=>D('voice'),photo:()=>D('photo'),layout:()=>D('layout'),
-   inventory:()=>D('stock'),installation:()=>{Tool('select');switchMode('design');Installation(true);PhonePanel('properties')},shareCustomer:()=>D('share')
+   inventory:()=>D('stock'),installation:()=>{Tool('select');switchMode('design');Installation(true);PhonePanel('properties')},shareCustomer:()=>D('share'),businessCenter:()=>D('business')
  }
  const menus:any={
   'Loyiha':[['Yangi loyiha','new','Ctrl+N'],['Ochish…','open','Ctrl+O'],['Saqlash','save','Ctrl+S'],[account?'Bulutga nusxa saqlash':'Faylga nusxa saqlash','saveAs'],['Nomini o‘zgartirish','rename'],['Korpus andozalari','presets'],['Ishlab chiqarish versiyalari','releases'],['Hamjamiyat shablonlari','market'],['Matndan loyiha','layout'],['Suratdan loyiha','photo']],
   'Tahrirlash':[['Qaytarish','undo','Ctrl+Z'],['Takrorlash','redo','Ctrl+Y'],['Modul detallarini siljitish','editParts'],['Guruhlab tahrirlash','batch'],['Nusxa olish','copy','Ctrl+D'],['90° burish','rotate'],['Qatorni tekislash','align'],['Modullarni devorga moslash','wall'],['O‘chirish','delete','Del']],
   'Ko‘rinish':[['Sahnaga sig‘dirish','fit'],['O‘lcham chiziqlari','dims'],['Kataklar','grid'],['Magnit bog‘lash','snap'],['Xona o‘lchamlari','settings'],['Boshqaruv tugmalari','help']],
-  'Hisob-kitob':[['Montaj tekshiruvi','installation'],['Ishlab chiqarish tekshiruvi','review'],['Qoldiq plitalar ombori','inventory'],['Furnitura qoldig‘i','hardwareStock'],['Detallar jadvali','parts'],['Presadka','drilling'],['Raskroy xaritasi','nesting'],['Stoleshnitsa','worktop'],['Loyiha smetasi','estimate'],['Qoldiqdan loyihalash','stockfit'],['Foydalanish sinovi','usage']],
+  'Hisob-kitob':[['Loyiha ish markazi','businessCenter'],['Montaj tekshiruvi','installation'],['Ishlab chiqarish tekshiruvi','review'],['Qoldiq plitalar ombori','inventory'],['Furnitura qoldig‘i','hardwareStock'],['Detallar jadvali','parts'],['Presadka','drilling'],['Raskroy xaritasi','nesting'],['Stoleshnitsa','worktop'],['Loyiha smetasi','estimate'],['Qoldiqdan loyihalash','stockfit'],['Foydalanish sinovi','usage']],
   'Eksport':[['Mijozga 3D yuborish','shareCustomer'],['GibLab .project','giblab'],['Teshiklar DXF','drilling'],['Smeta va ishlab chiqarish paketi','estimate'],['A4 loyiha hisoboti','print'],['Yig‘ish kartasi PDF','assembly'],['Detal etiketkalari','partLabels'],['Detalni qayta ishlab chiqarish','remake']]
  }
  actions.current={edit,select,update,updatePart,openPartEditor,exitPartEditor,mode:switchMode,toast,fail,commands}
@@ -365,7 +366,7 @@ function App(){
  {mode!=='catalog'&&mode!=='design'&&<main className="report-page" ref={report}/>}</div>
  <footer className="status"><span><FileBox size={14}/>{p.name}</span><span>{p.modules.length} modul</span><span>{a.parts.length} detal</span><span>{a.sheets.length} list</span>{a.unplaced?.length>0&&<button onClick={()=>switchMode('nesting')}>{a.unplaced.length} detal sig‘madi</button>}<div className="fill"/><span>Jami narx</span><strong>{money(a.totals.total)}</strong></footer>
  {note&&<div role="status" className="toast"><Check size={16}/>{note}</div>}
- {['wall','releases','remake','hardwareStock','partLabels'].includes(dialog)?<ProductionWorkflow key={dialog}
+ {dialog==='business'?<BusinessCenter project={p} analysis={a} close={()=>D('')} updateProject={edit} createFromVoice={(modules:any[])=>{newTab(makeProject('Ovozdan tuzilgan loyiha',modules));D('');toast(modules.length+' ta modul tayyorlandi. O‘lchamlarni tekshiring.')}}/>:['wall','releases','remake','hardwareStock','partLabels'].includes(dialog)?<ProductionWorkflow key={dialog}
    type={dialog} project={p} selected={m} analysis={a} close={()=>D('')} applyWall={applyWallPlan}
    exportPdf={exportProductionPdf} approve={approveRelease} saveFile={api.saveFile}/>:['presets','batch','review','assembly'].includes(dialog)?<ProductionTools key={dialog} type={dialog} project={p}
    module={m} analysis={a} close={()=>D('')} applyPreset={useCabinetPreset} applyBatch={applyModuleBatch}
@@ -374,7 +375,7 @@ function App(){
     stock={stock} scene={sc.current} close={()=>D('')} apply={applyInnovation}
     onClone={(copy:any)=>{newTab(parseProject(copy.content),false,copy.token);toast('Shablon nusxasi bulutga saqlandi.')}}
     onPhotoCreate={(draft:any)=>{newTab(parseProject(JSON.stringify(draft)),true,null);D('');toast('Suratdan qoralama ochildi. O‘lchamlarni tekshiring.')}}/>
-    :dialog==='stock'?<div className="scrim"><section className="dialog workshop-stock"><header><h2>Qoldiq plitalar ombori</h2><button onClick={()=>D('')}>Yopish</button></header><div className="dialog-body workshop-form"><StockPanel project={p} state={stock} signature={signature} cut={cut} analysis={a}/></div></section></div>:dialog==='share'?<ShareDialog project={p} close={()=>D('')}/>:dialog&&dialog!=='cloud'&&<Dialog key={dialog} type={dialog} quit={()=>D('')} ok={accept} p={dialog==='close'?tabs.find(s=>s.id===closing.current)?.project||p:p} m={m} a={a} target={!allMaterials&&m?.kind==='panel'?'front':target} allMaterials={allMaterials} setAllMaterials={AllMaterials} setMaterialTarget={Target}/> }
+    :dialog==='stock'?<div className="scrim"><section className="dialog workshop-stock"><header><h2>Qoldiq plitalar ombori</h2><button onClick={()=>D('')}>Yopish</button></header><div className="dialog-body workshop-form"><StockPanel project={p} state={stock} signature={signature} cut={cut} analysis={a}/></div></section></div>:dialog==='share'?<ShareDialog project={p} price={a.totals.total} close={()=>D('')}/>:dialog&&dialog!=='cloud'&&<Dialog key={dialog} type={dialog} quit={()=>D('')} ok={accept} p={dialog==='close'?tabs.find(s=>s.id===closing.current)?.project||p:p} m={m} a={a} target={!allMaterials&&m?.kind==='panel'?'front':target} allMaterials={allMaterials} setAllMaterials={AllMaterials} setMaterialTarget={Target}/> }
  {error&&<div className="scrim"><section className="dialog"><header><h2>Amalni bajarib bo‘lmadi</h2></header><div className="dialog-body"><p>{error}</p><button className="primary" onClick={()=>E('')}>Yopish</button></div></section></div>}
  </div>
 }
