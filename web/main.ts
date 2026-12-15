@@ -24,6 +24,12 @@ function showWall(reason:'expired'|'unavailable'){
 }
 
 async function start(){
+  if(new URLSearchParams(location.search).has('share')){
+    document.title='MEBELLA3D · Mijoz ko‘rigi'
+    const script=document.createElement('script');script.src='/assets/public-share.js'
+    script.onerror=()=>{document.getElementById('root')!.textContent='Mijoz havolasi yuklanmadi. Sahifani qayta oching.'}
+    document.body.append(script);return
+  }
   await restoreAccount()
   if(!account){
     createRoot(document.getElementById('root')!).render(createElement(CloudDialog,{

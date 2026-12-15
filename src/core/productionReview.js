@@ -29,11 +29,13 @@ export function productionReview(project,analysis){
   const modules=project.modules, stocks=new Map(analysis.materials.map(m=>[m.id,m]));
   const partsById=new Map(modules.map(m=>[m.id,partsForModule(m,project,stocks)]));
   const room=project.room || project.settings?.room;
+  const fixedObstacles=(project.settings?.obstacles||[]).map((obstacle,index)=>({...obstacle,id:obstacle.id||'room-obstacle-'+index,kind:'roomObstacle',name:obstacle.name||'Xona to‘sig‘i'}));
+  const reviewScene=[...modules,...fixedObstacles];
   const result=[], collisions=new Set();
   const add=(m,type,message)=>result.push({moduleId:m.id,moduleName:m.name,type,message});
   for(const m of modules){
     const parts=partsById.get(m.id);
-    const issue=placementIssue(m,modules,room,stocks);
+    const issue=placementIssue(m,reviewScene,room,stocks);
     if(issue){
       const key=issue.otherId?[m.id,issue.otherId].sort().join('|'):m.id;
       if(!collisions.has(key)){collisions.add(key);add(m,'Joylashuv',issue.message);}
@@ -46,7 +48,7 @@ export function productionReview(project,analysis){
         : 'Tortma relsi uchun yetarli joy topilmadi.');
     }
     for(const door of parts.filter(p=>p.role==='door')){
-      const hit=doorCollision(m,door,modules,room,stocks);
+      const hit=doorCollision(m,door,reviewScene,room,stocks);
       if(hit)add(m,'Eshikning ochilishi',hit.message);
     }
   }

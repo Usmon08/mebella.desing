@@ -23,7 +23,7 @@ await Promise.all([
     await cp(file,'dist/'+file)
   }),
   build({
-    entryPoints:{app:'web/main.ts', 'customer-view':'src/share/viewer.js'},
+    entryPoints:{app:'web/main.ts', 'customer-view':'src/share/viewer.js', 'public-share':'web/public-share.ts'},
     outdir:'dist/assets', bundle:true, platform:'browser', minify:true, format:'iife', target:['chrome110','safari16.4','firefox115'],
     define:{__SUPABASE_URL__:JSON.stringify(url),__SUPABASE_KEY__:JSON.stringify(key),'process.env.NODE_ENV':'"production"'},
     plugins:[{name:'local-three',setup(build){
