@@ -26,3 +26,9 @@ Hisobga kirgandan keyin **Saqlash** faol loyihani Supabase’ga yozadi. **Bulut 
 - Yig‘ish kartasi, etiketka yoki hisobotda brauzer chop etish oynasidan **Save as PDF**ni tanlang. Ishlab chiqarish versiyasi ZIP faylida yig‘ish kartalari chop etiladigan HTML ko‘rinishida saqlanadi.
 - Mijozga yuborish uchun HTML, GLB va USDZ fayllari mavjud. Mahalliy Wi-Fi havolalari va Windows’dagi taklifni tasdiqlash servisi ushbu brauzer versiyasiga ko‘chirilmagan.
 - Qoldiq ombori, furnitura qoldig‘i, andozalar va ishlab chiqarish versiyasi ZIP arxivlari shu brauzerda saqlanadi. Supabase hisobdagi loyiha hujjatlarini saqlaydi.
+
+## Suratdan qoralama (OpenAI)
+
+Aqlli vositalar oynasidagi **Suratdan loyiha** funksiyasi kichraytirilgan oshxona suratini serverdagi `/api/photo-analyze` funksiyasiga yuboradi. Server Supabase sessiyasi va sinov/obuna muddatini tekshiradi, keyin rasmni OpenAI’ning `gpt-6-luna` vision modeliga jo‘natadi. Model faqat ko‘rinib turgan jihozlarni belgilaydi; yaratilgan joylashuv taxminiy qoralama bo‘lib, o‘lcham, montaj yoki raskroy uchun kafolat bermaydi.
+
+Vercel project sozlamalarida `OPENAI_API_KEY` ni **Secret** sifatida kiriting (Production’da mavjud bo‘lsa, qayta kiritish shart emas). Preview sinovlari uchun Preview muhitiga ham kalit qo‘shing. Kalit hech qachon `VITE_*` prefiksi bilan berilmaydi va brauzerga yuborilmaydi. OpenAI API alohida billing asosida ishlaydi; ChatGPT obunasi API kreditini bermaydi. Surat OpenAI’ga yuborilishidan oldin brauzerda JPEG ko‘rinishiga kichraytiriladi.
