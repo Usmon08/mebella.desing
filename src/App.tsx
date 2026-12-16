@@ -23,7 +23,9 @@ import {BusinessCenter} from './ui/BusinessCenter'
 import {StockPanel} from './ui/StockPanel'
 import {InstallPanel} from './ui/InstallPanel'
 import {readStock,analyzeWithStock} from './core/offcuts.js'
-import {Send} from 'lucide-react'
+import {Upload} from 'lucide-react'
+import {PortfolioDialog} from './ui/PortfolioDialog'
+import {portfolio} from '../web/portfolio'
 import {CloudDialog} from '../web/CloudDialog'
 import {InnovationHub} from './ui/InnovationHub'
 import {AccessClock} from '../web/AccessClock'
@@ -333,7 +335,7 @@ function App(){
  {menu&&<div className="dismiss-menu" onClick={()=>Menu('')}/>}
  {dialog==='cloud'&&<CloudDialog close={()=>D('')} importFile={()=>{D('');void open()}} downloadFile={downloadProject}
   onOpen={v=>{newTab(parseProject(v.content),false,v.token);D('');toast('Bulutdagi loyiha ochildi')}}/>}
- <div className="projectbar"><IconBtn label="Namunaviy loyihalar" icon={House} onClick={()=>{setLibrary({...library,page:'Loyihalar',query:''});switchMode('catalog')}}/><div className="project-tabs">{tabs.map((s,idx)=><div key={s.id} className={'project-tab '+(idx===index?'on':'')}><button title={s.project.name} onClick={()=>I(idx)}>{s.project.name}{changed(s)?' •':''}</button><button aria-label={s.project.name+' tabini yopish'} onClick={()=>askClose(s.id)}><X size={12}/></button></div>)}</div><IconBtn icon={Plus} label="Yangi loyiha" onClick={commands.new}/><div className="fill"/><button className="outline cloud-open" onClick={commands.open}>Bulut / fayl</button><span className={'saved '+(changed(active)?'modified':'')}><span/>{changed(active)?'O‘zgartirilgan':active.token?'Saqlangan':'Mahalliy loyiha'}</span><IconBtn icon={Send} label="Mijozga 3D yuborish" className="icon-btn share-client-btn" onClick={commands.shareCustomer}><span>Mijozga 3D</span></IconBtn><button className="primary save" onClick={()=>save()}><Save size={15}/>Saqlash <kbd>Ctrl S</kbd></button></div>
+ <div className="projectbar"><IconBtn label="Namunaviy loyihalar" icon={House} onClick={()=>{setLibrary({...library,page:'Loyihalar',query:''});switchMode('catalog')}}/><div className="project-tabs">{tabs.map((s,idx)=><div key={s.id} className={'project-tab '+(idx===index?'on':'')}><button title={s.project.name} onClick={()=>I(idx)}>{s.project.name}{changed(s)?' •':''}</button><button aria-label={s.project.name+' tabini yopish'} onClick={()=>askClose(s.id)}><X size={12}/></button></div>)}</div><IconBtn icon={Plus} label="Yangi loyiha" onClick={commands.new}/><div className="fill"/><span className={'saved '+(changed(active)?'modified':'')}><span/>{changed(active)?'O‘zgartirilgan':active.token?'Saqlangan':'Mahalliy loyiha'}</span><IconBtn icon={Upload} label="Portfolioga joylash" className="icon-btn portfolio-open" onClick={()=>D('portfolio')}><span>Portfolioga joylash</span></IconBtn><button className="primary save" onClick={()=>save()}><Save size={15}/>Saqlash <kbd>Ctrl S</kbd></button></div>
  <div className={'workspace '+(collapsed?'collapsed':'')}><aside className="rail"><div>{modes.map(([k,label,Icon])=><button data-mode={k} className={mode===k?'on':''} key={k} onClick={()=>switchMode(k)}><Icon size={21} strokeWidth={1.55}/><span>{label}</span></button>)}</div><button onClick={()=>D('settings')}><Settings2 size={19}/><span>Sozlamalar</span></button></aside>
  <div className="design-container" data-phone-panel={phonePanel} hidden={mode!=='design'}>
  <nav className="phone-panels" aria-label="Mobil konstruktor">
@@ -376,7 +378,7 @@ function App(){
     stock={stock} scene={sc.current} close={()=>D('')} apply={applyInnovation}
     onClone={(copy:any)=>{newTab(parseProject(copy.content),false,copy.token);toast('Shablon nusxasi bulutga saqlandi.')}}
     onPhotoCreate={(draft:any)=>{newTab(parseProject(JSON.stringify(draft)),true,null);D('');toast('Suratdan qoralama ochildi. O‘lchamlarni tekshiring.')}}/>
-    :dialog==='stock'?<div className="scrim"><section className="dialog workshop-stock"><header><h2>Qoldiq plitalar ombori</h2><button onClick={()=>D('')}>Yopish</button></header><div className="dialog-body workshop-form"><StockPanel project={p} state={stock} signature={signature} cut={cut} analysis={a}/></div></section></div>:dialog==='share'?<ShareDialog project={p} projectKey={active.token?.id||p.jobId} price={a.totals.total} close={()=>D('')}/>:dialog&&dialog!=='cloud'&&<Dialog key={dialog} type={dialog} quit={()=>D('')} ok={accept} p={dialog==='close'?tabs.find(s=>s.id===closing.current)?.project||p:p} m={m} a={a} target={!allMaterials&&m?.kind==='panel'?'front':target} allMaterials={allMaterials} setAllMaterials={AllMaterials} setMaterialTarget={Target}/> }
+    :dialog==='stock'?<div className="scrim"><section className="dialog workshop-stock"><header><h2>Qoldiq plitalar ombori</h2><button onClick={()=>D('')}>Yopish</button></header><div className="dialog-body workshop-form"><StockPanel project={p} state={stock} signature={signature} cut={cut} analysis={a}/></div></section></div>:dialog==='portfolio'?<PortfolioDialog project={p} close={()=>D('')} api={portfolio}/>:dialog==='share'?<ShareDialog project={p} projectKey={active.token?.id||p.jobId} price={a.totals.total} close={()=>D('')}/>:dialog&&dialog!=='cloud'&&<Dialog key={dialog} type={dialog} quit={()=>D('')} ok={accept} p={dialog==='close'?tabs.find(s=>s.id===closing.current)?.project||p:p} m={m} a={a} target={!allMaterials&&m?.kind==='panel'?'front':target} allMaterials={allMaterials} setAllMaterials={AllMaterials} setMaterialTarget={Target}/> }
  {error&&<div className="scrim"><section className="dialog"><header><h2>Amalni bajarib bo‘lmadi</h2></header><div className="dialog-body"><p>{error}</p><button className="primary" onClick={()=>E('')}>Yopish</button></div></section></div>}
  </div>
 }
