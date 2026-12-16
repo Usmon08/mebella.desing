@@ -1,6 +1,6 @@
 import {gibProject} from './gibProject.js';
 import {labelsDocument} from './productionPrint.js';
-import { costRows, worktopHeaders, worktopCostRows, consumableHeaders, consumableCostRows } from './tables.js';
+import { costRows, worktopHeaders, worktopCostRows, glassHeaders, glassCostRows, consumableHeaders, consumableCostRows } from './tables.js';
 import { materialMap, matName } from './common.js';
 import { gibRows, gibCSV, csvText, partDXF, worktopDXF, lDXF } from './exports.js';
 import { sheetDrawing, svgText, worktopDrawing, lDrawing } from './drawings.js';
@@ -76,6 +76,7 @@ export function estimateXlsx(project,a) {
       ...a.sheets.map(s=>[matName(mats,s.material),s.number,s.w,s.h,s.pricedByArea?'':s.price,s.usedArea,s.pricedByArea?'m²':s.offcutId?'qoldiq':'list',s.location||''])]],
     ['Furnitura',[['Furnitura','Birlik','Miqdor','Narxi (UZS)','Jami (UZS)'],...a.hardware.map(h=>[h.name,h.unit,h.qty,h.price,h.total])]]
   ];
+  if(a.glassCosts.length)tabs.push(['Oyna',[glassHeaders,...glassCostRows(a)]]);
   if(a.worktopCosts.length)tabs.push(['Stoleshnitsa',[worktopHeaders,...worktopCostRows(a)]]);
   if(a.consumables.length)tabs.push(['Sarf materiallari',[consumableHeaders,...consumableCostRows(a)]]);
   const sheetTypes=tabs.map((t,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('');

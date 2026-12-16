@@ -48,7 +48,7 @@ function nestOnce(parts,stock,settings,offcuts,compare) {
     if(![w,h,p.w,p.h,p.t].every(v=>Number.isFinite(v)&&v>0)) {unplaced.push({...p,reason:'List yoki detal o‘lchami noto‘g‘ri'});continue;}
     // Virtual kerf on far edges allows exact-fit panels without an imaginary final saw pass.
     let empty=[{x:margin,y:margin,w:w-2*margin+kerf,h:h-2*margin+kerf}];
-    const pricedByArea=p.role==='worktop';
+    const pricedByArea=p.role==='worktop'||p.role==='glass';
     const key=JSON.stringify([p.material,p.t,w,h,pricedByArea]);
     if(!bins.has(key)) bins.set(key,[]);
     const group=bins.get(key);

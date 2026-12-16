@@ -44,7 +44,7 @@ export interface Sheet {
 }
 export interface Estimate {
   material:number;hardware:number;consumables:number;edge:number;labor:number;delivery:number;extra:number;markup:number;
-  sheetMaterial:number;worktop:number;worktopArea:number;
+  sheetMaterial:number;worktop:number;worktopArea:number;glass:number;
   subtotal:number;total:number;area:number;edgeM:number;wastePct:number;partCount:number;sheetCount:number;moduleCount:number;
 }
 export interface StraightWorktop {
@@ -59,7 +59,7 @@ export interface Settings {
   kitchenStyle?:'handles'|'gola';
   kerf:number;margin:number;algorithm:'maxrects'|'guillotine';allowRotation:boolean;gap:number;edgePrice:number;
   edgeWaste:number;labor:number;laborBasis:'module'|'area';laborPerM2:number;delivery:number;extra:number;markup:number;sheetW?:number;sheetH?:number;
-  materialPrices?:Record<string,number>;worktopPrices?:Record<string,number>;hardwarePrices?:Record<string,number>;worktop?:StraightWorktop;
+  materialPrices?:Record<string,number>;worktopPrices?:Record<string,number>;glassPrices?:Record<string,number>;hardwarePrices?:Record<string,number>;worktop?:StraightWorktop;
 }
 export interface Project {
   name:string;modules:Module[];settings?:Partial<Settings>;materials?:(Partial<Material>&{id:string})[];
@@ -68,6 +68,6 @@ export interface Project {
 export interface Analysis {
   parts:Part[];holes:DrillHole[];hardware:HardwareRow[];consumables:HardwareRow[];sheets:Sheet[];unplaced:(Part&{reason:string})[];
   totals:Estimate;worktopCosts:{material:string;area:number;price:number;total:number}[];
+  glassCosts:Analysis['worktopCosts'];
   settings:Settings;materials:Material[];hardwareCatalog:Hardware[];moduleHardware:Record<string,HardwareRow[]>;
 }
-

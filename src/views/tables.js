@@ -103,7 +103,7 @@ export function nestingPanel(project, a, api, state={}) {
 }
 export function costRows(a) {
   const t = a.totals;
-  return [['List materiallari', t.sheetMaterial], ['Stoleshnitsa (m²)', t.worktop], ['Furnitura', t.hardware],
+  return [['List materiallari', t.sheetMaterial], ['Stoleshnitsa (m²)', t.worktop], ['Oyna (m²)', t.glass], ['Furnitura', t.hardware],
     ['Buyurtma sarf materiallari', t.consumables], ['Kromka', t.edge], ['Ish haqi', t.labor],
     ['Yetkazib berish', t.delivery], ['Qo‘shimcha xarajat', t.extra], ['Ustama', t.markup], ['Jami', t.total]];
 }
@@ -114,6 +114,15 @@ export function worktopCostRows(a) {
 }
 export function worktopCostTable(a) {
   return table(worktopHeaders, worktopCostRows(a).map(([name,area,rate,total]) =>
+    [name,formatArea(area),money(rate),money(total)]));
+}
+export const glassHeaders = ['Oyna turi','Maydon (m²)','1 m² narxi (UZS)','Jami (UZS)'];
+export function glassCostRows(a) {
+  const mats = materialMap(a);
+  return a.glassCosts.map(row => [matName(mats,row.material),row.area,row.price,row.total]);
+}
+export function glassCostTable(a) {
+  return table(glassHeaders,glassCostRows(a).map(([name,area,rate,total]) =>
     [name,formatArea(area),money(rate),money(total)]));
 }
 export const consumableHeaders = ['Sarf materiali', 'Miqdor (kg)', '1 kg narxi (UZS)', 'Jami (UZS)'];
@@ -150,7 +159,7 @@ export function estimatePanel(project, a, api) {
   const laborBasis=select([['module','Modul bo‘yicha'],['area','Detal maydoni bo‘yicha']],settings.laborBasis || 'module');
   const rateRows = [['edgePrice','Kromka, so‘m/m'],['edgeWaste','Kromka zaxirasi, %',100],['labor','Ish haqi, so‘m/modul'],
     ['laborPerM2','Ish haqi, so‘m/m²'],['delivery','Yetkazib berish, so‘m'],['extra','Qo‘shimcha, so‘m'],['markup','Ustama, %',1000]];
-  const matIds = [...new Set(a.parts.filter(p => p.role !== 'worktop').map(p => p.material))];
+  const matIds = [...new Set(a.parts.filter(p => p.role !== 'worktop' && p.role !== 'glass').map(p => p.material))];
   return [summary([['Buyurtma qiymati',money(t.total)],['Tannarx',money(t.total - t.markup)],['Ustama',money(t.markup)]]),
     note('Xarid uchun '+a.sheets.filter(s=>!s.pricedByArea&&!s.offcutId).length+' ta yangi list · ombordan '+a.sheets.filter(s=>s.offcutId).length+' ta qoldiq.'),
     a.unplaced.length ? note('Listga sig‘magan detallar bor. Ularni Raskroy bo‘limida tekshiring.') : null,
@@ -160,11 +169,17 @@ export function estimatePanel(project, a, api) {
       v => api.changeSettings({materialPrices:{...settings.materialPrices,...v}})),
     settingsForm('Stoleshnitsa narxlari · so‘m / m²',a.worktopCosts.map(row => [row.material,matName(mats,row.material),row.price]),
       v => api.changeSettings({worktopPrices:{...settings.worktopPrices,...v}})),
+    settingsForm('Oyna narxlari · so‘m / m²',a.glassCosts.map(row => [row.material,matName(mats,row.material),row.price]),
+      v => api.changeSettings({glassPrices:{...settings.glassPrices,...v}})),
     settingsForm('Furnitura narxlari · so‘m / birlik',a.hardware.map(h => [h.id,h.name,h.price]),
       v => api.changeSettings({hardwarePrices:{...settings.hardwarePrices,...v}})),
     section('Xarajatlar',table(['Xarajat','Qiymat'],costRows(a).map(([k,v]) => [k,money(v)]))),
     a.worktopCosts.length ? section('Stoleshnitsa',worktopCostTable(a),
       note('Maydon zagotovkaning uzunligi × chuqurligi bo‘yicha hisoblanadi. Moyka va plita kesimlari uchun ajratilgan joy ham material sarfiga kiradi.')) : null,
+    a.glassCosts.length ? section('Oyna',glassCostTable(a),
+      a.glassCosts.some(row => settings.glassPrices?.[row.material] == null)
+        ? note('Aluframe tarifi kiritilmagan oyna turlari uchun Mebel 3D katalogidagi list narxidan hisoblangan taxminiy m² narxi qo‘llanadi.')
+        : null) : null,
     a.consumables.length ? section('Buyurtma sarf materiallari',consumableCostTable(a),
       note('Har bir sarf materialidan buyurtmaga 1 kg hisoblanadi.')) : null,
     section('Material va furnitura',rows.length ? table(['Nomi','Miqdor','Birlik','Narxi','Summa'],rows) : empty('Material sarfi yo‘q.'))];
