@@ -45,6 +45,7 @@ export const portfolio={
   open:async(id?:string)=>{window.open(id?site+'/?model='+encodeURIComponent(id):site,'_blank','noopener,noreferrer')},
   getStore:async()=>({...await request('store','GET'),connected:true}),
   saveStore:(arg:Record<string,unknown>)=>request('store','PUT',arg),
+  removeStore:(arg:Record<string,unknown>)=>request('store','DELETE',arg),
   approve:(device:string)=>request('connect','POST',{device}),
   list:()=>request('mine','GET'),
   publish:async(arg:Record<string,unknown>)=>(await request('projects','POST',arg)).id,

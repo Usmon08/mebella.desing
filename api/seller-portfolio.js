@@ -10,7 +10,7 @@ export default async function handler(req,res){
   const id=query.get('id')
   const {method}=req
   let target
-  if(!id&&route==='store'&&['GET','PUT'].includes(method))target='/api/store'
+  if(!id&&route==='store'&&['GET','PUT','DELETE'].includes(method))target='/api/store'
   if(!id&&route==='mine'&&method==='GET')target='/api/store/projects'
   if(!id&&route==='connect'&&method==='POST')target='/api/store/connect'
   if(!id&&route==='projects'&&method==='POST')target='/api/projects'

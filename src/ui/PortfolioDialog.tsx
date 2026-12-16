@@ -3,9 +3,10 @@ import {ExternalLink,X} from 'lucide-react'
 import {customerSnapshot} from '../share/snapshot.js'
 
 type Fields={title:string;category:string;description:string}
-type Listing=Fields&{id:string;revision:string}
-type Store={name:string;phone:string;telegram:string}
-const emptyStore:Store={name:'',phone:'',telegram:''}
+type Listing=Fields&{id:string;revision:string;visible?:boolean}
+type StoreFields={name:string;phone:string;telegram:string}
+type Store=StoreFields&{revision:string}
+const emptyStore:StoreFields={name:'',phone:'',telegram:''}
 const categories=['Oshxona','Shkaf','Vitrina','Boshqa']
 
 function ListingFields({value,change}:{value:Fields;change:(value:Fields)=>void}) {
@@ -29,7 +30,9 @@ export function PortfolioDialog({project,close,api,connectionCode,onConnected}:{
   const [confirmRemove,setConfirmRemove]=useState(false)
   const [connected,setConnected]=useState(false)
   const [store,setStore]=useState<Store|null>(null)
-  const [storeDraft,setStoreDraft]=useState<Store>(emptyStore)
+  const [storeDraft,setStoreDraft]=useState<StoreFields>(emptyStore)
+  const [confirmStoreDelete,setConfirmStoreDelete]=useState(false)
+  const [confirmedStoreName,setConfirmedStoreName]=useState('')
   const [pairing,setPairing]=useState(false)
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
@@ -61,6 +64,8 @@ export function PortfolioDialog({project,close,api,connectionCode,onConnected}:{
   }
   function setMode(mode:'publish'|'manage'){
     setTab(mode)
+    setConfirmStoreDelete(false)
+    setConfirmedStoreName('')
     setError('')
     setNotice('')
     if(mode==='manage')void refresh()
@@ -77,15 +82,15 @@ export function PortfolioDialog({project,close,api,connectionCode,onConnected}:{
   function submit(event:React.FormEvent){
     event.preventDefault()
     if(tab==='store'){
-      if(connected)void run(async()=>{
-        const result=await api.saveStore(storeDraft)
+      if(connected&&!confirmStoreDelete)void run(async()=>{
+        const result=await api.saveStore({...storeDraft,revision:store?.revision??null})
         setStore(result.store)
         setStoreDraft(result.store)
         setNotice(store?'Do‘kon ma’lumotlari yangilandi.':'Do‘kon yaratildi.')
       })
       return
     }
-    if(!store)return
+    if(tab==='publish'&&!store)return
     if(tab==='publish'&&(published||!hasModel||!draft.title.trim()))return
     if(tab==='manage'&&(!editing||!editing.title.trim()||(replaceModel&&!hasModel)||confirmRemove))return
     void run(async()=>{
@@ -112,8 +117,22 @@ export function PortfolioDialog({project,close,api,connectionCode,onConnected}:{
       setNotice('Loyiha Seller katalogidan olib tashlandi.')
     })
   }
+  function removeStore(){
+    if(!store||confirmedStoreName!==store.name||!confirmStoreDelete)return
+    void run(async()=>{
+      await api.removeStore({revision:store.revision,confirmName:confirmedStoreName})
+      setStore(null)
+      setStoreDraft(emptyStore)
+      setConfirmStoreDelete(false)
+      setConfirmedStoreName('')
+      setPublished('')
+      setRows([])
+      choose(null)
+      setNotice('Do‘kon o‘chirildi va uning loyihalari Seller katalogidan yashirildi.')
+    })
+  }
   async function openCatalog(){
-    try{await api.open((tab==='manage'?editing?.id:published)||undefined)}
+    try{await api.open((tab==='manage'&&editing?.visible!==false?editing?.id:tab==='publish'?published:undefined)||undefined)}
     catch{setError('Katalogni brauzerda ochib bo‘lmadi.')}
   }
   return <div className="scrim"><section className="dialog share-dialog portfolio-dialog" role="dialog" aria-modal="true" aria-labelledby="portfolio-title">
@@ -121,7 +140,7 @@ export function PortfolioDialog({project,close,api,connectionCode,onConnected}:{
     <div className="portfolio-tabs" role="group" aria-label="Portfolio amallari">
       <button type="button" disabled={busy} aria-pressed={tab==='store'} onClick={()=>{setTab('store');setNotice('');setError('')}}>{store?'Do‘konim':'Do‘kon yaratish'}</button>
       <button type="button" disabled={busy||!store} aria-pressed={tab==='publish'} onClick={()=>setMode('publish')}>Yangi loyiha</button>
-      <button type="button" disabled={busy||!store} aria-pressed={tab==='manage'} onClick={()=>setMode('manage')}>Joylangan loyihalar</button>
+      <button type="button" disabled={busy||!connected} aria-pressed={tab==='manage'} onClick={()=>setMode('manage')}>Joylangan loyihalar</button>
     </div>
     <form className="dialog-body workshop-form portfolio-form" onSubmit={submit}>
       {connectionCode&&<div className="portfolio-confirm">
@@ -144,7 +163,16 @@ export function PortfolioDialog({project,close,api,connectionCode,onConnected}:{
         <label>Do‘kon nomi<input required maxLength={100} value={storeDraft.name} onChange={e=>setStoreDraft({...storeDraft,name:e.target.value})}/></label>
         <label>Telefon raqami<input required type="tel" maxLength={40} placeholder="+998901234567" value={storeDraft.phone} onChange={e=>setStoreDraft({...storeDraft,phone:e.target.value})}/></label>
         <label>Telegram foydalanuvchi nomi<input required maxLength={33} placeholder="@dokon_nomi" value={storeDraft.telegram} onChange={e=>setStoreDraft({...storeDraft,telegram:e.target.value})}/></label>
-        <button type="submit" className="primary" disabled={busy}>{store?'Do‘konni saqlash':'Do‘kon yaratish'}</button>
+        {confirmStoreDelete&&store?<div className="portfolio-confirm" role="group" aria-label="Do‘konni o‘chirishni tasdiqlash">
+          <p>«{store.name}» do‘koni o‘chiriladi. Uning loyihalari Seller katalogidan yashiriladi.</p>
+          <label>Tasdiqlash uchun do‘kon nomini kiriting<input autoFocus value={confirmedStoreName}
+            onChange={e=>setConfirmedStoreName(e.target.value)}/></label>
+          <button type="button" disabled={busy||confirmedStoreName!==store.name} onClick={removeStore}>Ha, do‘konni o‘chirish</button>
+          <button type="button" disabled={busy} onClick={()=>{setConfirmStoreDelete(false);setConfirmedStoreName('')}}>Bekor qilish</button>
+        </div>:<div className="portfolio-actions">
+          <button type="submit" className="primary" disabled={busy}>{store?'Do‘konni saqlash':'Do‘kon yaratish'}</button>
+          {store&&<button type="button" disabled={busy} onClick={()=>{setError('');setNotice('');setConfirmStoreDelete(true)}}>Do‘konni o‘chirish</button>}
+        </div>}
       </>)}
       {tab==='publish'&&published&&<p role="status">Loyiha umumiy 3D katalogga joylandi.</p>}
       {tab==='publish'&&!published&&<>
@@ -157,7 +185,7 @@ export function PortfolioDialog({project,close,api,connectionCode,onConnected}:{
         <div className="portfolio-picker">
           <label>Loyiha<select aria-label="Joylangan loyiha" value={editing?.id||''} disabled={busy} onChange={e=>choose(rows.find(row=>row.id===e.target.value)||null)}>
             <option value="">Loyihani tanlang</option>
-            {rows.map(row=><option key={row.id} value={row.id}>{row.title} · {row.category}</option>)}
+            {rows.map(row=><option key={row.id} value={row.id}>{row.title} · {row.category}{row.visible===false?' · Yashirilgan':''}</option>)}
           </select></label>
           <button type="button" disabled={busy} onClick={refresh}>Yangilash</button>
         </div>
@@ -180,7 +208,7 @@ export function PortfolioDialog({project,close,api,connectionCode,onConnected}:{
       {notice&&<p role="status">{notice}</p>}
       {error&&<p role="alert">{error}</p>}
       <button type="button" disabled={busy} onClick={openCatalog}><ExternalLink size={15}/>
-        {(tab==='manage'?editing:published)?'Joylangan modelni ochish':'Katalogni ochish'}</button>
+        {(tab==='manage'?editing&&editing.visible!==false:tab==='publish'&&published)?'Joylangan modelni ochish':'Katalogni ochish'}</button>
     </form>
   </section></div>
 }
