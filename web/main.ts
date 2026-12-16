@@ -3,6 +3,9 @@ import {createRoot} from 'react-dom/client'
 import {CloudDialog} from './CloudDialog'
 import {AccessWall} from './AccessWall'
 import {account,cloud,restoreAccount} from './cloud'
+import {rememberDeviceLink} from './portfolio'
+
+rememberDeviceLink()
 
 type AccessStatus = {
   trial_ends_at:string

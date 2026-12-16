@@ -25,7 +25,7 @@ import {InstallPanel} from './ui/InstallPanel'
 import {readStock,analyzeWithStock} from './core/offcuts.js'
 import {Upload} from 'lucide-react'
 import {PortfolioDialog} from './ui/PortfolioDialog'
-import {portfolio} from '../web/portfolio'
+import {portfolio,deviceLink,clearDeviceLink} from '../web/portfolio'
 import {CloudDialog} from '../web/CloudDialog'
 import {InnovationHub} from './ui/InnovationHub'
 import {AccessClock} from '../web/AccessClock'
@@ -37,6 +37,8 @@ function App(){
  const initial=useMemo(restore,[]),[tabs,Tabs]=useState<any[]>(initial.tabs),[index,I]=useState(initial.index)
  const active=tabs[index]||tabs[0],p=active.project,m=p.modules.find((v:any)=>v.id===active.selected)
  const [mode,Mode]=useState('design'),[dialog,D]=useState(''),[menu,Menu]=useState(''),[tool,Tool]=useState('select'),[view,V]=useState('3d'),[target,Target]=useState('front')
+ const [portfolioDevice,setPortfolioDevice]=useState(deviceLink)
+ useEffect(()=>{if(portfolioDevice)D('portfolio')},[portfolioDevice])
  const [allMaterials,AllMaterials]=useState(false)
  const [grid,G]=useState(true),[dims,H]=useState(true),[snap,N]=useState(true),[note,Note]=useState(''),[revision,Rev]=useState(0)
  const [phonePanel,PhonePanel]=useState<'scene'|'properties'|'materials'>('scene')
@@ -378,7 +380,7 @@ function App(){
     stock={stock} scene={sc.current} close={()=>D('')} apply={applyInnovation}
     onClone={(copy:any)=>{newTab(parseProject(copy.content),false,copy.token);toast('Shablon nusxasi bulutga saqlandi.')}}
     onPhotoCreate={(draft:any)=>{newTab(parseProject(JSON.stringify(draft)),true,null);D('');toast('Suratdan qoralama ochildi. O‘lchamlarni tekshiring.')}}/>
-    :dialog==='stock'?<div className="scrim"><section className="dialog workshop-stock"><header><h2>Qoldiq plitalar ombori</h2><button onClick={()=>D('')}>Yopish</button></header><div className="dialog-body workshop-form"><StockPanel project={p} state={stock} signature={signature} cut={cut} analysis={a}/></div></section></div>:dialog==='portfolio'?<PortfolioDialog project={p} close={()=>D('')} api={portfolio}/>:dialog==='share'?<ShareDialog project={p} projectKey={active.token?.id||p.jobId} price={a.totals.total} close={()=>D('')}/>:dialog&&dialog!=='cloud'&&<Dialog key={dialog} type={dialog} quit={()=>D('')} ok={accept} p={dialog==='close'?tabs.find(s=>s.id===closing.current)?.project||p:p} m={m} a={a} target={!allMaterials&&m?.kind==='panel'?'front':target} allMaterials={allMaterials} setAllMaterials={AllMaterials} setMaterialTarget={Target}/> }
+    :dialog==='stock'?<div className="scrim"><section className="dialog workshop-stock"><header><h2>Qoldiq plitalar ombori</h2><button onClick={()=>D('')}>Yopish</button></header><div className="dialog-body workshop-form"><StockPanel project={p} state={stock} signature={signature} cut={cut} analysis={a}/></div></section></div>:dialog==='portfolio'?<PortfolioDialog project={p} close={()=>D('')} api={portfolio} connectionCode={portfolioDevice} onConnected={()=>{clearDeviceLink();setPortfolioDevice(undefined)}}/>:dialog==='share'?<ShareDialog project={p} projectKey={active.token?.id||p.jobId} price={a.totals.total} close={()=>D('')}/>:dialog&&dialog!=='cloud'&&<Dialog key={dialog} type={dialog} quit={()=>D('')} ok={accept} p={dialog==='close'?tabs.find(s=>s.id===closing.current)?.project||p:p} m={m} a={a} target={!allMaterials&&m?.kind==='panel'?'front':target} allMaterials={allMaterials} setAllMaterials={AllMaterials} setMaterialTarget={Target}/> }
  {error&&<div className="scrim"><section className="dialog"><header><h2>Amalni bajarib bo‘lmadi</h2></header><div className="dialog-body"><p>{error}</p><button className="primary" onClick={()=>E('')}>Yopish</button></div></section></div>}
  </div>
 }
