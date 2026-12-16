@@ -206,16 +206,25 @@ export function sink(frame,x,y,z,w,d,m) {
   rod(frame,m.steel,v3(cx+6,y+33,baseZ),v3(cx+36,y+66,baseZ),4);
 }
 
-export function applianceShell(root,mod,makeFront,m) {
+export function applianceShell(root,mod,makeFront,m,finish=null) {
   const {w,h,d}=mod;
   const t=Math.max(5,Math.min(36,w*.06,d*.07,h*.08));
+  if(mod.kind==='hood'){
+    const canopy=Math.min(105,h);
+    box(root,m.iron,0,4,0,w,canopy-4,d);
+    if(h>canopy)box(root,m.steel,w*.27,canopy,0,w*.46,h-canopy,d*.48);
+    box(root,m.rim,w*.08,0,d*.12,w*.84,4,d*.65);
+    for(let i=1;i<=12;i++)box(root,m.dark,w*i/13-2,-1,d*.16,4,2,d*.54);
+    box(root,m.glass,w*.69,canopy*.22,d-1,w*.23,canopy*.25,2);
+    return;
+  }
   if(mod.kind==='builtInOven'){
     const moving=makeFront('appliance:oven','Pech eshigi',v3(0,0,d),'bottom');
     oven(root,moving,0,0,0,w,h,d,m);
     return;
   }
   box(root,m.interior,0,0,0,w,h,t);
-  for(const px of [0,w-t]) box(root,m.steel,px,0,t,t,h,d-t);
+  for(const px of [0,w-t]) box(root,finish||m.steel,px,0,t,t,h,d-t);
   for(const py of [0,h-t]) box(root,m.interior,t,py,t,w-2*t,t,d-t);
   if(mod.kind==='fridge') {
     const low=h*.32;
@@ -224,7 +233,7 @@ export function applianceShell(root,mod,makeFront,m) {
     }
     for (const [i,y,sh] of [[0,3,low-6],[1,low+3,h-low-6]]) {
       const leaf=makeFront('appliance:fridge'+i,i?'Sovutgich eshigi':'Muzlatgich eshigi',v3(3,y,d+17),'left');
-      box(leaf,m.steel,2,y,d,w-4,sh,20);
+      box(leaf,finish||m.steel,2,y,d,w-4,sh,20);
       pull(leaf,m.iron,w-39,i?y+sh*.31:y+sh*.65,d+20,false,Math.min(220,sh*.38));
     }
   } else {
@@ -238,4 +247,5 @@ export function applianceShell(root,mod,makeFront,m) {
     }
   }
 }
+
 

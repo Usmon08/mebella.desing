@@ -51,9 +51,10 @@ export function attachCutouts(part,m,settings) {
   if(m.kind==='countertop' && matchesPanel(c,part)){
     part.cutouts=localCutouts(c,part);return;
   }
-  if(!['sink','oven'].includes(m.kind)) return;
+  const hob=m.kind==='oven'||m.hasHob===true;
+  if(m.kind!=='sink'&&!hob)return;
   part.cutouts=localCutouts({
-    topL:part.w,topD:part.h,sinkEnabled:m.kind==='sink',hobEnabled:m.kind==='oven',
+    topL:part.w,topD:part.h,sinkEnabled:m.kind==='sink',hobEnabled:hob,
     sinkW:Math.min(490,part.w-100),sinkD:Math.min(360,part.h-100),sinkX:part.w/2,
     hobW:Math.min(552,part.w-100),hobD:Math.min(468,part.h-100),hobX:part.w/2,
   },part);
@@ -133,3 +134,4 @@ export function joinRuns(parts,modules,stock,settings) {
       cutouts:matchesPanel(config,p) ? localCutouts(config,p) : p.cutouts || []};
   });
 }
+

@@ -190,7 +190,8 @@
   min-width: 0;
   padding: 10px;
 }
-.library-preset-caption strong,.library-fixture>span:nth-child(2) {flex:1}
+.library-preset-caption>span,.library-fixture>span:nth-child(2) {flex:1;min-width:0}
+.library-preset-caption>span {display:grid;gap:3px}
 .library-preset-caption svg,.library-fixture>svg {color: var(--library-accent)}
 .library-fixture {
   background: var(--library-panel);

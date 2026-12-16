@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.min.js';
-import { partsForModule } from '../core/parametricEngine.js';
+import { isAppliance, partsForModule } from '../core/parametricEngine.js';
 import { box, rod, unitBox, v3 } from './surfaces.js';
 import { applianceShell, doorFittings, drawerSlides, fixtures, hasFitting, hob, installedFittings, oven, sink, undercarriage } from './fittings.js';
 import { updateHingeLink } from './hinges.js';
@@ -124,8 +124,9 @@ export function buildModule(mod,project,surfaces,finalRuns=null) {
     applyMotion(f);
     return content;
   }
-  if(['fridge','dishwasher','builtInOven'].includes(mod.kind)){
-    applianceShell(root,mod,makeFront,m);
+  if(isAppliance(mod)){
+    const finish=mod.kind==='fridge'&&mod.front!=='oak'?surfaces.board(mod.front,'door'):null;
+    applianceShell(root,mod,makeFront,m,finish);
     return {root,fronts};
   }
   for(const p of parts.filter(p=>p.role==='door')){
@@ -220,4 +221,5 @@ export function buildModule(mod,project,surfaces,finalRuns=null) {
   installedFittings(root,mod,parts,m);
   return {root,fronts};
 }
+
 

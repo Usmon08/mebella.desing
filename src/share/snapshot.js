@@ -4,7 +4,7 @@ function pick(value,keys) {
 
 const moduleFields=['id','templateId','kind','w','h','d','x','y','z','rotation','thickness',
   'body','front','back','worktop','leg','shelves','doors','drawers','gap','category',
-  'cornerStyle','hasOven','hasMicrowave','liftType','antresolDoorOpening','sliding','runnerLen','frontRailDepth','rearRailDepth','rearWallGap','bottomJoint','facadeStyle'];
+  'cornerStyle','hasOven','hasMicrowave','hasHob','glassFront','liftType','antresolDoorOpening','sliding','runnerLen','frontRailDepth','rearRailDepth','rearWallGap','bottomJoint','facadeStyle'];
 const worktopFields=['moduleId','partId','shape','topL','topD','sinkEnabled','sinkX','sinkW','sinkD',
   'hobEnabled','hobX','hobW','hobD'];
 
@@ -30,3 +30,4 @@ export function customerSnapshot(project) {
     modules,materials,settings,room:pick(project.room||project.settings?.room,['w','h','d'])
   };
 }
+

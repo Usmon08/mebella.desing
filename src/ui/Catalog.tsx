@@ -7,10 +7,12 @@ import {catalog, categories, hardwareCatalog} from '../core/index.js'
 import {isOrderConsumable} from '../core/orderConsumables.js'
 import type {Hardware, ModuleTemplate} from '../core/types'
 import {money} from '../store/project'
+import {referenceKitchens} from '../store/referenceKitchens.js'
 
 const categoryIcons = [Archive,PanelTop,PanelsTopLeft,DoorClosed,Monitor,Refrigerator,RectangleHorizontal,AppWindow]
 const pages = ['Modullar','Loyihalar','Furnitura'] as const
 const presets = [
+  ...referenceKitchens.map(item=>({...item,icon:PanelsTopLeft,thumb:item.file})),
   {name:'Oshxona loyihasi',icon:PanelsTopLeft,thumb:'mod19'},
   {name:'Shkaf-kupe',icon:DoorClosed,thumb:'mod30'},
   {name:'TV zona',icon:Monitor,thumb:'mod36'},
@@ -126,8 +128,11 @@ export function Catalog({project,selected,library,setLibrary,add,preset,custom,h
         </section>)}
         {page==='Loyihalar' && <div className="library-preset-grid">
           {projects.map(item=><button type="button" className="library-preset" key={item.name} onClick={()=>preset(item.name)}>
-            {isFull && <span className="library-media"><img src={'./assets/catalog-thumbs/'+item.thumb+'.webp'} alt=""/></span>}
-            <span className="library-preset-caption"><item.icon size={18} strokeWidth={1.6}/><strong>{item.name}</strong><ArrowRight size={15}/></span>
+            {isFull && item.thumb && <span className="library-media"><img src={'./assets/catalog-thumbs/'+item.thumb+'.webp'} alt=""/></span>}
+            <span className="library-preset-caption"><item.icon size={18} strokeWidth={1.6}/><span>
+              <strong>{item.name}</strong>
+              {'size' in item && <small className="library-dimensions">{item.size}</small>}
+            </span><ArrowRight size={15}/></span>
           </button>)}
         </div>}
         {page==='Furnitura' && <div className="library-fixture-grid">
@@ -143,3 +148,4 @@ export function Catalog({project,selected,library,setLibrary,add,preset,custom,h
     {!isFull && <footer className="library-footer"><button className="outline" type="button" onClick={custom}><Plus size={16}/>Yangi modul</button></footer>}
   </section>
 }
+

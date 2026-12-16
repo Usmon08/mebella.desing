@@ -68,7 +68,8 @@ export const legacyTemplates = [
   {"id": "mod66", "name": "Silliq fasad 600", "category": "Eshik va oynalar", "kind": "door", "w": 600, "h": 716, "d": 18, "doors": 1, "drawers": 0, "shelves": 0, "leg": 0, "installHeight": 0},
   {"id": "mod67", "name": "Romli oyna 600", "category": "Eshik va oynalar", "kind": "window", "w": 600, "h": 720, "d": 36, "doors": 0, "drawers": 0, "shelves": 0, "leg": 0, "installHeight": 0},
   {"id": "mod68", "name": "Romli oyna 900", "category": "Eshik va oynalar", "kind": "window", "w": 900, "h": 1200, "d": 36, "doors": 0, "drawers": 0, "shelves": 0, "leg": 0, "installHeight": 0},
-  {"id": "mod69", "name": "Vitrina 600", "category": "Yuqori modul", "kind": "open", "w": 600, "h": 720, "d": 320, "doors": 0, "drawers": 0, "shelves": 2, "leg": 0, "installHeight": 1450}
+  {"id": "mod69", "name": "Vitrina 600", "category": "Yuqori modul", "kind": "open", "w": 600, "h": 720, "d": 320, "doors": 0, "drawers": 0, "shelves": 2, "leg": 0, "installHeight": 1450},
+  {"id": "mod70", "name": "Dudburon 600", "category": "Texnikalar", "kind": "hood", "w": 600, "h": 100, "d": 420, "doors": 0, "drawers": 0, "shelves": 0, "leg": 0, "installHeight": 1500}
 ];
 export const materials = [
   {"id": "oak", "name": "Eman tabiiy", "type": "LDSP", "maker": "Namuna katalog", "color": "#BF905D", "thickness": 16, "w": 2750, "h": 1830, "price": 520000, "grain": true},
@@ -134,5 +135,7 @@ export const hardwareCatalog = [
   {"id": "coupe", "name": "Kupe rels to‘plami", "unit": "to‘plam", "price": 580000},
   {"id": "appliance_fridge", "name": "Sovutgich (tayyor texnika)", "unit": "dona", "price": 4800000},
   {"id": "appliance_dishwasher", "name": "Idish yuvish mashinasi (tayyor texnika)", "unit": "dona", "price": 3900000},
-  {"id": "appliance_builtInOven", "name": "O‘rnatma pech (tayyor texnika)", "unit": "dona", "price": 2800000}
+  {"id": "appliance_builtInOven", "name": "O‘rnatma pech (tayyor texnika)", "unit": "dona", "price": 2800000},
+  {"id": "appliance_hood", "name": "Dudburon (tayyor texnika)", "unit": "dona", "price": 0}
 ];
+

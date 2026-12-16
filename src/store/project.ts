@@ -4,6 +4,7 @@ import {catalog,categories,materials,createModule,defaultSettings,blankPanelTemp
 import {isLowerCabinet,lowerCabinetDimensions,LOWER_CABINET_WALL_GAP} from '../core/lowerCabinet.js'
 
 import {applyCabinetPreset} from '../core/cabinetPresets.js'
+import {referenceKitchen} from './referenceKitchens.js'
 
 export const uuid=()=>crypto.randomUUID()
 export const money=(v:number)=>Math.round(v||0).toLocaleString('ru-RU')+' so‘m'
@@ -54,6 +55,8 @@ export function createProjectModule(def:any,project:any){
 }
 function stock(id:string){const d=catalog.find((d:any)=>d.id===id);if(!d)throw Error('Andoza topilmadi: '+id);return createModule(d)}
 export function example(name='Oshxona loyihasi'){
+  const reference=referenceKitchen(name)
+  if(reference)return reference
   const layouts:Record<string,[string,number,number][]> = {
     'Oshxona loyihasi':[['mod19',0,0],['mod10',800,0],['mod18',1400,0],['mod5',2000,0],['mod16',0,1450],['mod69',800,1450],['mod15',1400,1450],['mod15',2000,1450]],
     'Shkaf-kupe':[['mod22',0,0],['mod30',600,0],['mod23',2200,0]],

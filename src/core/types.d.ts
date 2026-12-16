@@ -2,7 +2,7 @@
 export interface ModuleTemplate {
   id:string; name:string; category:string; kind:string; w:number; h:number; d:number;
   leg:number; doors:number; drawers:number; shelves:number; installHeight:number;
-  runnerLen?:number; hasOven?:boolean; hasMicrowave?:boolean; cornerStyle?:string|null;
+  runnerLen?:number; hasOven?:boolean; hasMicrowave?:boolean; hasHob?:boolean; glassFront?:boolean; cornerStyle?:string|null;
   liftType?:string|null; sliding?:boolean; antresolDoorOpening?:'top'|'left'|'right';
 }
 export interface Module extends ModuleTemplate {
@@ -70,3 +70,4 @@ export interface Analysis {
   totals:Estimate;worktopCosts:{material:string;area:number;price:number;total:number}[];
   settings:Settings;materials:Material[];hardwareCatalog:Hardware[];moduleHardware:Record<string,HardwareRow[]>;
 }
+

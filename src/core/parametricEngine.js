@@ -12,7 +12,7 @@ import { applyKitchenStyle, kitchenStyle } from './kitchenStyle.js';
 const round = n => Math.round(n * 100) / 100;
 const DOOR_CLEARANCE = 3;
 const DOOR_REVEAL = DOOR_CLEARANCE / 2;
-const appliance = new Set(['fridge','dishwasher','builtInOven']);
+const appliance = new Set(['fridge','dishwasher','builtInOven','hood']);
 export const isAppliance = m => appliance.has(m.kind);
 
 /** The local origin is the module's lower left rear corner. Each panel also has its
@@ -23,7 +23,7 @@ export function partsForModule(m, project = {}, materialMap = null) {
   const panels=applyKitchenStyle(buildPanels(m, project, stock),m,project);
   if(kitchenStyle(m,project)==='gola')for(const p of panels)p.edgeM=edgeLengthM(p);
   return panels.flatMap(p=>{
-    if(m.facadeStyle==='facadeless' && ['door','drawerFront','filler'].includes(p.role))return [];
+    if(m.facadeStyle==='facadeless' && (['door','drawerFront','filler'].includes(p.role)||p.doorIndex!=null))return [];
     p.legacyName=legacyName(p,m);
     const ov=(Array.isArray(m.overrides)?m.overrides:[]).find(o=>o && (o.partId===p.id || o.key===p.legacyName || o.key===p.name || o.key===p.id));
     if(ov?.removed) return [];
@@ -33,6 +33,7 @@ export function partsForModule(m, project = {}, materialMap = null) {
       if(Number.isFinite(+ov.w)&&+ov.w>0&&+ov.w<=15000) p[a]=p.w=+ov.w;
       if(Number.isFinite(+ov.h)&&+ov.h>0&&+ov.h<=15000) p[b]=p.h=+ov.h;
       if(p.outline) p.outline=p.outline.map(([x,y])=>[x*p.w/ow,y*p.h/oh]);
+      if(p.cutouts) p.cutouts=p.cutouts.map(c=>({...c,x:c.x*p.w/ow,w:c.w*p.w/ow,y:c.y*p.h/oh,h:c.h*p.h/oh}));
       if(stock.has(ov.material)) {
         const mat=stock.get(ov.material);
         p.material=mat.id;p[c]=p.t=mat.thickness;p.grain=mat.grain;
@@ -227,7 +228,16 @@ function buildPanels(m,project,stock) {
       else panel('shelf','Tokcha '+i,'xz',x,y,bt,bayW,t,depth-bt-Math.min(18,depth*.06),body,'t');
     }
   }
-  const doorPanel = (i,left,y,width,height,side) => panel('door','Eshik '+(i+1),'xy',left,y,depth,width,height,ft,front,'lrtb',{doorIndex:i,hingeSide:side});
+  const doorPanel = (i,left,y,width,height,side) => {
+    const door=panel('door','Eshik '+(i+1),'xy',left,y,depth,width,height,ft,front,'lrtb',{doorIndex:i,hingeSide:side});
+    const frame=38;
+    if(door&&m.glassFront&&width>frame*2+40&&height>frame*2+40){
+      const w=round(width-2*frame),h=round(height-2*frame);
+      door.cutouts=[{kind:'glass',x:frame,y:frame,w,h}];
+      panel('glass','Fasad oynasi '+(i+1),'xy',left+frame,y+frame,depth+3,w,h,6,'glazing','',{doorIndex:i});
+    }
+    return door;
+  };
   // Center each leaf in its opening. Two half reveals make one 3 mm joint
   // between adjacent doors and leave 1.5 mm at each outer edge.
   const insetDoor = (i,left,y,width,height,side) =>
@@ -288,3 +298,4 @@ function buildPanels(m,project,stock) {
   }
   return parts;
 }
+

@@ -57,6 +57,14 @@ export function Inspector({p,m,a,scene,update,applyRailsToLowerCabinets,mode,mat
  <select aria-label="Moyka ustidagi stoleshnitsa" value={m.worktop?'on':'off'} onChange={e=>update(m.id,{worktop:e.target.value==='on'?'worktop':null})}>
  <option value="off">Stoleshnitsasiz</option><option value="on">Stoleshnitsa va moyka</option>
  </select></label>}
+ {['base','drawer','countertop'].includes(m.kind) && m.worktop && <label className="field"><span>Pishirish plitasi</span>
+ <select aria-label="Pishirish plitasi" value={m.hasHob?'on':'off'} onChange={e=>update(m.id,{hasHob:e.target.value==='on'})}>
+ <option value="off">Plitasiz</option><option value="on">Plita va stoleshnitsa kesimi</option>
+ </select></label>}
+ {m.kind==='wall' && m.doors>0 && !m.sliding && <label className="field"><span>Fasad turi</span>
+ <select aria-label="Fasad turi" value={m.glassFront?'glass':'solid'} onChange={e=>update(m.id,{glassFront:e.target.value==='glass'})}>
+ <option value="solid">Yaxlit fasad</option><option value="glass">Romli shisha fasad</option>
+ </select></label>}
  {fronts.length>0 && <div className="property-set"><h3><DoorOpen size={15}/>Ochilish</h3><div className="front-list">{fronts.map((f:any)=><button key={f.key} className={'front '+(f.open?'on':'')} data-front={f.key} onClick={()=>scene.toggleFront(m.id,f.key)}><span>{f.label}</span><b>{f.open?'Yopish':'Ochish'}</b></button>)}</div></div>}
  <div className="property-set"><h3><Layers3 size={14}/>{singlePanel?'Material':'Materiallar'}</h3>{(singlePanel?['front']:['body','front']).map(k=>{const mat=a.materials.find((v:any)=>v.id===m[k]);return <button key={k} className="mat-line" onClick={()=>materialDialog(k)}><Tile m={mat||{}}/><span>{!singlePanel&&<small>{k==='front'?'Fasad':'Korpus'}</small>}{mat?.name||m[k]}</span><ChevronDown size={13}/></button>})}</div>
  <details className="property-set"><summary>{singlePanel?'Detal nomi':'Konstruksiya'}</summary><Field label={singlePanel?'Nomi':'Modul nomi'} value={m.name} type="text" unit="" onCommit={(name:string)=>update(m.id,{name})}/>{!singlePanel&&fields([['doors','Eshik',0,12,'ta'],['drawers','Tortma',0,12,'ta'],['shelves','Tokcha',0,20,'ta'],['leg','Oyoq',0,400]])}</details>
@@ -72,3 +80,4 @@ export function Palette({a,m,target,setTarget,apply,expand,all,setAll}:any){
  onClick={()=>setAll(!all)}>Hammasini belgilash</button><button className="all-mats" title="Barcha materiallar" aria-label="Barcha materiallar"  onClick={expand}><PanelLeftOpen size={15}/></button></div>
  <div className="swatches">{[...first,...data.filter((v:any)=>!first.includes(v))].map((v:any)=><button key={v.id} title={v.name} aria-label={v.name} className={m?.[target]===v.id?'on':''} onClick={()=>apply(v.id)}><Tile m={v}/><small>{v.name}</small></button>)}</div></div>
 }
+
