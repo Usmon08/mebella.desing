@@ -88,10 +88,10 @@ function Releases({project,analysis,approve,saveFile,edit}:any){
   }
   return <>
     <h3>Mijoz tasdig‘i</h3>
-    <p className="rp-note">Tasdiq aynan shu loyiha versiyasiga biriktiriladi. Keyingi tahrirlar farqlar ro‘yxatida ko‘rinadi.</p>
+    <p className="rp-note">Mijoz loyihani ko‘rib, ismini kiritadi va joriy chizmani tasdiqlaydi. Keyingi tahrirlar farqlar ro‘yxatida ko‘rinadi.</p>
     <label className="form-row">Mijoz ismi<input value={customer} maxLength={100} onChange={e=>C(e.target.value)} placeholder="Tasdiqlagan mijoz"/></label>
     <label className="form-row">Versiya izohi<input value={note} maxLength={150} onChange={e=>N(e.target.value)}/></label>
-    <label className="production-check"><input type="checkbox" checked={consent} onChange={e=>Consent(e.target.checked)}/>Mijoz joriy chizma va o‘lchamlarni tasdiqladi</label>
+    <label className="production-check"><input type="checkbox" checked={consent} onChange={e=>Consent(e.target.checked)}/>Men, ko‘rsatilgan mijoz, joriy chizma va o‘lchamlarni tasdiqlayman</label>
     <button className="rp-btn rp-primary" disabled={busy||loading||!analysis.parts.length||!customer.trim()||!consent} onClick={confirm}>
       {busy?'Tayyorlanmoqda…':'Ishlab chiqarishga tasdiqlash'}
     </button>
