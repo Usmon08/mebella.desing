@@ -61,7 +61,7 @@
   .canvas-wrap .scene-controls { bottom:6px }
   .canvas-wrap .scene-controls .icon-btn { min-width:42px; height:40px; justify-content:center; }
   .phone-panels {
-    grid-area:2/1; display:grid; grid-template-columns:repeat(4,minmax(0,1fr));
+    grid-area:2/1; display:grid; grid-template-columns:repeat(5,minmax(0,1fr));
     background:#15181c; border-top:1px solid var(--line); padding:2px 3px;
   }
   .phone-panels button { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; min-height:45px; padding:2px; font-size:11px; white-space:nowrap; border-radius:7px }

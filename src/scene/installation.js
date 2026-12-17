@@ -1,6 +1,7 @@
 import * as T from './vendor/three.module.min.js';
 import {OBB} from 'three/addons/math/OBB.js';
 import {applyMotion} from './module.js';
+import {obstacleBox} from '../core/roomPlan2d.js';
 const vec=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 function shape(bounds,matrix){
   const center=bounds.getCenter(vec()).applyMatrix4(matrix);
@@ -26,8 +27,8 @@ export function installationChecks(scene,project){
     e.root.updateWorldMatrix(true,true);
     add(id,e.mod.name,box(0,0,0,e.mod.w,e.mod.h,e.mod.d),e.root.matrixWorld);
   }
-  for(const o of project.settings.obstacles||[])add(o.id,o.name,box(o.x,o.y,o.z,o.w,o.h,o.d));
-  const room=project.room||project.settings.room;
+  const room=project.room||project.settings.room||{w:6000,h:2800,d:4000};
+  for(const item of project.settings.obstacles||[]){const o=obstacleBox(item,room);add(o.id,o.name,box(o.x,o.y,o.z,o.w,o.h,o.d))}
   if(room&&[room.w,room.h,room.d].every(v=>Number.isFinite(v)&&v>0)){
     const {w,h,d}=room;
     add('wall-left','Chap devor',box(-500,0,0,500,h,d));add('wall-right','O‘ng devor',box(w,0,0,500,h,d));
@@ -62,8 +63,10 @@ export function showChecks(scene,project,hit){
   const outline=(bounds,color)=>{
     const helper=new T.Box3Helper(bounds,color);helper.material.depthTest=false;helper.renderOrder=10;group.add(helper);
   };
-  for(const o of project.settings.obstacles||[])outline(box(o.x,o.y,o.z,o.w,o.h,o.d),0xffbd53);
+  const room=project.room||project.settings.room||{w:6000,h:2800,d:4000};
+  for(const item of project.settings.obstacles||[]){const o=obstacleBox(item,room);outline(box(o.x,o.y,o.z,o.w,o.h,o.d),0xffbd53)}
   if(hit&&!hit.area.isEmpty())outline(hit.area.clone().expandByScalar(8),0xff403d);
   scene.scene.add(group);scene.invalidate();
   return ()=>{group.removeFromParent();group.traverse(obj=>{obj.geometry?.dispose();obj.material?.dispose()});scene.invalidate()};
 }
+

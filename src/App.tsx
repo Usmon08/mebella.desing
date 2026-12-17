@@ -21,7 +21,7 @@ import {Dialog} from './ui/Dialog'
 import {ShareDialog} from './ui/ShareDialog'
 import {BusinessCenter} from './ui/BusinessCenter'
 import {StockPanel} from './ui/StockPanel'
-import {InstallPanel} from './ui/InstallPanel'
+import {Room2DPanel} from './ui/Room2DPanel'
 import {readStock,analyzeWithStock} from './core/offcuts.js'
 import {EyeOff,Upload} from 'lucide-react'
 import {AssistantDialog} from './ui/AssistantDialog'
@@ -289,7 +289,7 @@ function App(){
   'Loyiha':[['Yangi loyiha','new','Ctrl+N'],['Ochish…','open','Ctrl+O'],['Saqlash','save','Ctrl+S'],[account?'Bulutga nusxa saqlash':'Faylga nusxa saqlash','saveAs'],['Nomini o‘zgartirish','rename'],['Korpus andozalari','presets'],['Ishlab chiqarish versiyalari','releases'],['Hamjamiyat shablonlari','market'],['Matndan loyiha','layout']],
   'Tahrirlash':[['Qaytarish','undo','Ctrl+Z'],['Takrorlash','redo','Ctrl+Y'],['Modul detallarini siljitish','editParts'],['Guruhlab tahrirlash','batch'],['Nusxa olish','copy','Ctrl+D'],['90° burish','rotate'],['Qatorni tekislash','align'],['Modullarni devorga moslash','wall'],['O‘chirish','delete','Del']],
   'Ko‘rinish':[['Sahnaga sig‘dirish','fit'],['O‘lcham chiziqlari','dims'],['Kataklar','grid'],['Magnit bog‘lash','snap'],['Xona o‘lchamlari','settings'],['Boshqaruv tugmalari','help']],
-  'Hisob-kitob':[['Loyiha ish markazi','businessCenter'],['Montaj tekshiruvi','installation'],['Ishlab chiqarish tekshiruvi','review'],['Qoldiq plitalar ombori','inventory'],['Furnitura qoldig‘i','hardwareStock'],['Detallar jadvali','parts'],['Presadka','drilling'],['Raskroy xaritasi','nesting'],['Stoleshnitsa','worktop'],['Loyiha smetasi','estimate'],['Qoldiqdan loyihalash','stockfit'],['Foydalanish sinovi','usage']],
+  'Hisob-kitob':[['Loyiha ish markazi','businessCenter'],['2D','installation'],['Ishlab chiqarish tekshiruvi','review'],['Qoldiq plitalar ombori','inventory'],['Furnitura qoldig‘i','hardwareStock'],['Detallar jadvali','parts'],['Presadka','drilling'],['Raskroy xaritasi','nesting'],['Stoleshnitsa','worktop'],['Loyiha smetasi','estimate'],['Qoldiqdan loyihalash','stockfit'],['Foydalanish sinovi','usage']],
   'Eksport':[['Mijozga 3D yuborish','shareCustomer'],['GibLab .project','giblab'],['Teshiklar DXF','drilling'],['Smeta va ishlab chiqarish paketi','estimate'],['A4 loyiha hisoboti','print'],['Yig‘ish kartasi PDF','assembly'],['Detal etiketkalari','partLabels'],['Detalni qayta ishlab chiqarish','remake']]
  }
  actions.current={edit,select,update,updatePart,openPartEditor,exitPartEditor,mode:switchMode,toast,fail,commands}
@@ -342,10 +342,11 @@ function App(){
  {dialog==='cloud'&&<CloudDialog close={()=>D('')} importFile={()=>{D('');void open()}} downloadFile={downloadProject}
   onOpen={v=>{newTab(parseProject(v.content),false,v.token);D('');toast('Bulutdagi loyiha ochildi')}}/>}
  <div className="projectbar"><IconBtn label="Namunaviy loyihalar" icon={House} onClick={()=>{setLibrary({...library,page:'Loyihalar',query:''});switchMode('catalog')}}/><div className="project-tabs">{tabs.map((s,idx)=><div key={s.id} className={'project-tab '+(idx===index?'on':'')}><button title={s.project.name} onClick={()=>I(idx)}>{s.project.name}{changed(s)?' •':''}</button><button aria-label={s.project.name+' tabini yopish'} onClick={()=>askClose(s.id)}><X size={12}/></button></div>)}</div><IconBtn icon={Plus} label="Yangi loyiha" onClick={commands.new}/><div className="fill"/><span className={'saved '+(changed(active)?'modified':'')}><span/>{changed(active)?'O‘zgartirilgan':active.token?'Saqlangan':'Mahalliy loyiha'}</span><IconBtn icon={Upload} label="Portfolioga joylash" className="icon-btn portfolio-open" onClick={()=>D('portfolio')}><span>Portfolioga joylash</span></IconBtn><button className="primary save" onClick={()=>save()}><Save size={15}/>Saqlash <kbd>Ctrl S</kbd></button></div>
- <div className={'workspace '+(collapsed?'collapsed':'')}><aside className="rail"><div>{modes.map(([k,label,Icon])=><button data-mode={k} className={mode===k?'on':''} key={k} onClick={()=>switchMode(k)}><Icon size={21} strokeWidth={1.55}/><span>{label}</span></button>)}</div><button onClick={()=>D('settings')}><Settings2 size={19}/><span>Sozlamalar</span></button></aside>
+ <div className={'workspace '+(collapsed?'collapsed':'')}><aside className="rail"><div><button data-mode="room2d" className={installation?'on':''} onClick={commands.installation}><Grid2X2 size={21} strokeWidth={1.55}/><span>2D</span></button>{modes.map(([k,label,Icon])=><button data-mode={k} className={mode===k?'on':''} key={k} onClick={()=>switchMode(k)}><Icon size={21} strokeWidth={1.55}/><span>{label}</span></button>)}</div><button onClick={()=>D('settings')}><Settings2 size={19}/><span>Sozlamalar</span></button></aside>
  <div className="design-container" data-phone-panel={phonePanel} hidden={mode!=='design'}>
  <nav className="phone-panels" aria-label="Mobil konstruktor">
    <button type="button" aria-pressed={phonePanel==='scene'} onClick={()=>PhonePanel('scene')}><Box size={17}/>3D</button>
+   <button type="button" onClick={commands.installation}><Grid2X2 size={17}/>2D</button>
    <button type="button" onClick={()=>switchMode('catalog')}><BookOpen size={17}/>Kutubxona</button>
    <button type="button" aria-pressed={phonePanel==='properties'} onClick={()=>PhonePanel('properties')}><SlidersHorizontal size={17}/>Xususiyatlar</button>
    <button type="button" aria-pressed={phonePanel==='materials'} onClick={()=>PhonePanel('materials')}><Layers3 size={17}/>Materiallar</button>
@@ -370,7 +371,7 @@ function App(){
  </div>
  <section className="canvas-wrap"><div className="scene-host" ref={mount}/><div className="view-picker"><Box size={14}/><select aria-label="Sahna ko‘rinishi" value={view} onChange={e=>V(e.target.value)}>{Object.entries(camNames).map(([k,v]:any)=><option key={k} value={k}>{v}</option>)}</select></div><div className="scene-controls">{[[ZoomIn,'Yaqinlashtirish',()=>sc.current?.zoom(1.2)],[ZoomOut,'Uzoqlashtirish',()=>sc.current?.zoom(1/1.2)],[Maximize,'Sahnaga sig‘dirish',fit],[Grid2X2,'Kataklar',commands.grid,grid],[Ruler,'O‘lchamlar',commands.dims,dims],[Magnet,'Magnit bog‘lash',commands.snap,snap]].map(([Icon,label,fn,on]:any)=><IconBtn key={label} icon={Icon} label={label} active={on} onClick={fn}/>)}</div></section>
  <Palette a={a} m={m} target={!allMaterials&&m?.kind==='panel'?'front':target} setTarget={Target} all={allMaterials} setAll={AllMaterials} apply={material} expand={()=>D('materials')}/></main>
- {installation?<InstallPanel project={p} scene={sc.current} edit={edit} close={()=>Installation(false)}/>:partMode
+ {installation?<Room2DPanel project={p} scene={sc.current} edit={edit} close={()=>Installation(false)}/>:partMode
    ? <PartInspector module={m} parts={editableParts} part={selectedPart} exploded={exploded} setExploded={setExploded}
        select={setPartId} move={delta=>selectedPart&&updatePart(m.id,selectedPart.id,delta)} changeEdges={changePartEdges} close={exitPartEditor}/>
    : <Inspector p={p} m={m} a={a} scene={sc.current} update={update} applyRailsToLowerCabinets={applyRailsToLowerCabinets} mode={switchMode} removeExtra={(id:string)=>extra({id},-1)} materialDialog={(k:string)=>{Target(k);D('materials')}}/>}
