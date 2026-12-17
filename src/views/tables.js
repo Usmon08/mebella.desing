@@ -104,7 +104,7 @@ export function nestingPanel(project, a, api, state={}) {
 export function costRows(a) {
   const t = a.totals;
   return [['List materiallari', t.sheetMaterial], ['Stoleshnitsa (m²)', t.worktop], ['Oyna (m²)', t.glass], ['Furnitura', t.hardware],
-    ['Buyurtma sarf materiallari', t.consumables], ['Kromka', t.edge], ['Ish haqi', t.labor],
+    ['Buyurtma sarf materiallari', t.consumables], ['Kromka xizmati', t.edge], ['Raspil xizmati', t.cutting], ['Presadka xizmati', t.drilling], ['Ish haqi', t.labor],
     ['Yetkazib berish', t.delivery], ['Qo‘shimcha xarajat', t.extra], ['Ustama', t.markup], ['Jami', t.total]];
 }
 export const worktopHeaders = ['Stoleshnitsa materiali','Maydon (m²)','1 m² narxi (UZS)','Jami (UZS)'];
@@ -157,7 +157,7 @@ export function estimatePanel(project, a, api) {
   for(const s of a.sheets.filter(s=>s.offcutId))rows.push([matName(mats,s.material)+' · '+s.location,1,'qoldiq',money(0),money(0)]);
   rows.push(...a.hardware.map(h => [h.name,n(h.qty),h.unit,money(h.price),money(h.total)]));
   const laborBasis=select([['module','Modul bo‘yicha'],['area','Detal maydoni bo‘yicha']],settings.laborBasis || 'module');
-  const rateRows = [['edgePrice','Kromka, so‘m/m'],['edgeWaste','Kromka zaxirasi, %',100],['labor','Ish haqi, so‘m/modul'],
+  const rateRows = [['edgeWaste','Kromka zaxirasi, %',100],['labor','Ish haqi, so‘m/modul'],
     ['laborPerM2','Ish haqi, so‘m/m²'],['delivery','Yetkazib berish, so‘m'],['extra','Qo‘shimcha, so‘m'],['markup','Ustama, %',1000]];
   const matIds = [...new Set(a.parts.filter(p => p.role !== 'worktop' && p.role !== 'glass').map(p => p.material))];
   return [summary([['Buyurtma qiymati',money(t.total)],['Tannarx',money(t.total - t.markup)],['Ustama',money(t.markup)]]),
@@ -167,6 +167,12 @@ export function estimatePanel(project, a, api) {
       patch => api.changeSettings({...patch,laborBasis:laborBasis.value}),[field('Ish haqini hisoblash',laborBasis)]),
     settingsForm('List narxlari · so‘m / list',matIds.map(id => [id,matName(mats,id),settings.materialPrices?.[id] ?? mats.get(id)?.price]),
       v => api.changeSettings({materialPrices:{...settings.materialPrices,...v}})),
+    settingsForm('MIROS raspil · so‘m / list', [...new Map(a.cuttingRows.map(row=>[row.material,[row.material,matName(mats,row.material),row.rate]]))].values(),
+      v => api.changeSettings({cuttingPrices:{...settings.cuttingPrices,...v}})),
+    settingsForm('MIROS kromka · so‘m / metr',a.edgeRows.map(row=>[row.key,row.label,row.rate]),
+      v => api.changeSettings({edgeServicePrices:{...settings.edgeServicePrices,...v}})),
+    settingsForm('MIROS presadka · so‘m / teshik',a.drillingRows.map(row=>[row.key,row.label,row.rate]),
+      v => api.changeSettings({drillingPrices:{...settings.drillingPrices,...v}})),
     settingsForm('Stoleshnitsa narxlari · so‘m / m²',a.worktopCosts.map(row => [row.material,matName(mats,row.material),row.price]),
       v => api.changeSettings({worktopPrices:{...settings.worktopPrices,...v}})),
     settingsForm('Oyna narxlari · so‘m / m²',a.glassCosts.map(row => [row.material,matName(mats,row.material),row.price]),
@@ -174,6 +180,10 @@ export function estimatePanel(project, a, api) {
     settingsForm('Furnitura narxlari · so‘m / birlik',a.hardware.map(h => [h.id,h.name,h.price]),
       v => api.changeSettings({hardwarePrices:{...settings.hardwarePrices,...v}})),
     section('Xarajatlar',table(['Xarajat','Qiymat'],costRows(a).map(([k,v]) => [k,money(v)]))),
+    a.cuttingRows.length ? section('Raspil',table(['Material','List №','Narx'],a.cuttingRows.map(row=>[matName(mats,row.material),row.number,money(row.rate)]))) : null,
+    a.edgeRows.length ? section('Kromka xizmati',table(['Turi','Metr (zaxira bilan)','1 m narxi','Jami'],a.edgeRows.map(row=>[row.label,n(row.meters),money(row.rate),money(row.total)]))) : null,
+    a.drillingRows.length ? section('Presadka',table(['Turi','Teshiklar','1 dona narxi','Jami'],a.drillingRows.map(row=>[row.label,row.qty,money(row.rate),money(row.total)]))) : null,
+    note('MIROS Wood Works praysi · 08.09.2026. Standart raspil, tekis Huali kromka va teshik narxlari qo‘llandi. Murakkab kesimlar va shoshilinch tariflar uchun narxlarni qo‘lda moslang.'),
     a.worktopCosts.length ? section('Stoleshnitsa',worktopCostTable(a),
       note('Maydon zagotovkaning uzunligi × chuqurligi bo‘yicha hisoblanadi. Moyka va plita kesimlari uchun ajratilgan joy ham material sarfiga kiradi.')) : null,
     a.glassCosts.length ? section('Oyna',glassCostTable(a),
@@ -184,3 +194,4 @@ export function estimatePanel(project, a, api) {
       note('Har bir sarf materialidan buyurtmaga 1 kg hisoblanadi.')) : null,
     section('Material va furnitura',rows.length ? table(['Nomi','Miqdor','Birlik','Narxi','Summa'],rows) : empty('Material sarfi yo‘q.'))];
 }
+

@@ -23,12 +23,16 @@ export function worktopsForScene(project) {
 
 export function analyze(project,offcuts=[]) {
   const settings={...defaultSettings,...project.settings}, modules=project.modules || [];
+  if(settings.edgeServicePrices==null&&Number.isFinite(project.settings?.edgePrice)&&project.settings.edgePrice!==defaultSettings.edgePrice){
+    settings.edgeServicePrices=Object.fromEntries(['thin','medium','thick'].map(key=>[key,project.settings.edgePrice]));
+  }
   const stock=effectiveCatalog(materials,project.materials,settings.materialPrices);
   const fixtures=effectiveCatalog(hardwareCatalog,project.hardwareCatalog,settings.hardwarePrices);
   const each=[], holes=[], quantities=new Map(), moduleHardware={};
   for(const m of modules) {
-    const panels=partsForModule(m,project,stock), drills=drillModule(m,panels);
+    const panels=partsForModule(m,project,stock), drills=drillModule(m,panels).filter(hole=>settings.useDowels!==false||hole.type!=='dowel');
     const bill=hardwareForModule(m,panels,drills);
+    if(settings.useDowels===false)delete bill.dowel;
     for (const [id,n] of Object.entries(bill)) quantities.set(id,(quantities.get(id)||0)+n);
     moduleHardware[m.id]=Object.entries(bill).map(([id,qty])=>({...fixtures.get(id),id,qty,total:Math.round(qty*(fixtures.get(id)?.price||0))}));
     each.push(...panels);holes.push(...drills);
@@ -52,6 +56,7 @@ export function analyze(project,offcuts=[]) {
   const pieces=typeof offcuts==='function'?offcuts(parts,stock,settings):offcuts;
   const {sheets,unplaced}=nestParts(parts,stock,settings,pieces);
   const consumables=orderConsumables(modules.length);
-  const {totals,worktopCosts,glassCosts}=priceProject(modules,parts,hardware,sheets,settings,stock,consumables);
-  return {parts,holes:finalHoles,hardware,consumables,sheets,unplaced,totals,worktopCosts,glassCosts,settings,materials:[...stock.values()],hardwareCatalog:[...fixtures.values()],moduleHardware};
+  const {totals,worktopCosts,glassCosts,cuttingRows,edgeRows,drillingRows}=priceProject(modules,parts,finalHoles,hardware,sheets,settings,stock,consumables);
+  return {parts,holes:finalHoles,hardware,consumables,sheets,unplaced,totals,worktopCosts,glassCosts,cuttingRows,edgeRows,drillingRows,settings,materials:[...stock.values()],hardwareCatalog:[...fixtures.values()],moduleHardware};
 }
+

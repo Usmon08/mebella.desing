@@ -84,6 +84,12 @@ function printButton(label, project, api, content) {
 }
 function drillingPanel(project,a,api,state) {
   if (!a.parts.length) return [empty('Presadka chizmasi uchun loyihaga modul qo‘shing.')];
+  const withDowels=a.settings?.useDowels!==false;
+  const dowelButtons=[[true,'Shkant bilan'],[false,'Shkantsiz']].map(([enabled,label])=>{
+    const control=button(label,()=>{if(withDowels!==enabled)api.changeSettings({useDowels:enabled});});
+    control.setAttribute('aria-pressed',String(withDowels===enabled));
+    return control;
+  });
   const byPart = new Map();
   for (const hole of a.holes) {
     if (!byPart.has(hole.partId)) byPart.set(hole.partId,[]);
@@ -127,7 +133,8 @@ function drillingPanel(project,a,api,state) {
   };
   picker.onchange = ()=>{state.drillEditing=null;draw();};
   draw();
-  return [el('div','rp-controls',field('Detal',picker),field('SVG masshtabi',scale)),area];
+  return [el('div','rp-controls',field('Detal',picker),field('SVG masshtabi',scale),
+    el('div','rp-dowel-toggle',el('span','','Shkant'),el('div','rp-actions',dowelButtons))),area];
 }
 function gibPanel(project,a,api,state) {
   const materials=materialMap(a),picker=select([['','Barcha materiallar'],...[...new Set(a.parts.map(p=>p.material))].map(id=>[id,matName(materials,id)])],state.gibMaterial||'');
@@ -184,3 +191,4 @@ export function renderReport(container,mode,project,analysis,api) {
   container.replaceChildren(el('article','rp-root',
     el('header','rp-head',el('div','',el('div','rp-project',project.name),el('h2','rp-title',titles[mode] || titles.parts)),actions),el('div','rp-report-body',content)));
 }
+

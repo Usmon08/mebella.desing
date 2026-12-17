@@ -22,6 +22,7 @@ export const blankPanelTemplate = {
 
 export const defaultSettings = {
   kitchenStyle:'handles', kerf:4, margin:10, algorithm:'guillotine', allowRotation:true, gap:2,
+  useDowels:true,
   edgePrice:4500, edgeWaste:5, laborBasis:'module', labor:180000, laborPerM2:95000, delivery:250000, extra:0, markup:15,
 };
 
@@ -52,3 +53,4 @@ export function effectiveCatalog(stock, override = [], prices = {}) {
   }
   return new Map([...rows].map(([id,row]) => [id, {...row, price:Math.max(0, Number(prices?.[id] ?? row.price) || 0)}]));
 }
+

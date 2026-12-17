@@ -1,5 +1,6 @@
 import {orderedEdge} from './edgebandEngine.js';
 import {isAppliance} from './parametricEngine.js';
+import {cuttingRate,edgeServiceRows,drillingServiceRows} from './mirosServices.js';
 const cost=value=>Math.max(0,Number(value)||0);
 const partArea=part=>part.w*part.h/1e6;
 
@@ -18,7 +19,7 @@ function priceAreaMaterials(parts, stock, prices, role) {
   });
 }
 
-export function priceProject(modules, parts, hardware, sheets, settings, stock, consumables) {
+export function priceProject(modules, parts, holes, hardware, sheets, settings, stock, consumables) {
   const sheetMaterial=sheets.reduce((value,sheet)=>value+(sheet.pricedByArea ? 0 : sheet.price),0);
   const worktopCosts=priceAreaMaterials(parts,stock,settings.worktopPrices,'worktop');
   const glassCosts=priceAreaMaterials(parts,stock,settings.glassPrices,'glass');
@@ -29,17 +30,26 @@ export function priceProject(modules, parts, hardware, sheets, settings, stock, 
   const hw=hardware.reduce((v,r)=>v+r.total,0);
   const consumablesCost=consumables.reduce((sum,row)=>sum+row.total,0);
   const edgeM=orderedEdge(parts,cost(settings.edgeWaste));
-  const edge=Math.round(edgeM*cost(settings.edgePrice));
+  const edgeRows=edgeServiceRows(parts,settings.edgeServicePrices).map(row=>({...row,
+    meters:row.meters*(1+cost(settings.edgeWaste)/100),
+    total:Math.round(row.meters*(1+cost(settings.edgeWaste)/100)*row.rate)}));
+  const edge=edgeRows.reduce((sum,row)=>sum+row.total,0);
+  const cuttingRows=sheets.filter(sheet=>!sheet.pricedByArea&&!sheet.offcutId).map(sheet=>({
+    material:sheet.material,number:sheet.number,rate:cost(settings.cuttingPrices?.[sheet.material]??cuttingRate(stock.get(sheet.material)))}));
+  const cutting=cuttingRows.reduce((sum,row)=>sum+row.rate,0);
+  const drillingRows=drillingServiceRows(holes,settings.drillingPrices);
+  const drilling=drillingRows.reduce((sum,row)=>sum+row.total,0);
   const area=parts.reduce((v,p)=>v+partArea(p),0);
   const labor=Math.round(settings.laborBasis==='area' ? area*cost(settings.laborPerM2) :
     modules.filter(m=>!isAppliance(m)&&m.kind!=='panel').length*cost(settings.labor));
   const delivery=modules.length ? cost(settings.delivery) : 0, extra=modules.length ? cost(settings.extra) : 0;
-  const subtotal=material+hw+consumablesCost+edge+labor+delivery+extra;
+  const subtotal=material+hw+consumablesCost+edge+cutting+drilling+labor+delivery+extra;
   const markup=Math.round(subtotal*cost(settings.markup)/100);
   const used=sheets.reduce((v,s)=>v+s.usedArea,0);
   const purchased=sheets.reduce((v,s)=>v+s.w*s.h/1e6,0);
-  const totals={material,sheetMaterial,worktop,worktopArea,glass,hardware:hw,consumables:consumablesCost,edge,labor,delivery,extra,markup,subtotal,total:subtotal+markup,
+  const totals={material,sheetMaterial,worktop,worktopArea,glass,hardware:hw,consumables:consumablesCost,edge,cutting,drilling,labor,delivery,extra,markup,subtotal,total:subtotal+markup,
     area,edgeM,wastePct:purchased?100*(1-used/purchased):0,
     partCount:parts.length,sheetCount:sheets.length,moduleCount:modules.length};
-  return {totals,worktopCosts,glassCosts};
+  return {totals,worktopCosts,glassCosts,cuttingRows,edgeRows,drillingRows};
 }
+

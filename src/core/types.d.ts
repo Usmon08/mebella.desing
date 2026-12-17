@@ -43,7 +43,7 @@ export interface Sheet {
   items:{partId:string;code:string;partName:string;moduleId:string;moduleName:string;x:number;y:number;w:number;h:number;rotated:boolean}[];
 }
 export interface Estimate {
-  material:number;hardware:number;consumables:number;edge:number;labor:number;delivery:number;extra:number;markup:number;
+  material:number;hardware:number;consumables:number;edge:number;cutting:number;drilling:number;labor:number;delivery:number;extra:number;markup:number;
   sheetMaterial:number;worktop:number;worktopArea:number;glass:number;
   subtotal:number;total:number;area:number;edgeM:number;wastePct:number;partCount:number;sheetCount:number;moduleCount:number;
 }
@@ -57,9 +57,11 @@ export interface Settings {
   lowerCabinetPreset?:{name:string;d:number;rearWallGap:number;frontRailDepth:number;rearRailDepth:number;
     bottomJoint:'under'|'between';facadeStyle:'handles'|'gola'|'facadeless'};
   kitchenStyle?:'handles'|'gola';
+  useDowels?:boolean;
   kerf:number;margin:number;algorithm:'maxrects'|'guillotine';allowRotation:boolean;gap:number;edgePrice:number;
   edgeWaste:number;labor:number;laborBasis:'module'|'area';laborPerM2:number;delivery:number;extra:number;markup:number;sheetW?:number;sheetH?:number;
   materialPrices?:Record<string,number>;worktopPrices?:Record<string,number>;glassPrices?:Record<string,number>;hardwarePrices?:Record<string,number>;worktop?:StraightWorktop;
+  cuttingPrices?:Record<string,number>;edgeServicePrices?:Record<string,number>;drillingPrices?:Record<string,number>;
 }
 export interface Project {
   name:string;modules:Module[];settings?:Partial<Settings>;materials?:(Partial<Material>&{id:string})[];
@@ -69,5 +71,9 @@ export interface Analysis {
   parts:Part[];holes:DrillHole[];hardware:HardwareRow[];consumables:HardwareRow[];sheets:Sheet[];unplaced:(Part&{reason:string})[];
   totals:Estimate;worktopCosts:{material:string;area:number;price:number;total:number}[];
   glassCosts:Analysis['worktopCosts'];
+  cuttingRows:{material:string;number:number;rate:number}[];
+  edgeRows:{key:string;label:string;meters:number;rate:number;total:number}[];
+  drillingRows:{key:string;label:string;qty:number;rate:number;total:number}[];
   settings:Settings;materials:Material[];hardwareCatalog:Hardware[];moduleHardware:Record<string,HardwareRow[]>;
 }
+

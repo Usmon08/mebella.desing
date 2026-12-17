@@ -31,6 +31,9 @@
 .rp-root .rp-btn { appearance:none; margin:0; width:auto; min-height:32px; padding:6px 11px; border-radius:5px; border:1px solid #4b4e54; background:#262a30; color:var(--rp-ink); font:600 12px/1.25 "Segoe UI",sans-serif; cursor:pointer; white-space:normal; }
 .rp-root .rp-btn:hover { background:#34383e; border-color:#6d6c66; }
 .rp-root .rp-btn.rp-primary { background:var(--rp-gold); color:#201b12; border-color:var(--rp-gold); }
+.rp-dowel-toggle { display:flex; flex-direction:column; gap:5px; }
+.rp-dowel-toggle>span { color:var(--rp-muted); font-size:12px; }
+.rp-root .rp-dowel-toggle .rp-btn[aria-pressed="true"] { background:var(--rp-gold); color:#201b12; border-color:var(--rp-gold); }
 .rp-root .rp-btn:disabled { opacity:.5; cursor:default; }
 .rp-root :is(input,select,button,summary):focus-visible { outline:2px solid var(--rp-gold); outline-offset:2px; }
 .rp-root .rp-scroll { width:100%; max-width:100%; overflow:auto; border:1px solid var(--rp-line); border-radius:7px; }
@@ -146,3 +149,4 @@
 .rp-part-tag-large { flex-direction:column; align-items:flex-start; }
 
 .rp-cut-workspace{display:grid;grid-template-columns:minmax(0,1fr) 180px;gap:14px;align-items:start}.rp-cut-main{min-width:0}.rp-cut-main .rp-sheet-figure svg{width:100%;height:auto;max-height:65vh}.rp-cut-rail{display:grid;gap:10px;max-height:75vh;overflow:auto;padding:4px}.rp-cut-thumb{width:100%;border:2px solid transparent;background:#e5e5e5;color:#202020;border-radius:5px;padding:5px;cursor:pointer;min-width:0}.rp-cut-thumb.active{border-color:#2679c7;background:#c4e2ff}.rp-cut-thumb svg{display:block;width:100%;height:auto;max-height:140px}.rp-cut-thumb span{font-size:11px;display:block;padding:4px 0}.rp-cut-thumb:focus-visible{outline:3px solid #73baff}@media(max-width:760px){.rp-cut-workspace{grid-template-columns:1fr}.rp-cut-rail{display:flex;overflow:auto;max-height:180px}.rp-cut-thumb{flex:0 0 155px}}
+

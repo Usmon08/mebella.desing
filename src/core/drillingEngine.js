@@ -2,7 +2,7 @@ import {hasUpperCabinetJoint} from './upperCabinet.js';
 import {isLowerCabinet} from './lowerCabinet.js';
 // Based on generateDrillingPlan (gemini-code-1796063451491.html).
 // X/Y refer to the cutting plane, with the origin at the lower-left of the part.
-import {applyDrillEdits} from './drillEditing.js';
+import {applyDrillEdits,drillError} from './drillEditing.js';
 export function hingeStations(length) {
   if (length < 75) return [];
   const n=length>1600 ? 4 : length>900 ? 3 : 2;
@@ -21,6 +21,18 @@ export function drillModule(m, parts) {
     holes.push({id:p.id+'/h'+(holes.length+1),moduleId:m.id,moduleName:m.name,partId:p.id,code:p.code,partName:p.name,
       type,label,face,x:rnd(x),y:rnd(y),diameter,depth:rnd(depth),...extra});
   }
+  // A Ø8×30 dowel uses one matching face/edge pair. Keep 6 mm behind the
+  // face hole and leave 2 mm in the edge hole for glue.
+  // https://easyformstudio.com/docs/web/en/production/c04-cnc/
+  function addDowelPair(facePart,faceName,faceX,faceY,edgePart,edgeName,edgeX,edgeY){
+    if(!facePart||!edgePart||facePart.t<12||edgePart.t<8)return;
+    const faceDepth=Math.min(15,facePart.t-6),edgeDepth=32-faceDepth;
+    const first={face:faceName,x:faceX,y:faceY,diameter:8,depth:faceDepth};
+    const second={face:edgeName,x:edgeX,y:edgeY,diameter:8,depth:edgeDepth};
+    if(drillError(facePart,first)||drillError(edgePart,second))return;
+    add(facePart,'dowel','Shkant Ø8×30',faceName,faceX,faceY,8,faceDepth,{mates:edgePart.id});
+    add(edgePart,'dowel','Shkant Ø8×30',edgeName,edgeX,edgeY,8,edgeDepth,{mates:facePart.id});
+  }
   const upperJoint=hasUpperCabinetJoint(m);
   const deckOutsideSides=part=>part.plane==='xz' && (
     (part.role==='top' && upperJoint) ||
@@ -32,13 +44,20 @@ export function drillModule(m, parts) {
       const gap=atTop?deck.y-(side.y+side.sy):deck.y+deck.sy-side.y;
       if(Math.abs(gap)>.2 || side.x<deck.x-.01 || side.x+side.sx>deck.x+deck.sx+.01 ||
           side.z<deck.z-.01 || side.z+side.sz>deck.z+deck.sz+.01)continue;
-      for(const v of anchors(side.w)){
+      const points=anchors(side.w);
+      for(const [i,v] of points.entries()){
         const alongDepth=side.plane==='zy';
         const x=side.x-deck.x+(alongDepth?side.sx/2:v);
         const z=side.z-deck.z+(alongDepth?v:side.sz/2);
         add(deck,'confirmat','Konfirmat','Tashqi yuza',x,z,7,deck.t,{mates:side.id});
         add(side,'confirmat','Konfirmat yo‘naltirgichi',atTop?'Yuqori qirra':'Pastki qirra',
           v,atTop?side.h:0,5,Math.min(35,side.h/2),{mates:deck.id});
+        if((i===0||i===points.length-1)&&side.w>=190){
+          const dowelAt=v+(i===0?32:-32);
+          const dowelX=side.x-deck.x+(alongDepth?side.sx/2:dowelAt);
+          const dowelZ=side.z-deck.z+(alongDepth?dowelAt:side.sz/2);
+          addDowelPair(deck,'Tashqi yuza',dowelX,dowelZ,side,atTop?'Yuqori qirra':'Pastki qirra',dowelAt,atTop?side.h:0);
+        }
       }
     }
   }
@@ -83,8 +102,7 @@ export function drillModule(m, parts) {
         if(!p.cabinetRail)addConfirmat(v);
         if ((i===0 || i===points.length-1) && p.sz>=190) {
           const v2=v+(i===0?32:-32);
-          add(s,'dowel','Shkant',face,p.z+v2-s.z,y,8,Math.min(12,s.t-1),{mates:p.id});
-          add(p,'dowel','Shkant',edge,onLeft?0:p.w,v2,8,Math.min(18,p.w/2),{mates:s.id});
+          addDowelPair(s,face,p.z+v2-s.z,y,p,edge,onLeft?0:p.w,v2);
         }
       });
     }
@@ -114,3 +132,4 @@ export function drillModule(m, parts) {
   }
   return applyDrillEdits(m,parts,holes);
 }
+
