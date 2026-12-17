@@ -101,6 +101,50 @@ function buildPanels(m,project,stock) {
     parts.push(p);
     return p;
   }
+  if(Array.isArray(m.layoutSpec?.bays) && m.layoutSpec.bays.length){
+    const bays=m.layoutSpec.bays,inside=w-2*t,divider=t*(bays.length-1);
+    const total=bays.reduce((sum,bay)=>sum+(Number(bay.width)||0),0);
+    if(total<=0||inside-divider<=0)return parts;
+    const scale=(inside-divider)/total;
+    panel('left','Chap yon panel','zy',0,0,0,t,h,d,body,'r');
+    panel('right','O‘ng yon panel','zy',w-t,0,0,t,h,d,body,'r');
+    panel('bottom','Pastki qopqoq','xz',t,0,0,inside,t,d,body,'t');
+    panel('top','Yuqori qopqoq','xz',t,h-t,0,inside,t,d,body,'t');
+    panel('back','Orqa panel','xy',t,t,0,inside,h-2*t,bt,back);
+    let x=t,doorIndex=0,drawerIndex=0;
+    for(const [index,bay] of bays.entries()){
+      const bw=(Number(bay.width)||0)*scale;
+      if(index)panel('partition','Tik ajratgich '+index,'zy',x-t,t,bt,t,h-2*t,d-bt,body,'r');
+      const drawers=Math.max(0,Math.min(8,Math.floor(bay.drawers||0))),drawerStep=Math.min(160,(h-2*t-330)/Math.max(1,drawers));
+      const drawerTop=t+drawers*drawerStep;
+      for(let i=0;i<drawers;i++){
+        const y=t+i*drawerStep,frontW=bw-3,boxW=bw-2*t-24,boxD=Math.min(d-45,450),boxH=Math.max(55,drawerStep-30);
+        const meta={drawerIndex:drawerIndex++};
+        panel('drawerFront',`Tortma fasadi ${meta.drawerIndex+1}`,'xy',x+1.5,y+1.5,d,frontW,drawerStep-3,ft,front,'lrtb',meta);
+        for(const sideX of [x+t+10,x+bw-t-10-t])panel('drawerSide','Tortma yoni','zy',sideX,y+10,d-boxD,t,boxH,boxD,body,'t',meta);
+        for(const endZ of [d-boxD,d-t])panel('drawerEnd','Tortma ko‘ndalangi','xy',x+t+10,y+10,endZ,boxW,boxH,t,body,'t',meta);
+        panel('drawerBottom','Tortma tubi','xz',x+t+10,y+6,d-boxD,boxW,bt,boxD,back,'',meta);
+      }
+      const freeStart=drawerTop+t,freeHeight=h-t-freeStart;
+      const shelves=Math.max(0,Math.min(12,Math.floor(bay.shelves||0)));
+      for(let i=1;i<=shelves;i++){
+        const sy=freeStart+freeHeight*i/(shelves+1)-t/2;
+        panel('shelf',`Bo‘lim ${index+1} tokchasi ${i}`,'xz',x,sy,bt,bw,t,d-bt-18,body,'t');
+      }
+      if(bay.tv){panel('shelf','TV ustki tokchasi','xz',x,h-330,bt,bw,t,d-bt-18,body,'t')}
+      if(bay.rod)panel('rod',`Kiyim ilgichi ${index+1}`,'xy',x+24,h-245,d-115,bw-48,14,14,body,'');
+      if(bay.doors||bay.glass||bay.sliding){
+        const door=panel('door',`Bo‘lim eshigi ${index+1}`,'xy',x+1.5,drawerTop+1.5,d+2,bw-3,h-drawerTop-3,ft,front,'lrtb',
+          {doorIndex:doorIndex++,hingeSide:bay.sliding?'slide':index%2?'right':'left'});
+        if(door&&bay.glass&&door.w>120&&door.h>120){
+          door.cutouts=[{kind:'glass',x:42,y:42,w:door.w-84,h:door.h-84}];
+          panel('glass','Eshik oynasi','xy',door.x+42,door.y+42,door.z+3,door.w-84,door.h-84,6,'glazing','');
+        }
+      }
+      x+=bw+t;
+    }
+    return parts;
+  }
   if (m.kind === 'countertop') {
     const finish=m.front && m.front!=='worktop' ? m.front : m.worktop || 'worktop';
     panel('worktop','Stoleshnitsa','xz',0,0,0,w,h,d,finish,'t');

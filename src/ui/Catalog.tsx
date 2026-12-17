@@ -44,6 +44,26 @@ function thumbnailId(module: ModuleTemplate) {
   const candidates = matches.length ? matches : sameKind
   return [...candidates].sort((a,b)=>Math.abs(a.w-module.w)-Math.abs(b.w-module.w))[0]?.id
 }
+function StructurePreview({module}:{module:ModuleTemplate}){
+  const bays=module.layoutSpec?.bays||[{width:module.w,shelves:module.shelves,drawers:module.drawers,doors:module.doors}]
+  const scale=Math.min(214/module.w,124/module.h),width=module.w*scale,height=module.h*scale,x0=(240-width)/2,y0=(150-height)/2
+  const total=bays.reduce((sum,b)=>sum+b.width,0)||1
+  let at=x0
+  return <svg className="library-structure" viewBox="0 0 240 150" aria-hidden="true">
+    <rect x={x0} y={y0} width={width} height={height} fill="#eee9df" stroke="#765f4e" strokeWidth="2"/>
+    {bays.map((bay,i)=>{
+      const x=at,bw=width*bay.width/total;at+=bw
+      const drawers=Math.max(0,bay.drawers||0),shelves=Math.max(0,bay.shelves||0),drawerH=Math.min(height*.14,height*.58/Math.max(1,drawers)),top=height-drawers*drawerH
+      return <g key={i}>
+        {i>0&&<line x1={x} y1={y0} x2={x} y2={y0+height} stroke="#765f4e" strokeWidth="2"/>}
+        {Array.from({length:drawers},(_,j)=><rect key={'d'+j} x={x+2} y={y0+height-(j+1)*drawerH+1} width={Math.max(1,bw-4)} height={drawerH-2} fill="#d5b899" stroke="#765f4e" strokeWidth=".8"/>)}
+        {Array.from({length:shelves},(_,j)=><line key={'s'+j} x1={x+2} x2={x+bw-2} y1={y0+top*(j+1)/(shelves+1)} y2={y0+top*(j+1)/(shelves+1)} stroke="#8c694a" strokeWidth="2"/>)}
+        {bay.rod&&<line x1={x+bw*.13} x2={x+bw*.87} y1={y0+height*.22} y2={y0+height*.22} stroke="#596273" strokeWidth="2"/>}
+        {(bay.doors||bay.glass||bay.sliding)&&<rect x={x+2} y={y0+2} width={Math.max(1,bw-4)} height={Math.max(1,top-3)} fill={bay.glass?'#a9cbdc99':'#d1bda6bb'} stroke="#765f4e" strokeWidth="1"/>}
+      </g>
+    })}
+  </svg>
+}
 
 function ModuleCard({module,selected,onAdd}: {module:ModuleTemplate;selected:boolean;onAdd:()=>void}) {
   const dimensions = [module.w,module.h,module.d].join(' × ') + ' mm'
@@ -51,7 +71,7 @@ function ModuleCard({module,selected,onAdd}: {module:ModuleTemplate;selected:boo
   return <button type="button" className={'library-module-card'+(selected?' is-selected':'')}
     title={module.name+' · '+dimensions+' · Loyihaga qo‘shish'} onClick={onAdd}>
     <span className="library-media">
-      {thumb ? <img loading="lazy" decoding="async" src={'./assets/catalog-thumbs/'+thumb+'.webp'} alt=""/> : <Box size={39} strokeWidth={1.25}/>}
+      {module.layoutSpec||module.id.startsWith('extra-') ? <StructurePreview module={module}/> : thumb ? <img loading="lazy" decoding="async" src={'./assets/catalog-thumbs/'+thumb+'.webp'} alt=""/> : <Box size={39} strokeWidth={1.25}/>}
       <span className="library-add" aria-hidden="true"><Plus size={15}/></span>
     </span>
     <span className="library-card-info">
