@@ -30,7 +30,7 @@ export function analyze(project,offcuts=[]) {
   const fixtures=effectiveCatalog(hardwareCatalog,project.hardwareCatalog,settings.hardwarePrices);
   const each=[], holes=[], quantities=new Map(), moduleHardware={};
   for(const m of modules) {
-    const panels=partsForModule(m,project,stock), drills=drillModule(m,panels).filter(hole=>settings.useDowels!==false||hole.type!=='dowel');
+    const panels=partsForModule(m,project,stock), drills=drillModule(m,panels,settings).filter(hole=>settings.useDowels!==false||hole.type!=='dowel');
     const bill=hardwareForModule(m,panels,drills);
     if(settings.useDowels===false)delete bill.dowel;
     for (const [id,n] of Object.entries(bill)) quantities.set(id,(quantities.get(id)||0)+n);

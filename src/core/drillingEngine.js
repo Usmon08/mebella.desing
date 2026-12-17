@@ -14,7 +14,7 @@ function anchors(depth) {
   return depth>520 ? [margin,depth/2,depth-margin] : [margin,depth-margin];
 }
 const rnd=n=>Math.round(n*100)/100;
-export function drillModule(m, parts) {
+export function drillModule(m, parts, settings={}) {
   const holes=[];
   function add(p,type,label,face,x,y,diameter,depth,extra={}) {
     if(!p || ![x,y,diameter,depth].every(Number.isFinite) || x<0 || y<0 || x>p.w+.01 || y>p.h+.01 || depth<=0 || diameter<=0) return;
@@ -112,12 +112,18 @@ export function drillModule(m, parts) {
     if(side==='slide') continue;
     const stations=hingeStations(top?p.w:p.h);
     const rim=side==='right' ? p.w-22.5 : 22.5;
+    // Fixing patterns: Blum CLIP top BLUMOTION 45 x 9.5; Hettich Sensys TH 52 x 5.5.
+    // A model must be selected before these coordinates are used for production.
+    const hinge=settings.hingePattern==='hettich-sensys' ? {name:'Hettich Sensys TH',pitch:52,offset:5.5} :
+      settings.hingePattern==='blum-clip' ? {name:'Blum CLIP top BLUMOTION',pitch:45,offset:9.5} : null;
     const host=top ? parts.find(q=>q.role==='top' && q.plane==='xz') :
       (p.plane==='xy' ? [...sides].sort((a,b)=>Math.abs(a.x-(p.x+(side==='right'?p.sx:0)))-Math.abs(b.x-(p.x+(side==='right'?p.sx:0))))[0] :
       parts.find(q=>q.role==='left' && q.plane==='xy'));
     for(const center of stations) {
-      add(p,'hinge','Petlya kosachasi','Ichki yuza',top?center:rim,top?p.h-22.5:center,35,Math.min(12.5,p.t-1));
-      for(const offset of [-24,24]) add(p,'hinge','Petlya mahkamlagichi','Ichki yuza',top?center+offset:(side==='right'?rim-9.5:rim+9.5),top?p.h-32:center+offset,3,3);
+      add(p,'hinge',(hinge?.name||'Petlya')+' kosachasi','Ichki yuza',top?center:rim,top?p.h-22.5:center,35,Math.min(12.5,p.t-1));
+      for(const offset of [-(hinge?.pitch||48)/2,(hinge?.pitch||48)/2]) add(p,'hinge',(hinge?.name||'Petlya')+' mahkamlagichi','Ichki yuza',
+        top?center+offset:(side==='right'?rim+(hinge?.offset||9.5):rim-(hinge?.offset||9.5)),
+        top?p.h-22.5+(hinge?.offset||9.5):center+offset,3,3);
       for(const offset of [-16,16]) {
         if(!host) continue;
         if(top) add(host,'hinge','Petlya javob plankasi','Ichki yuza',p.x-host.x+center+offset,host.h-37,3,3);

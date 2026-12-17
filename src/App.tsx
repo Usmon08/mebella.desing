@@ -244,7 +244,7 @@ function App(){
      if(result)toast('PDF saqlandi · '+result)
    }catch(e){fail(e)}finally{paper?.remove()}
  }
- async function approveRelease(note:string,number:number){
+ async function approveRelease(note:string,number:number,customer:{name:string,approvedAt:number}){
    let paper:HTMLElement|undefined
    try{
      const extras=[]
@@ -260,7 +260,8 @@ function App(){
        extras.push({name:'yigish-kartalari.html',data:report})
        paper.remove()
      }
-     const release={id:uuid(),job:p.jobId,projectName:p.name,number,note,at:Date.now(),parts:productionManifest(a)}
+     const release={id:uuid(),job:p.jobId,projectName:p.name,number,note,customer,at:Date.now(),parts:productionManifest(a)}
+     extras.push({name:'mijoz-tasdigi.json',data:JSON.stringify({projectName:p.name,version:number,note,customer,at:release.at,parts:release.parts})})
      const packageBytes=productionZip(p,a,extras)
      if(packageBytes.byteLength>128*1024*1024)throw Error('Ishlab chiqarish ZIP hajmi 128 MB dan oshdi.')
      await saveProductionRelease(release,packageBytes)
@@ -380,7 +381,7 @@ function App(){
  {note&&<div role="status" className="toast"><Check size={16}/>{note}</div>}
  {dialog==='business'?<BusinessCenter project={p} projectKey={active.token?.id||p.jobId} analysis={a} close={()=>D('')} updateProject={edit} createFromVoice={(modules:any[])=>{try{if(!Array.isArray(modules)||!modules.length)throw Error('Natijada loyiha modullari topilmadi. Matnni o‘zgartiring va qayta urinib ko‘ring.');const project=makeProject('Ovozdan tuzilgan loyiha',modules);if(project.modules.length!==modules.length)throw Error('Modullar loyihaga qo‘shilmadi. Qayta urinib ko‘ring.');newTab(project);D('');toast('Yangi loyiha yaratildi — yuqoridagi loyiha tabiga o‘tdim.')}catch(error:any){toast(error?.message||'Loyiha yaratilmadi.');return false}return true}}/>:['wall','releases','remake','hardwareStock','partLabels'].includes(dialog)?<ProductionWorkflow key={dialog}
    type={dialog} project={p} selected={m} analysis={a} close={()=>D('')} applyWall={applyWallPlan}
-   exportPdf={exportProductionPdf} approve={approveRelease} saveFile={api.saveFile}/>:['presets','batch','review','assembly'].includes(dialog)?<ProductionTools key={dialog} type={dialog} project={p}
+   exportPdf={exportProductionPdf} approve={approveRelease} saveFile={api.saveFile} edit={edit}/>:['presets','batch','review','assembly'].includes(dialog)?<ProductionTools key={dialog} type={dialog} project={p}
    module={m} analysis={a} close={()=>D('')} applyPreset={useCabinetPreset} applyBatch={applyModuleBatch}
    focus={(id:string)=>{D('');Tool('select');switchMode('design');select(id);sc.current?.focusModule(id)}}
    saveCard={saveAssemblyCard}/>:['stockfit','usage','market','voice'].includes(dialog)?<InnovationHub type={dialog} project={p} selected={m} analysis={a}

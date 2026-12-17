@@ -12,13 +12,13 @@ const titles:Record<string,string>={
 const quantity=new Intl.NumberFormat('uz-UZ',{maximumFractionDigits:4})
 
 export function ProductionWorkflow({type,project,selected,analysis,close,applyWall,exportPdf,
-  approve,saveFile}:any){
+  approve,saveFile,edit}:any){
   return <div className="scrim" onMouseDown={e=>{if(e.target===e.currentTarget)close()}}>
     <section className="dialog wide" role="dialog" aria-modal="true" aria-label={titles[type]}>
       <header><h2>{titles[type]}</h2><button onClick={close}>Yopish</button></header>
       <div className="dialog-body">
         {type==='wall'&&<Wall project={project} analysis={analysis} apply={applyWall}/>}
-        {type==='releases'&&<Releases project={project} analysis={analysis} approve={approve} saveFile={saveFile}/>}
+        {type==='releases'&&<Releases project={project} analysis={analysis} approve={approve} saveFile={saveFile} edit={edit}/>}
         {type==='remake'&&<PartExport analysis={analysis} selected={selected} exportPdf={exportPdf} labels={false}/>}
         {type==='partLabels'&&<PartExport analysis={analysis} selected={selected} exportPdf={exportPdf} labels/>}
         {type==='hardwareStock'&&<Hardware project={project} analysis={analysis} saveFile={saveFile}/>}
@@ -55,8 +55,10 @@ function Wall({project,analysis,apply}:any){
   </>
 }
 
-function Releases({project,analysis,approve,saveFile}:any){
+const workStages=[['survey','O‘lchash'],['design','Loyiha'],['cutting','Raspil'],['edging','Kromka'],['drilling','Presadka'],['assembly','Yig‘ish'],['delivery','Yetkazish'],['installation','Montaj']]
+function Releases({project,analysis,approve,saveFile,edit}:any){
   const [versions,V]=useState<any[]>([]),[active,A]=useState(''),[note,N]=useState(''),
+    [customer,C]=useState(''),[consent,Consent]=useState(false),
     [busy,B]=useState(false),[loading,L]=useState(true),[message,M]=useState('')
   useEffect(()=>{
     let open=true
@@ -70,7 +72,8 @@ function Releases({project,analysis,approve,saveFile}:any){
   const confirm=async()=>{
     B(true);M('')
     try {
-      const version=await approve(note.trim(),(versions[0]?.number||0)+1)
+      if(!customer.trim()||!consent)throw Error('Mijoz ismi va tasdig‘ini kiriting.')
+      const version=await approve(note.trim(),(versions[0]?.number||0)+1,{name:customer.trim(),approvedAt:Date.now()})
       V(rows=>[version,...rows]);A(version.id);N('');M('Ishlab chiqarish versiyasi saqlandi.')
     }catch(error:any){M(error.message)}finally{B(false)}
   }
@@ -84,8 +87,12 @@ function Releases({project,analysis,approve,saveFile}:any){
     }catch(error:any){M(error.message)}finally{B(false)}
   }
   return <>
+    <h3>Mijoz tasdig‘i</h3>
+    <p className="rp-note">Tasdiq aynan shu loyiha versiyasiga biriktiriladi. Keyingi tahrirlar farqlar ro‘yxatida ko‘rinadi.</p>
+    <label className="form-row">Mijoz ismi<input value={customer} maxLength={100} onChange={e=>C(e.target.value)} placeholder="Tasdiqlagan mijoz"/></label>
     <label className="form-row">Versiya izohi<input value={note} maxLength={150} onChange={e=>N(e.target.value)}/></label>
-    <button className="rp-btn rp-primary" disabled={busy||loading||!analysis.parts.length} onClick={confirm}>
+    <label className="production-check"><input type="checkbox" checked={consent} onChange={e=>Consent(e.target.checked)}/>Mijoz joriy chizma va o‘lchamlarni tasdiqladi</label>
+    <button className="rp-btn rp-primary" disabled={busy||loading||!analysis.parts.length||!customer.trim()||!consent} onClick={confirm}>
       {busy?'Tayyorlanmoqda…':'Ishlab chiqarishga tasdiqlash'}
     </button>
     <p className="rp-note">Tasdiqlangan ZIPda o‘sha paytdagi loyiha, yig‘ish PDFi, raskroy, presadka va etiketkalar saqlanadi.</p>
@@ -95,10 +102,18 @@ function Releases({project,analysis,approve,saveFile}:any){
         {versions.map(v=><option key={v.id} value={v.id}>v{v.number} · {new Date(v.at).toLocaleString('uz-UZ')} {v.note}</option>)}
       </select></label>
       <button className="rp-btn" disabled={busy} onClick={download}>Tasdiqlangan ZIPni yuklash</button>
+      <p>{selected.customer?.name?`Tasdiqlagan: ${selected.customer.name} · ${new Date(selected.customer.approvedAt).toLocaleString('uz-UZ')}`:'Eski versiyada mijoz tasdig‘i qayd etilmagan.'}</p>
       <h3>Joriy loyiha bilan farqlar ({changes.length})</h3>
       {changes.length?<div className="production-picker">{changes.map(p=><p key={p.code}>
         <strong>{p.code}</strong> · {p.module} / {p.name} · {p.change}</p>)}</div>:<p>Detallarda farq yo‘q.</p>}
     </>}
+    <h3>Ustaxona va montaj bosqichlari</h3>
+    <p className="rp-note">Holat, mas’ul usta va muddat loyiha bilan birga saqlanadi.</p>
+    <div className="production-picker"><table className="rp-table production-stock"><thead><tr><th>Bosqich</th><th>Holat</th><th>Mas’ul</th><th>Muddat</th></tr></thead><tbody>{workStages.map(([key,label])=>{
+      const stage=project.settings?.workStages?.[key]||{}
+      const change=(field:string,value:string)=>edit((p:any)=>{p.settings.workStages={...(p.settings.workStages||{}),[key]:{...(p.settings.workStages?.[key]||{}),[field]:value,updatedAt:Date.now()}}})
+      return <tr key={key}><td>{label}</td><td><select aria-label={label+' holati'} value={stage.status||'pending'} onChange={e=>change('status',e.target.value)}><option value="pending">Kutilmoqda</option><option value="working">Bajarilmoqda</option><option value="done">Tayyor</option></select></td><td><input aria-label={label+' mas’uli'} value={stage.assignee||''} maxLength={80} onChange={e=>change('assignee',e.target.value)}/></td><td><input aria-label={label+' muddati'} type="date" value={stage.due||''} onChange={e=>change('due',e.target.value)}/></td></tr>
+    })}</tbody></table></div>
   </>
 }
 
@@ -157,3 +172,4 @@ function Hardware({project,analysis,saveFile}:any){
     {message&&<p role="status">{message}</p>}
   </>
 }
+

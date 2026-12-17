@@ -85,6 +85,7 @@ function printButton(label, project, api, content) {
 function drillingPanel(project,a,api,state) {
   if (!a.parts.length) return [empty('Presadka chizmasi uchun loyihaga modul qo‘shing.')];
   const withDowels=a.settings?.useDowels!==false;
+  const hingePattern=select([['generic','Umumiy andoza'],['blum-clip','Blum CLIP top BLUMOTION · 45 × 9,5'],['hettich-sensys','Hettich Sensys TH · 52 × 5,5']],a.settings?.hingePattern||'generic',v=>api.changeSettings({hingePattern:v}));
   const dowelButtons=[[true,'Shkant bilan'],[false,'Shkantsiz']].map(([enabled,label])=>{
     const control=button(label,()=>{if(withDowels!==enabled)api.changeSettings({useDowels:enabled});});
     control.setAttribute('aria-pressed',String(withDowels===enabled));
@@ -133,7 +134,7 @@ function drillingPanel(project,a,api,state) {
   };
   picker.onchange = ()=>{state.drillEditing=null;draw();};
   draw();
-  return [el('div','rp-controls',field('Detal',picker),field('SVG masshtabi',scale),
+  return [el('div','rp-controls',field('Detal',picker),field('Petlya presadka andozasi',hingePattern),field('SVG masshtabi',scale),
     el('div','rp-dowel-toggle',el('span','','Shkant'),el('div','rp-actions',dowelButtons))),area];
 }
 function gibPanel(project,a,api,state) {
