@@ -31,3 +31,15 @@ export function assistantProject(draft:any){
   const project={...makeProject(String(draft.name||'Suratdan loyiha').slice(0,120),modules,false),room}
   return {project,warnings,notes:Array.isArray(draft.notes)?draft.notes.filter(n=>typeof n==='string').slice(0,12):[]}
 }
+
+export function assistantContext(project:any){
+  if(!project||!Array.isArray(project.modules))return ''
+  const room=project.room||project.settings?.room
+  const modules=project.modules.slice(0,60).map((m:any)=>({
+    name:String(m.name||'').slice(0,100),kind:m.kind,w:m.w,h:m.h,d:m.d,
+    x:m.x,y:m.y,z:m.z,rotation:m.rotation,
+    doors:m.doors,drawers:m.drawers,front:m.front,body:m.body,
+    glassFront:Boolean(m.glassFront),hasHob:Boolean(m.hasHob)
+  }))
+  return JSON.stringify({name:String(project.name||'').slice(0,120),room,modules})
+}

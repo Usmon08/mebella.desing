@@ -1,5 +1,5 @@
 import React,{useEffect,useState} from 'react'
-import {assistantCatalog,assistantProject} from '../store/assistantProject'
+import {assistantCatalog,assistantProject,assistantContext} from '../store/assistantProject'
 
 type Mode='advice'|'search'|'photo'
 type Source={url:string,title:string}
@@ -19,7 +19,7 @@ async function imageData(file:File){
     return canvas.toDataURL('image/jpeg',0.85)
   }finally{bitmap.close()}
 }
-export function AssistantDialog({close,onCreate,initialMode='advice'}:{close:()=>void,onCreate:(p:any)=>void,initialMode?:Mode}){
+export function AssistantDialog({close,onCreate,project,initialMode='advice'}:{close:()=>void,onCreate:(p:any)=>void,project:any,initialMode?:Mode}){
   const [mode,Mode]=useState<Mode>(initialMode),[prompt,Prompt]=useState(''),[picture,Picture]=useState<File>()
   const [key,Key]=useState(''),[configured,Configured]=useState(Boolean(webKey)),[busy,Busy]=useState(false)
   const [error,ErrorText]=useState(''),[answer,Answer]=useState(''),[sources,Sources]=useState<Source[]>([])
@@ -49,7 +49,7 @@ export function AssistantDialog({close,onCreate,initialMode='advice'}:{close:()=
     event.preventDefault()
     clear();Busy(true)
     try{
-      const input={mode,prompt:prompt.trim(),...(mode==='photo'&&picture?{image:await imageData(picture),catalog:assistantCatalog()}: {})}
+      const input={mode,prompt:prompt.trim(),...(mode==='photo'&&picture?{image:await imageData(picture),catalog:assistantCatalog()}: {context:assistantContext(project)})}
       let result
       if(desktop())result=await desktop().ask(input)
       else{
@@ -67,7 +67,7 @@ export function AssistantDialog({close,onCreate,initialMode='advice'}:{close:()=
     <div className="dialog-body workshop-form">
       {desktop()?<details open={!configured}>
         <summary>OpenAI API kaliti {configured?'· ulangan':''}</summary>
-        <p>Kalit Windows’da шифрлэгдэж хадгалагдана.</p>
+        <p>Kalit Windows’da shifrlab saqlanadi.</p>
         <label>API kaliti <input type="password" autoComplete="off" value={key} onChange={e=>Key(e.target.value)} disabled={busy}/></label>
         <button type="button" disabled={busy||!key.trim()} onClick={()=>saveKey()}>Kalitni ulash</button>
         {configured&&<button type="button" disabled={busy} onClick={()=>saveKey(true)}>Kalitni uzish</button>}
