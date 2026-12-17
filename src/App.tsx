@@ -24,6 +24,7 @@ import {StockPanel} from './ui/StockPanel'
 import {InstallPanel} from './ui/InstallPanel'
 import {readStock,analyzeWithStock} from './core/offcuts.js'
 import {Upload} from 'lucide-react'
+import {AssistantDialog} from './ui/AssistantDialog'
 import {PortfolioDialog} from './ui/PortfolioDialog'
 import {portfolio,deviceLink,clearDeviceLink} from '../web/portfolio'
 import {CloudDialog} from '../web/CloudDialog'
@@ -279,7 +280,7 @@ function App(){
   presets:()=>D('presets'),batch:()=>D('batch'),review:()=>D('review'),assembly:()=>D('assembly'),
   wall:()=>D('wall'),releases:()=>D('releases'),remake:()=>D('remake'),
   hardwareStock:()=>D('hardwareStock'),partLabels:()=>D('partLabels'),
-  stockfit:()=>D('stockfit'),usage:()=>D('usage'),market:()=>D('market'),voice:()=>D('voice'),photo:()=>D('photo'),layout:()=>D('layout'),
+  stockfit:()=>D('stockfit'),usage:()=>D('usage'),market:()=>D('market'),voice:()=>D('voice'),photo:()=>D('assistant'),layout:()=>D('layout'),
    inventory:()=>D('stock'),installation:()=>{Tool('select');switchMode('design');Installation(true);PhonePanel('properties')},shareCustomer:()=>D('share'),businessCenter:()=>D('business')
  }
  const menus:any={
@@ -333,7 +334,7 @@ function App(){
  return <div className="studio">
  <header className="titlebar"><div className="brand"><span className="brand-mark"><img src="./assets/brand-mark.png" width={38} height={26} alt=""/></span><strong>Mebel<span>3D</span></strong><small>PRO</small></div>
  <nav className="menus">{Object.keys(menus).map(k=><div key={k}><button onClick={()=>Menu(menu===k?'':k)} className={menu===k?'open':''}>{k}</button>{menu===k&&<div className="flyout">{menus[k].map(([label,cmd,hint]:any)=><button key={cmd} onClick={()=>{Menu('');if(commands[cmd])commands[cmd]();else switchMode(cmd)}}><span>{label}</span><kbd>{hint}</kbd></button>)}</div>}</div>)}</nav>
- <button className="assistant-btn" aria-label="Suratdan loyiha" onClick={()=>D('photo')}><Sparkles size={14}/><span>Suratdan loyiha</span></button><AccessClock/></header>
+ <button className="assistant-btn" aria-label="AI yordamchi" onClick={()=>D('assistant')}><Sparkles size={14}/><span>AI yordamchi</span></button><AccessClock/></header>
  {menu&&<div className="dismiss-menu" onClick={()=>Menu('')}/>}
  {dialog==='cloud'&&<CloudDialog close={()=>D('')} importFile={()=>{D('');void open()}} downloadFile={downloadProject}
   onOpen={v=>{newTab(parseProject(v.content),false,v.token);D('');toast('Bulutdagi loyiha ochildi')}}/>}
@@ -380,7 +381,7 @@ function App(){
     stock={stock} scene={sc.current} close={()=>D('')} apply={applyInnovation}
     onClone={(copy:any)=>{newTab(parseProject(copy.content),false,copy.token);toast('Shablon nusxasi bulutga saqlandi.')}}
     onPhotoCreate={(draft:any)=>{newTab(parseProject(JSON.stringify(draft)),true,null);D('');toast('Suratdan qoralama ochildi. O‘lchamlarni tekshiring.')}}/>
-    :dialog==='stock'?<div className="scrim"><section className="dialog workshop-stock"><header><h2>Qoldiq plitalar ombori</h2><button onClick={()=>D('')}>Yopish</button></header><div className="dialog-body workshop-form"><StockPanel project={p} state={stock} signature={signature} cut={cut} analysis={a}/></div></section></div>:dialog==='portfolio'?<PortfolioDialog project={p} close={()=>D('')} api={portfolio} connectionCode={portfolioDevice} onConnected={()=>{clearDeviceLink();setPortfolioDevice(undefined)}}/>:dialog==='share'?<ShareDialog project={p} projectKey={active.token?.id||p.jobId} price={a.totals.total} close={()=>D('')}/>:dialog&&dialog!=='cloud'&&<Dialog key={dialog} type={dialog} quit={()=>D('')} ok={accept} p={dialog==='close'?tabs.find(s=>s.id===closing.current)?.project||p:p} m={m} a={a} target={!allMaterials&&m?.kind==='panel'?'front':target} allMaterials={allMaterials} setAllMaterials={AllMaterials} setMaterialTarget={Target}/> }
+    :dialog==='stock'?<div className="scrim"><section className="dialog workshop-stock"><header><h2>Qoldiq plitalar ombori</h2><button onClick={()=>D('')}>Yopish</button></header><div className="dialog-body workshop-form"><StockPanel project={p} state={stock} signature={signature} cut={cut} analysis={a}/></div></section></div>:dialog==='assistant'?<AssistantDialog close={()=>D('')} initialMode='advice' onCreate={(project:any)=>{newTab(parseProject(JSON.stringify(project)));D('');toast('AI qoralamasi ochildi')}}/>:dialog==='portfolio'?<PortfolioDialog project={p} close={()=>D('')} api={portfolio} connectionCode={portfolioDevice} onConnected={()=>{clearDeviceLink();setPortfolioDevice(undefined)}}/>:dialog==='share'?<ShareDialog project={p} projectKey={active.token?.id||p.jobId} price={a.totals.total} close={()=>D('')}/>:dialog&&dialog!=='cloud'&&<Dialog key={dialog} type={dialog} quit={()=>D('')} ok={accept} p={dialog==='close'?tabs.find(s=>s.id===closing.current)?.project||p:p} m={m} a={a} target={!allMaterials&&m?.kind==='panel'?'front':target} allMaterials={allMaterials} setAllMaterials={AllMaterials} setMaterialTarget={Target}/> }
  {error&&<div className="scrim"><section className="dialog"><header><h2>Amalni bajarib bo‘lmadi</h2></header><div className="dialog-body"><p>{error}</p><button className="primary" onClick={()=>E('')}>Yopish</button></div></section></div>}
  </div>
 }

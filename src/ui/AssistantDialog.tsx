@@ -1,0 +1,93 @@
+import React,{useEffect,useState} from 'react'
+import {assistantCatalog,assistantProject} from '../store/assistantProject'
+
+type Mode='advice'|'search'|'photo'
+type Source={url:string,title:string}
+const modes:Record<Mode,string>={advice:'Mebel maslahati',search:'Narx va do‘konlar',photo:'Suratdan loyiha'}
+const desktop=()=> (window as any).studio?.assistant
+let webKey=''
+async function imageData(file:File){
+  if (!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>20*1024*1024)
+    throw Error('20 MB gacha bo‘lgan JPG, PNG yoki WebP suratni tanlang.')
+  const bitmap=await createImageBitmap(file)
+  try{
+    const ratio=Math.min(1,1500/Math.max(bitmap.width,bitmap.height))
+    const canvas=document.createElement('canvas')
+    canvas.width=Math.max(1,Math.round(bitmap.width*ratio))
+    canvas.height=Math.max(1,Math.round(bitmap.height*ratio))
+    canvas.getContext('2d')!.drawImage(bitmap,0,0,canvas.width,canvas.height)
+    return canvas.toDataURL('image/jpeg',0.85)
+  }finally{bitmap.close()}
+}
+export function AssistantDialog({close,onCreate,initialMode='advice'}:{close:()=>void,onCreate:(p:any)=>void,initialMode?:Mode}){
+  const [mode,Mode]=useState<Mode>(initialMode),[prompt,Prompt]=useState(''),[picture,Picture]=useState<File>()
+  const [key,Key]=useState(''),[configured,Configured]=useState(Boolean(webKey)),[busy,Busy]=useState(false)
+  const [error,ErrorText]=useState(''),[answer,Answer]=useState(''),[sources,Sources]=useState<Source[]>([])
+  const [draft,Draft]=useState<ReturnType<typeof assistantProject>>()
+  useEffect(()=>{
+    const check=desktop()?desktop().status():fetch('/api/assistant').then(async response=>{
+      const result=await response.json()
+      if(!response.ok)throw Error(result.error||'AI xizmati sozlanmagan.')
+      return Boolean(result.configured)
+    })
+    check.then(Configured).catch(e=>ErrorText(String(e.message||e)))
+  },[])
+  function clear(){ErrorText('');Answer('');Sources([]);Draft(undefined)}
+  async function saveKey(remove=false){
+    ErrorText('')
+    const next=remove?'':key.trim()
+    if (!remove&&!/^sk-[A-Za-z0-9_-]{20,300}$/.test(next)){ErrorText('OpenAI API kalitini tekshiring.');return}
+    Busy(true)
+    try{
+      if(desktop())await desktop().setKey(next)
+      else webKey=next
+      Configured(Boolean(next));Key('')
+    }catch(e){ErrorText(String((e as Error).message||e))}
+    finally{Busy(false)}
+  }
+  async function run(event:React.FormEvent){
+    event.preventDefault()
+    clear();Busy(true)
+    try{
+      const input={mode,prompt:prompt.trim(),...(mode==='photo'&&picture?{image:await imageData(picture),catalog:assistantCatalog()}: {})}
+      let result
+      if(desktop())result=await desktop().ask(input)
+      else{
+        const response=await fetch('/api/assistant',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)})
+        result=await response.json().catch(()=>null)
+        if(!response.ok||!result)throw Error(result?.error||'AI xizmati javob bermadi.')
+      }
+      if(mode==='photo')Draft(assistantProject(result.draft))
+      else{Answer(result.answer);Sources(result.sources)}
+    }catch(e){ErrorText(String((e as Error).message||e).replace(/^Error invoking remote method '[^']+': Error: /,''))}
+    finally{Busy(false)}
+  }
+  return <div className="scrim"><section className="dialog workshop-stock" role="dialog" aria-modal="true" aria-labelledby="assistant-title">
+    <header><h2 id="assistant-title">Mebel AI yordamchi</h2><button disabled={busy} onClick={close}>Yopish</button></header>
+    <div className="dialog-body workshop-form">
+      {desktop()?<details open={!configured}>
+        <summary>OpenAI API kaliti {configured?'· ulangan':''}</summary>
+        <p>Kalit Windows’da шифрлэгдэж хадгалагдана.</p>
+        <label>API kaliti <input type="password" autoComplete="off" value={key} onChange={e=>Key(e.target.value)} disabled={busy}/></label>
+        <button type="button" disabled={busy||!key.trim()} onClick={()=>saveKey()}>Kalitni ulash</button>
+        {configured&&<button type="button" disabled={busy} onClick={()=>saveKey(true)}>Kalitni uzish</button>}
+      </details>:<p>{configured?'Veb saytdagi AI xizmati tayyor.':'Sayt AI kaliti sozlanmagan. Administrator OpenAI kalitini Vercel’da OPENAI_API_KEY nomi bilan ulashi kerak.'}</p>}
+      <div className="seg" role="group" aria-label="AI vazifasi">{Object.entries(modes).map(([id,label])=><button key={id} type="button" aria-pressed={mode===id} disabled={busy} onClick={()=>{Mode(id as Mode);clear()}}>{label}</button>)}</div>
+      <form onSubmit={run}>
+        <label htmlFor="assistant-prompt">{mode==='photo'?'Xona o‘lchamlari va istaklar (ixtiyoriy)':mode==='search'?'Mahsulot, shahar va o‘lcham':'Mebel bo‘yicha savolingiz'}</label>
+        <textarea id="assistant-prompt" rows={3} maxLength={3000} value={prompt} onChange={e=>Prompt(e.target.value)} disabled={busy}/>
+        {mode==='photo'&&<label>Surat <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={e=>Picture(e.target.files?.[0])}/></label>}
+        <button type="submit" className="primary" disabled={busy||!configured||(mode==='photo'?!picture:!prompt.trim())}>{busy?'Bajarilmoqda…':mode==='photo'?'3D qoralamani yaratish':mode==='search'?'Internetdan qidirish':'So‘rash'}</button>
+      </form>
+      {error&&<p role="alert">{error}</p>}
+      {answer&&<div style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{answer}</div>}
+      {!!sources.length&&<ul>{sources.map(s=><li key={s.url}>{desktop()?<button type="button" onClick={()=>desktop().openSource(s.url).catch(()=>ErrorText('Manbani ochib bo‘lmadi.'))}>{s.title}</button>:<a href={s.url} target="_blank" rel="noopener noreferrer">{s.title}</a>}</li>)}</ul>}
+      {draft&&<section>
+        <h3>{draft.project.name}</h3>
+        <p>{draft.project.modules.length} modul · {draft.project.room.w} × {draft.project.room.d} mm</p>
+        <ul>{[...draft.warnings,...draft.notes].map((note,i)=><li key={i}>{note}</li>)}</ul>
+        <button type="button" className="primary" onClick={()=>onCreate(draft.project)}>Konstruktorda ochish</button>
+      </section>}
+    </div>
+  </section></div>
+}
