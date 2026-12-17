@@ -1,9 +1,9 @@
 import React,{useEffect,useState} from 'react'
 import {assistantCatalog,assistantProject,assistantContext} from '../store/assistantProject'
 
-type Mode='advice'|'search'|'photo'
+type Mode='advice'|'search'
 type Source={url:string,title:string}
-const modes:Record<Mode,string>={advice:'Mebel maslahati',search:'Narx va do‘konlar',photo:'Suratdan loyiha'}
+const modes:Record<Mode,string>={advice:'Mebel maslahati',search:'Narx va do‘konlar'}
 const desktop=()=> (window as any).studio?.assistant
 let webKey=''
 async function imageData(file:File){
@@ -49,7 +49,8 @@ export function AssistantDialog({close,onCreate,project,initialMode='advice'}:{c
     event.preventDefault()
     clear();Busy(true)
     try{
-      const input={mode,prompt:prompt.trim(),...(mode==='photo'&&picture?{image:await imageData(picture),catalog:assistantCatalog()}: {context:assistantContext(project)})}
+      const requestMode=picture?'photo':mode
+      const input={mode:requestMode,prompt:prompt.trim(),...(picture?{image:await imageData(picture),catalog:assistantCatalog()}: {context:assistantContext(project)})}
       let result
       if(desktop())result=await desktop().ask(input)
       else{
@@ -57,7 +58,7 @@ export function AssistantDialog({close,onCreate,project,initialMode='advice'}:{c
         result=await response.json().catch(()=>null)
         if(!response.ok||!result)throw Error(result?.error||'AI xizmati javob bermadi.')
       }
-      if(mode==='photo')Draft(assistantProject(result.draft))
+      if(requestMode==='photo')Draft(assistantProject(result.draft))
       else{Answer(result.answer);Sources(result.sources)}
     }catch(e){ErrorText(String((e as Error).message||e).replace(/^Error invoking remote method '[^']+': Error: /,''))}
     finally{Busy(false)}
@@ -74,10 +75,10 @@ export function AssistantDialog({close,onCreate,project,initialMode='advice'}:{c
       </details>:<p>{configured?'Veb saytdagi AI xizmati tayyor.':'Sayt AI kaliti sozlanmagan. Administrator OpenAI kalitini Vercel’da OPENAI_API_KEY nomi bilan ulashi kerak.'}</p>}
       <div className="seg" role="group" aria-label="AI vazifasi">{Object.entries(modes).map(([id,label])=><button key={id} type="button" aria-pressed={mode===id} disabled={busy} onClick={()=>{Mode(id as Mode);clear()}}>{label}</button>)}</div>
       <form onSubmit={run}>
-        <label htmlFor="assistant-prompt">{mode==='photo'?'Xona o‘lchamlari va istaklar (ixtiyoriy)':mode==='search'?'Mahsulot, shahar va o‘lcham':'Mebel bo‘yicha savolingiz'}</label>
+        <label htmlFor="assistant-prompt">{picture?'Xona o‘lchamlari va istaklar (ixtiyoriy)':mode==='search'?'Mahsulot, shahar va o‘lcham':'Mebel bo‘yicha savolingiz'}</label>
         <textarea id="assistant-prompt" rows={3} maxLength={3000} value={prompt} onChange={e=>Prompt(e.target.value)} disabled={busy}/>
-        {mode==='photo'&&<label>Surat <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={e=>Picture(e.target.files?.[0])}/></label>}
-        <button type="submit" className="primary" disabled={busy||!configured||(mode==='photo'?!picture:!prompt.trim())}>{busy?'Bajarilmoqda…':mode==='photo'?'3D qoralamani yaratish':mode==='search'?'Internetdan qidirish':'So‘rash'}</button>
+        <label>Surat biriktirish <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={e=>{Picture(e.target.files?.[0]);clear()}}/></label>
+        <button type="submit" className="primary" disabled={busy||!configured||(!picture&&!prompt.trim())}>{busy?'Bajarilmoqda…':picture?'3D qoralamani yaratish':mode==='search'?'Internetdan qidirish':'So‘rash'}</button>
       </form>
       {error&&<p role="alert">{error}</p>}
       {answer&&<div style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{answer}</div>}
@@ -91,3 +92,4 @@ export function AssistantDialog({close,onCreate,project,initialMode='advice'}:{c
     </div>
   </section></div>
 }
+
