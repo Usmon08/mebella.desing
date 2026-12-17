@@ -1,4 +1,4 @@
-const MODEL = 'gpt-5-mini';
+const MODEL = 'gpt-6-luna';
 const imagePattern = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 const keyPattern = /^sk-[A-Za-z0-9_-]{20,300}$/;
 const object = properties => ({type:'object', properties, required:Object.keys(properties), additionalProperties:false});
