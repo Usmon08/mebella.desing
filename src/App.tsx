@@ -23,7 +23,7 @@ import {BusinessCenter} from './ui/BusinessCenter'
 import {StockPanel} from './ui/StockPanel'
 import {InstallPanel} from './ui/InstallPanel'
 import {readStock,analyzeWithStock} from './core/offcuts.js'
-import {Upload} from 'lucide-react'
+import {EyeOff,Upload} from 'lucide-react'
 import {AssistantDialog} from './ui/AssistantDialog'
 import {PortfolioDialog} from './ui/PortfolioDialog'
 import {portfolio,deviceLink,clearDeviceLink} from '../web/portfolio'
@@ -41,6 +41,7 @@ function App(){
  const [portfolioDevice,setPortfolioDevice]=useState(deviceLink)
  useEffect(()=>{if(portfolioDevice)D('portfolio')},[portfolioDevice])
  const [allMaterials,AllMaterials]=useState(false)
+ const [facadesHidden,setFacadesHidden]=useState(false)
  const [grid,G]=useState(true),[dims,H]=useState(true),[snap,N]=useState(true),[note,Note]=useState(''),[revision,Rev]=useState(0)
  const [phonePanel,PhonePanel]=useState<'scene'|'properties'|'materials'>('scene')
  const [collapsed,C]=useState(false),[error,E]=useState('')
@@ -314,6 +315,7 @@ function App(){
  useEffect(()=>{sc.current?.setTool(tool)},[tool])
  useEffect(()=>{sc.current?.setView(view)},[view])
  useEffect(()=>{sc.current?.setDisplay?.({grid,dimensions:dims,snap})},[grid,dims,snap,p])
+ useLayoutEffect(()=>{sc.current?.setFacadesHidden(facadesHidden)},[facadesHidden])
  useEffect(()=>{if(mode==='design'){const id=requestAnimationFrame(()=>sc.current?.resize());return ()=>cancelAnimationFrame(id)}},[mode,collapsed,phonePanel])
  useLayoutEffect(()=>{if(report.current && mode!=='design' && mode!=='catalog')renderReport(report.current,mode,p,a,api)},[mode,p,a,api])
  useEffect(()=>{
@@ -351,6 +353,10 @@ function App(){
  <div className="toolbar">
    <IconBtn icon={PanelLeftClose} label="Kutubxonani yig‘ish yoki ochish" data-desktop-library="" active={collapsed} onClick={()=>C(!collapsed)}/>
    <i/><IconBtn icon={MousePointer2} label="Tanlash" active={tool==='select'} onClick={()=>Tool('select')}><span>Tanlash</span></IconBtn>
+   <IconBtn icon={EyeOff} label="Fasadsiz" active={facadesHidden} aria-pressed={facadesHidden} onClick={()=>{
+     if(partMode)exitPartEditor()
+     setFacadesHidden(hidden=>!hidden)
+   }}><span>Fasadsiz</span></IconBtn>
    <IconBtn icon={Plus} label="Detal qo‘shish" className="icon-btn add-panel-btn" onClick={()=>add(blankPanelTemplate)}><span>Detal qo‘shish</span></IconBtn>
    {[[Move,'move','Siljitish'],[DoorOpen,'open','Ochish']].map(([Icon,k,label]:any)=>
      <IconBtn key={k} icon={Icon} label={label} active={tool===k} onClick={()=>Tool(k)}><span>{label}</span></IconBtn>)}

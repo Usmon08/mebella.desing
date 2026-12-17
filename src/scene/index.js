@@ -42,6 +42,7 @@ export class FurnitureScene {
     this.selectedId=null;
     this.bounds=new T.Box3(v3(0,0,0),v3(3000,2100,600));
     this.options={grid:true,dimensions:true,snap:true,snapThreshold:25};
+    this.facadesHidden=false;
     this.yaw=-.40; this.pitch=.20;
     this.distance=6200; this.orthoHeight=3000;
     this.width=1; this.height=1;
@@ -150,6 +151,7 @@ export class FurnitureScene {
       if(!e || token!==e.token || rebuildAll) {
         const old=e;
         e=buildModule(mod,project,this.surfaces,tops);
+        for(const facade of e.facades)facade.visible=!this.facadesHidden;
         e.token=token;
         if(old){
           for(const [key,f] of e.fronts){
@@ -237,6 +239,13 @@ export class FurnitureScene {
 
   setDisplay(options) {
     Object.assign(this.options,options);
+    this.invalidate();
+  }
+  setFacadesHidden(hidden) {
+    this.facadesHidden=hidden;
+    for(const entry of this.entries.values()){
+      for(const facade of entry.facades)facade.visible=!hidden;
+    }
     this.invalidate();
   }
   setTool(tool) {
@@ -339,7 +348,13 @@ export class FurnitureScene {
       const hit=this.ray.intersectObjects([...this.partEditor.meshes.values()],false)[0];
       return hit ? {id:this.partEditor.module.id,partId:hit.object.userData.partId,point:hit.point} : null;
     }
-    const hit=this.ray.intersectObjects([...this.entries.values()].map(item=>item.root),true)[0];
+    const hits=this.ray.intersectObjects([...this.entries.values()].map(item=>item.root),true);
+    const hit=this.facadesHidden ? hits.find(({object})=>{
+      for(let node=object;node;node=node.parent){
+        if(!node.visible)return false;
+      }
+      return true;
+    }) : hits[0];
     if(!hit)return null;
     let node=hit.object, id, key, topMembers;
     while(node){

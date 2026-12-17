@@ -108,6 +108,7 @@ export function buildModule(mod,project,surfaces,finalRuns=null) {
   const root=new T.Group();
   root.userData.moduleId=mod.id;
   const fronts=new Map();
+  const facades=[];
   const m=fixtures(surfaces);
   const localParts=partsForModule(mod,project,surfaces.records);
   const localTop=localParts.find(p=>p.role==='worktop');
@@ -127,7 +128,7 @@ export function buildModule(mod,project,surfaces,finalRuns=null) {
   if(isAppliance(mod)){
     const finish=mod.kind==='fridge'&&mod.front!=='oak'?surfaces.board(mod.front,'door'):null;
     applianceShell(root,mod,makeFront,m,finish);
-    return {root,fronts};
+    return {root,fronts,facades};
   }
   for(const p of parts.filter(p=>p.role==='door')){
     const i=p.doorIndex, mode=p.plane==='zy'?'cornerSide':p.hingeSide||'left';
@@ -163,10 +164,16 @@ export function buildModule(mod,project,surfaces,finalRuns=null) {
   let hasHob=false;
   for(const p of parts){
     const f=p.doorIndex!=null?fronts.get('door:'+(p.doorIndex+1)):p.drawerIndex!=null?fronts.get('drawer:'+(p.drawerIndex+1)):undefined;
-    const dest=f?.content||root;
+    const parent=f?.content||root;
+    const isFacade=p.role==='door' || p.role==='drawerFront';
+    const dest=isFacade ? new T.Group() : parent;
+    if(isFacade){
+      parent.add(dest);
+      facades.push(dest);
+    }
     const holes=boardCutouts(p);
     addBoardMesh(dest,p,surfaces,holes);
-    if(p.role==='drawerFront' || p.role==='door') {
+    if(isFacade) {
       const links=doorFittings(dest,root,p,mod,p.hingeSide,m,parts);
       if(f&&links.length) {
         f.hingeLinks=links;
@@ -219,7 +226,7 @@ export function buildModule(mod,project,surfaces,finalRuns=null) {
   }
   undercarriage(root,mod,m);
   installedFittings(root,mod,parts,m);
-  return {root,fronts};
+  return {root,fronts,facades};
 }
 
 
