@@ -37,7 +37,7 @@ export function createModule(def) {
     templateId: t.id, x:0, y:t.installHeight || 0, z:isLowerCabinet(t) ? LOWER_CABINET_WALL_GAP : 0, rotation:0,
     leg:t.leg ?? 0, thickness:t.thickness || 16, body:t.body || 'oak',
     front:t.front || (isDoor ? 'mdf2' : t.kind==='window' ? 'glazing' : isWorktop ? 'worktop' : 'oak'), back:t.back || 'hdf',
-    worktop: t.worktop ?? (isWorktop || lowerKitchen && t.kind!=='sink' ? 'worktop' : null),
+    worktop: t.worktop ?? (isWorktop || lowerKitchen ? 'worktop' : null),
     runnerLen:t.runnerLen || (t.drawers ? (t.d >= 540 ? 500 : 450) : 0),
     doors:t.doors ?? 0, drawers:t.drawers ?? 0, shelves:t.shelves ?? 0,
     ...(isLowerCabinet(t) ? lowerCabinetDimensions(t) : {}),

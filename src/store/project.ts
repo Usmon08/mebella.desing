@@ -35,7 +35,7 @@ export function makeProject(name:string,modules:any[]=[],useRememberedRails=true
   return {
     format:'Mebel3D',version:2,jobId:uuid(),name,
     modules:rails?modules.map(module=>isLowerCabinet(module)?{...module,...rails}:module):modules,
-    settings:{...defaultSettings,lowerCabinetLayout:1,...(rails ? {lowerCabinetRailDepths:rails} : {})},
+    settings:{...defaultSettings,lowerCabinetLayout:1,sinkFrontWorktopLayout:1,...(rails ? {lowerCabinetRailDepths:rails} : {})},
     customCatalog:[],
   }
 }
@@ -98,6 +98,12 @@ export function parseProject(text:string){
     for(const k of ['w','h','d'])m[k]=number(m[k],k==='d'&&m.kind==='panel'?3:10,15000,base[k])
     m.thickness=number(r.thickness??r.t??base.thickness,3,80,16)
     for(const k of ['shelves','doors','drawers'])m[k]=Math.floor(number(m[k],0,24,base[k]||0))
+    // Old catalog sinks were created with both the doors and worktop missing.
+    if(p.settings.sinkFrontWorktopLayout!==1 && m.kind==='sink' &&
+      /^mbl-(17|18|19|20|21)$/.test(m.templateId) && m.doors===0 && !m.worktop){
+      m.doors=base.doors
+      m.worktop=base.worktop
+    }
     m.x=number(r.x??nextX,-100000,100000,0);m.y=number(r.y??base.y,-100000,100000,0);m.z=number(r.z??(isLowerCabinet(m)?LOWER_CABINET_WALL_GAP:0),-100000,100000,0);m.rotation=number(r.rotation??0,-3600,3600,0);nextX=m.x+m.w
     if(p.settings.lowerCabinetLayout!==1 && isLowerCabinet(m)){
       Object.assign(m,lowerCabinetDimensions(m))
@@ -109,6 +115,7 @@ export function parseProject(text:string){
     return m
   })
   p.settings.lowerCabinetLayout=1
+  p.settings.sinkFrontWorktopLayout=1
   const rails=projectRailDefaults(p)
   if(rails)p.settings.lowerCabinetRailDepths=rails
   else delete p.settings.lowerCabinetRailDepths

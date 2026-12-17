@@ -55,7 +55,7 @@ export function generate42KitchenTemplates() {
 
   // 3) Moyka osti shkaflari (5 ta)
   [500, 600, 700, 800, 900].forEach((w) => {
-    pushTpl('sink', 'Moyka osti', `Moyka shkafi ${w}`, w, 860, 560, { doors:0 });
+    pushTpl('sink', 'Moyka osti', `Moyka shkafi ${w}`, w, 860, 560, { doors: w >= 700 ? 2 : 1 });
   });
 
   // 4) Burchak shkaflari (5 ta)
