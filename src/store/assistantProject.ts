@@ -1,4 +1,5 @@
 import {catalog,createModule,materials} from '../core/catalog.js'
+import {analyze} from '../core/index.js'
 import {placementIssue} from '../scene/placement.js'
 import {makeProject} from './project'
 
@@ -27,9 +28,20 @@ export function assistantProject(draft:any){
       x:item.x,y:item.y,z:item.z,rotation:item.rotation,front:finish(item.front,m.front),body:finish(item.body,m.body),
       glassFront:m.kind==='wall'&&item.glassFront===true,hasHob:item.hasHob===true}
   })
-  const warnings=[...new Set<string>(modules.map(m=>placementIssue(m,modules,room)?.message).filter(Boolean))]
-  const project={...makeProject(String(draft.name||'Suratdan loyiha').slice(0,120),modules,false),room}
-  return {project,warnings,notes:Array.isArray(draft.notes)?draft.notes.filter(n=>typeof n==='string').slice(0,12):[]}
+  const issues=[...new Set<string>(modules.map(m=>placementIssue(m,modules,room)?.message).filter(Boolean))]
+  if(issues.length)throw Error('Modullar joylashuvi xato: '+issues[0])
+  const project={...makeProject(String(draft.name||'AI mebel loyihasi').slice(0,120),modules,false),room}
+  const warnings:string[]=[]
+  const production=analyze(project)
+  if(production.unplaced.length)warnings.push(production.unplaced.length+' detal listga sig‘madi. O‘lcham va materialni tekshiring.')
+  for(const upper of modules.filter(m=>m.category==='Yuqori modul')){
+    const lower=modules.filter(m=>m.category==='Pastki modul'&&m.rotation===upper.rotation&&
+      Math.min(m.x+m.w,upper.x+upper.w)-Math.max(m.x,upper.x)>50)
+    if(lower.some(m=>upper.y-m.y-m.h<450))warnings.push(upper.name+' ostidagi ish maydoni 450 mm dan kam. Balandlikni tekshiring.')
+  }
+  const notes=Array.isArray(draft.notes)?draft.notes.filter((n:any)=>typeof n==='string').slice(0,12).map((n:string)=>n.slice(0,350)):[]
+  if(!notes.length)notes.push('Ishlab chiqarishdan oldin xona, kommunikatsiya va jihoz o‘lchamlarini joyida tekshiring.')
+  return {project,warnings:[...new Set(warnings)],notes}
 }
 
 export function assistantContext(project:any){
@@ -43,3 +55,4 @@ export function assistantContext(project:any){
   }))
   return JSON.stringify({name:String(project.name||'').slice(0,120),room,modules})
 }
+

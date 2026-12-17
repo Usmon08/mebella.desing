@@ -1,9 +1,9 @@
 import React,{useEffect,useState} from 'react'
 import {assistantCatalog,assistantProject,assistantContext} from '../store/assistantProject'
 
-type Mode='advice'|'search'
+type Mode='design'|'advice'|'search'
 type Source={url:string,title:string}
-const modes:Record<Mode,string>={advice:'Mebel maslahati',search:'Narx va do‘konlar'}
+const modes:Record<Mode,string>={design:'Loyiha yaratish',advice:'Mebel maslahati',search:'Narx va do‘konlar'}
 const desktop=()=> (window as any).studio?.assistant
 let webKey=''
 async function imageData(file:File){
@@ -19,7 +19,7 @@ async function imageData(file:File){
     return canvas.toDataURL('image/jpeg',0.85)
   }finally{bitmap.close()}
 }
-export function AssistantDialog({close,onCreate,project,initialMode='advice'}:{close:()=>void,onCreate:(p:any)=>void,project:any,initialMode?:Mode}){
+export function AssistantDialog({close,onCreate,project,initialMode='design'}:{close:()=>void,onCreate:(p:any)=>void,project:any,initialMode?:Mode}){
   const [mode,Mode]=useState<Mode>(initialMode),[prompt,Prompt]=useState(''),[picture,Picture]=useState<File>()
   const [key,Key]=useState(''),[configured,Configured]=useState(Boolean(webKey)),[busy,Busy]=useState(false)
   const [error,ErrorText]=useState(''),[answer,Answer]=useState(''),[sources,Sources]=useState<Source[]>([])
@@ -49,17 +49,26 @@ export function AssistantDialog({close,onCreate,project,initialMode='advice'}:{c
     event.preventDefault()
     clear();Busy(true)
     try{
-      const requestMode=picture?'photo':mode
-      const input={mode:requestMode,prompt:prompt.trim(),...(picture?{image:await imageData(picture),catalog:assistantCatalog()}: {context:assistantContext(project)})}
-      let result
-      if(desktop())result=await desktop().ask(input)
-      else{
-        const response=await fetch('/api/assistant',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)})
-        result=await response.json().catch(()=>null)
-        if(!response.ok||!result)throw Error(result?.error||'AI xizmati javob bermadi.')
+      const input:any={mode,prompt:prompt.trim(),context:assistantContext(project)}
+      if(mode==='design'){
+        input.catalog=assistantCatalog()
+        if(picture)input.image=await imageData(picture)
       }
-      if(requestMode==='photo')Draft(assistantProject(result.draft))
-      else{Answer(result.answer);Sources(result.sources)}
+      for(let attempt=0;attempt<2;attempt++){
+        let result
+        if(desktop())result=await desktop().ask(input)
+        else{
+          const response=await fetch('/api/assistant',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)})
+          result=await response.json().catch(()=>null)
+          if(!response.ok||!result)throw Error(result?.error||'AI xizmati javob bermadi.')
+        }
+        if(mode!=='design'){Answer(result.answer);Sources(result.sources);break}
+        try{Draft(assistantProject(result.draft));break}
+        catch(cause){
+          if(attempt)throw cause
+          input.feedback=String((cause as Error).message||cause).slice(0,900)
+        }
+      }
     }catch(e){ErrorText(String((e as Error).message||e).replace(/^Error invoking remote method '[^']+': Error: /,''))}
     finally{Busy(false)}
   }
@@ -73,12 +82,12 @@ export function AssistantDialog({close,onCreate,project,initialMode='advice'}:{c
         <button type="button" disabled={busy||!key.trim()} onClick={()=>saveKey()}>Kalitni ulash</button>
         {configured&&<button type="button" disabled={busy} onClick={()=>saveKey(true)}>Kalitni uzish</button>}
       </details>:<p>{configured?'Veb saytdagi AI xizmati tayyor.':'Sayt AI kaliti sozlanmagan. Administrator OpenAI kalitini Vercel’da OPENAI_API_KEY nomi bilan ulashi kerak.'}</p>}
-      <div className="seg" role="group" aria-label="AI vazifasi">{Object.entries(modes).map(([id,label])=><button key={id} type="button" aria-pressed={mode===id} disabled={busy} onClick={()=>{Mode(id as Mode);clear()}}>{label}</button>)}</div>
+      <div className="seg" role="group" aria-label="AI vazifasi">{Object.entries(modes).map(([id,label])=><button key={id} type="button" aria-pressed={mode===id} disabled={busy} onClick={()=>{Mode(id as Mode);Picture(undefined);clear()}}>{label}</button>)}</div>
       <form onSubmit={run}>
-        <label htmlFor="assistant-prompt">{picture?'Xona o‘lchamlari va istaklar (ixtiyoriy)':mode==='search'?'Mahsulot, shahar va o‘lcham':'Mebel bo‘yicha savolingiz'}</label>
-        <textarea id="assistant-prompt" rows={3} maxLength={3000} value={prompt} onChange={e=>Prompt(e.target.value)} disabled={busy}/>
-        <label>Surat biriktirish <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={e=>{Picture(e.target.files?.[0]);clear()}}/></label>
-        <button type="submit" className="primary" disabled={busy||!configured||(!picture&&!prompt.trim())}>{busy?'Bajarilmoqda…':picture?'3D qoralamani yaratish':mode==='search'?'Internetdan qidirish':'So‘rash'}</button>
+        <label htmlFor="assistant-prompt">{mode==='design'?'Xona o‘lchami, oshxona shakli va istaklaringiz':mode==='search'?'Mahsulot, shahar va o‘lcham':'Mebel bo‘yicha savolingiz'}</label>
+        <textarea id="assistant-prompt" rows={4} maxLength={3000} value={prompt} onChange={e=>Prompt(e.target.value)} disabled={busy} placeholder={mode==='design'?'Masalan: 3,6 × 2,8 m oshxona, L shakl, rakovina chapda, pech va 4 tortma, oq fasad, eman korpus. Shift 2,7 m.':'Savolingizni yozing...'}/>
+        {mode==='design'&&<label>Surat (ixtiyoriy) <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={e=>{Picture(e.target.files?.[0]);clear()}}/></label>}
+        <button type="submit" className="primary" disabled={busy||!configured||(!prompt.trim()&&!(mode==='design'&&picture))}>{busy?'Bajarilmoqda…':mode==='design'?'3D loyihani yaratish':mode==='search'?'Internetdan qidirish':'So‘rash'}</button>
       </form>
       {error&&<p role="alert">{error}</p>}
       {answer&&<div style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{answer}</div>}
