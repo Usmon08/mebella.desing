@@ -37,6 +37,7 @@ interface CatalogProps {
 }
 
 function thumbnailId(module: ModuleTemplate) {
+  if(module.thumb)return module.thumb
   if(stockIds.has(module.id)) return module.id
   const sameKind = catalog.filter(item => item.kind===module.kind && item.category===module.category)
   const matches = sameKind.filter(item => item.doors===module.doors && item.drawers===module.drawers)

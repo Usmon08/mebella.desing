@@ -3,7 +3,7 @@ export interface ModuleTemplate {
   id:string; name:string; category:string; kind:string; w:number; h:number; d:number;
   leg:number; doors:number; drawers:number; shelves:number; installHeight:number;
   runnerLen?:number; hasOven?:boolean; hasMicrowave?:boolean; hasHob?:boolean; glassFront?:boolean; cornerStyle?:string|null;
-  liftType?:string|null; sliding?:boolean; antresolDoorOpening?:'top'|'left'|'right';
+  liftType?:string|null; sliding?:boolean; antresolDoorOpening?:'top'|'left'|'right'; thumb?:string;
 }
 export interface Module extends ModuleTemplate {
   templateId:string; x:number; y:number; z:number; rotation:number; thickness:number;

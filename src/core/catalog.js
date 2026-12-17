@@ -1,5 +1,6 @@
 import { isLowerCabinet, lowerCabinetDimensions, LOWER_CABINET_DEPTH, LOWER_CABINET_WALL_GAP } from './lowerCabinet.js';
 import { generate42KitchenTemplates } from './kitchen.js';
+import { generate143Modules } from './extraModules.js';
 import { legacyTemplates, materials, hardwareCatalog } from './stock.js';
 
 export { materials, hardwareCatalog };
@@ -12,7 +13,7 @@ const kitchen = generate42KitchenTemplates().map(t => ({
 }));
 export const catalog = [...kitchen, ...legacyTemplates.map(t => ({
   ...t, sliding: t.name.startsWith('Kupe'), hasOven: t.kind === 'oven',
-}))].map(t => isLowerCabinet(t) ? {...t,...lowerCabinetDimensions(t),
+})),...generate143Modules()].map(t => isLowerCabinet(t) ? {...t,...lowerCabinetDimensions(t),
   ...(t.cornerStyle==='l_bifold' ? {name:'L-burchak shkaf '+t.w+'×'+LOWER_CABINET_DEPTH} : {})
 } : t);
 export const blankPanelTemplate = {
@@ -32,7 +33,7 @@ export function createModule(def) {
   const isDoor = t.kind === 'door';
   const isWorktop = t.kind === 'countertop';
   const lowerKitchen = t.category === categories[0] && ['base','drawer','sink','corner','oven'].includes(t.kind) &&
-    (String(t.id).startsWith('mbl-') || /^mod(?:[1-9]|1[0189]|24)$/.test(t.id));
+    (String(t.id).startsWith('mbl-') || String(t.id).startsWith('extra-') || /^mod(?:[1-9]|1[0189]|24)$/.test(t.id));
   return {
     ...t, id: globalThis.crypto?.randomUUID?.() || 'mod-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2),
     templateId: t.id, x:0, y:t.installHeight || 0, z:isLowerCabinet(t) ? LOWER_CABINET_WALL_GAP : 0, rotation:0,
