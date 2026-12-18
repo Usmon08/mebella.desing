@@ -1,3 +1,4 @@
+import {tvUnits} from './tvUnits.js';
 import { isLowerCabinet, lowerCabinetDimensions, LOWER_CABINET_DEPTH, LOWER_CABINET_WALL_GAP } from './lowerCabinet.js';
 import { generate42KitchenTemplates } from './kitchen.js';
 import { generate143Modules } from './extraModules.js';
@@ -14,7 +15,7 @@ const kitchen = generate42KitchenTemplates().map(t => ({
 }));
 export const catalog = [...kitchen, ...legacyTemplates.map(t => ({
   ...t, sliding: t.name.startsWith('Kupe'), hasOven: t.kind === 'oven',
-})),...generate143Modules(),...designerModules].map(t => isLowerCabinet(t) ? {...t,...lowerCabinetDimensions(t),
+})),...generate143Modules(),...designerModules,...tvUnits].map(t => isLowerCabinet(t) ? {...t,...lowerCabinetDimensions(t),
   ...(t.cornerStyle==='l_bifold' ? {name:'L-burchak shkaf '+t.w+'×'+LOWER_CABINET_DEPTH} : {})
 } : t);
 export const blankPanelTemplate = {

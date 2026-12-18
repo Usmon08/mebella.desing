@@ -107,6 +107,19 @@ export function applyMotion(f) {
 export function buildModule(mod,project,surfaces,finalRuns=null) {
   const root=new T.Group();
   root.userData.moduleId=mod.id;
+  if(mod.tvSpec){
+    const spec=mod.tvSpec,sx=mod.w/spec.w,sy=mod.h/spec.h,sz=mod.d/spec.d;
+    for(const c of spec.components){
+      if(c.type==='screen'){
+        const mesh=new T.Mesh(new T.BoxGeometry(c.w*sx,c.h*sy,c.d*sz),new T.MeshStandardMaterial({color:0x101214,roughness:.18,metalness:.35}));
+        mesh.position.copy(v3((c.x+c.w/2)*sx,(c.y+c.h/2)*sy,(c.z+c.d/2)*sz));root.add(mesh);
+      }
+      if(c.type==='panel'&&c.h>800 || c.type==='cabinet'&&c.lit){
+        const levels=c.lit?Array.from({length:5},(_,i)=>c.y+c.h*(i+1)/5-24):[c.y-4,c.y+c.h+4];
+        for(const y of levels){const light=new T.Mesh(new T.BoxGeometry(c.w*sx,6,6),new T.MeshStandardMaterial({color:0xffd99b,emissive:0xffc36b,emissiveIntensity:2}));light.position.copy(v3((c.x+c.w/2)*sx,y*sy,(c.z+(c.lit?c.d-20:0))*sz));root.add(light);}
+      }
+    }
+  }
   const fronts=new Map();
   const facades=[];
   const m=fixtures(surfaces);

@@ -53,7 +53,7 @@ export function doorFittings(leaf, frame, p, mod, style, m, parts) {
   const offset = Math.min(39,w*.19);
   let x = style === 'right' ? offset : w-offset;
   if (sideways) x = w-x;
-  if(p.kitchenStyle && p.kitchenStyle!=='handles') {
+  if(mod.tvSpec && mod.tvSpec.reference!==9 || p.kitchenStyle && p.kitchenStyle!=='handles') {
     // Handleless kitchen fronts are gripped at the exposed edge.
   } else if (hasFitting(mod,'profile')) {
     box(surface,m.iron,3,h-8,0,Math.max(1,w-6),8,7);

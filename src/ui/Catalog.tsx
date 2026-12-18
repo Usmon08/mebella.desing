@@ -1,4 +1,6 @@
 import React from 'react'
+import {partsForModule} from '../core/parametricEngine.js'
+import {materials} from '../core/catalog.js'
 import {
   AppWindow, ArrowLeft, ArrowRight, Archive, Box, DoorClosed, Maximize2,
   Monitor, PanelTop, PanelsTopLeft, Plus, RectangleHorizontal, Refrigerator, Search, Wrench, X
@@ -44,6 +46,14 @@ function thumbnailId(module: ModuleTemplate) {
   const candidates = matches.length ? matches : sameKind
   return [...candidates].sort((a,b)=>Math.abs(a.w-module.w)-Math.abs(b.w-module.w))[0]?.id
 }
+function TvPreview({module}:{module:any}){
+ const scale=Math.min(220/module.w,136/module.h),parts=partsForModule(module).sort((a,b)=>a.z-b.z);
+ const colors=new Map(materials.map(m=>[m.id,m.color]));
+ return <svg className="library-structure" viewBox="0 0 240 150" aria-hidden="true"><g transform={`translate(${(240-module.w*scale)/2} ${(150-module.h*scale)/2}) scale(${scale})`}>
+ {parts.map(p=><rect key={p.id} x={p.x} y={module.h-p.y-p.sy} width={p.sx} height={p.sy} fill={colors.get(p.material)||'#877969'} stroke="#544b43" strokeWidth={3}/>)}
+ {module.tvSpec.components.filter(c=>c.type==='screen').map((c,i)=><rect key={i} x={c.x} y={module.h-c.y-c.h} width={c.w} height={c.h} fill="#17191a"/>)}</g></svg>
+}
+
 function StructurePreview({module}:{module:ModuleTemplate}){
   const bays=module.layoutSpec?.bays||[{width:module.w,shelves:module.shelves,drawers:module.drawers,doors:module.doors}]
   const scale=Math.min(214/module.w,124/module.h),width=module.w*scale,height=module.h*scale,x0=(240-width)/2,y0=(150-height)/2
@@ -71,12 +81,13 @@ function ModuleCard({module,selected,onAdd}: {module:ModuleTemplate;selected:boo
   return <button type="button" className={'library-module-card'+(selected?' is-selected':'')}
     title={module.name+' · '+dimensions+' · Loyihaga qo‘shish'} onClick={onAdd}>
     <span className="library-media">
-      {module.layoutSpec||module.id.startsWith('extra-') ? <StructurePreview module={module}/> : thumb ? <img loading="lazy" decoding="async" src={'./assets/catalog-thumbs/'+thumb+'.webp'} alt=""/> : <Box size={39} strokeWidth={1.25}/>}
+      {module.tvSpec ? <TvPreview module={module}/> : module.layoutSpec||module.id.startsWith('extra-') ? <StructurePreview module={module}/> : thumb ? <img loading="lazy" decoding="async" src={'./assets/catalog-thumbs/'+thumb+'.webp'} alt=""/> : <Box size={39} strokeWidth={1.25}/>}
       <span className="library-add" aria-hidden="true"><Plus size={15}/></span>
     </span>
     <span className="library-card-info">
       <strong>{module.name}</strong>
       <span className="library-dimensions">{dimensions}</span>
+      {module.tvSpec&&<span className="library-dimensions">{module.tvSpec.measured?"Suratdagi asosiy o‘lchamlar":"Surat asosida · taxminiy o‘lchamlar"}</span>}
     </span>
   </button>
 }
@@ -88,7 +99,7 @@ function orderModules(modules: ModuleTemplate[]) {
     if(!featured.has(mechanism)) featured.set(mechanism,item)
   }
   const first = new Set(featured.values())
-  return [...first,...modules.filter(item=>!first.has(item))]
+  return [...modules.filter(item=>item.tvSpec),...first,...modules.filter(item=>!first.has(item))].filter((item,index,all)=>all.indexOf(item)===index)
 }
 
 export function Catalog({project,selected,library,setLibrary,add,preset,custom,hardware,navigate,isFull=false}: CatalogProps) {

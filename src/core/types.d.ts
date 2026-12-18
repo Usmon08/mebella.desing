@@ -4,6 +4,7 @@ export interface ModuleTemplate {
   leg:number; doors:number; drawers:number; shelves:number; installHeight:number;
   runnerLen?:number; hasOven?:boolean; hasMicrowave?:boolean; hasHob?:boolean; glassFront?:boolean; cornerStyle?:string|null;
   liftType?:string|null; sliding?:boolean; antresolDoorOpening?:'top'|'left'|'right'; thumb?:string;
+  tvSpec?: {w:number;h:number;d:number;reference:number;measured:boolean;components:any[]};
   layoutSpec?:{bays:{width:number;shelves?:number;drawers?:number;rod?:boolean;doors?:number;glass?:boolean;sliding?:boolean;tv?:boolean}[]};
 }
 export interface Module extends ModuleTemplate {

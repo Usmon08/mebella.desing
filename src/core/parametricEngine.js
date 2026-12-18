@@ -1,3 +1,4 @@
+import {roundedOutline} from './tvUnits.js';
 import {hasUpperCabinetJoint} from './upperCabinet.js';
 import {doorHingeSide} from './doorOpening.js';
 import {partCode} from './partCode.js';
@@ -100,6 +101,38 @@ function buildPanels(m,project,stock) {
       ...extras};
     parts.push(p);
     return p;
+  }
+  if(m.tvSpec?.components){
+    const spec=m.tvSpec,scale=[w/spec.w,h/spec.h,d/spec.d];
+    let di=0,ri=0;
+    for(const [index,c] of spec.components.entries()){
+      if(c.type==='screen')continue;
+      const [cx,cy,cz,cw,ch,cd]=[c.x*scale[0],c.y*scale[1],c.z*scale[2],c.w*scale[0],c.h*scale[1],c.d*scale[2]];
+      if(c.type==='cabinet'){
+        const child={id:m.id+'/unit'+index,name:m.name,category:'TV zona',kind:'wardrobe',w:cw,h:ch,d:cd,thickness:t,body:c.mat,front:c.front,back:c.mat,leg:0,doors:c.doors,drawers:c.drawers,shelves:c.shelves||0};
+        const childParts=buildPanels(child,project,stock);
+        for(const p of childParts){
+          if(p.doorIndex!=null)p.doorIndex+=di;
+          if(p.drawerIndex!=null)p.drawerIndex+=ri;
+          p.x+=cx;p.y+=cy;p.z+=cz;p.moduleId=m.id;p.moduleName=m.name;
+          if((c.roundLeft||c.roundRight)&&['door','drawerFront'].includes(p.role))p.outline=roundedOutline(p.w,p.h,(c.roundLeft||c.roundRight)*scale[0],!!c.roundLeft,!!c.roundRight);
+          if(c.glass&&p.role==='door'){
+            p.cutouts=[{kind:'glass',x:32,y:32,w:p.w-64,h:p.h-64}];
+            const glass={...p,id:p.id+'-glass',role:'glass',material:'glazing',x:p.x+32,y:p.y+32,z:p.z+4,sx:p.w-64,sy:p.h-64,sz:6,w:p.w-64,h:p.h-64,t:6,cutouts:undefined,outline:undefined,edges:{},edgeM:0};
+            parts.push(glass);
+          }
+          parts.push(p);
+        }
+        di+=c.doors;ri+=c.drawers;
+      }else if(c.type==='slats'){
+        const n=Math.max(1,Math.floor(c.w/c.step)),pitch=cw/n;
+        for(let i=0;i<n;i++)panel('decor','Dekorativ reyka','xy',cx+i*pitch,cy,cz,pitch*(c.step>100?.7:.55),ch,cd,c.mat,'lrtb');
+      }else{
+        const p=panel('decor','TV devor paneli','xy',cx,cy,cz,cw,ch,cd,c.mat,'lrtb');
+        if(p&&c.round)p.outline=roundedOutline(cw,ch,c.round*scale[0],true,c.roundRight!==false);
+      }
+    }
+    return parts;
   }
   if(Array.isArray(m.layoutSpec?.bays) && m.layoutSpec.bays.length){
     const bays=m.layoutSpec.bays,inside=w-2*t,divider=t*(bays.length-1);
