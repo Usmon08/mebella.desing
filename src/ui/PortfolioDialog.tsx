@@ -2,7 +2,7 @@ import React,{useEffect,useState} from 'react'
 import {ExternalLink,X} from 'lucide-react'
 import {customerSnapshot} from '../share/snapshot.js'
 
-type Fields={title:string;category:string;description:string}
+type Fields={title:string;category:string;description:string;price:number}
 type Listing=Fields&{id:string;revision:string;visible?:boolean}
 type StoreFields={name:string;phone:string;telegram:string}
 type Store=StoreFields&{revision:string}
@@ -16,6 +16,7 @@ function ListingFields({value,change}:{value:Fields;change:(value:Fields)=>void}
       {categories.map(item=><option key={item}>{item}</option>)}
     </select></label>
     <label>Tavsif<textarea maxLength={400} rows={3} value={value.description} onChange={e=>change({...value,description:e.target.value})}/></label>
+    <label>Mijoz uchun narx, so‘m<input type="number" min="0" max="1000000000000" step="1" value={value.price||0} onChange={e=>change({...value,price:Number(e.target.value)||0})}/></label>
   </>
 }
 
@@ -23,7 +24,7 @@ export function PortfolioDialog({project,close,api,connectionCode,onConnected}:{
   project:any;close:()=>void;api?:any;connectionCode?:string;onConnected?:()=>void
 }) {
   const [tab,setTab]=useState<'store'|'publish'|'manage'>('store')
-  const [draft,setDraft]=useState<Fields>({title:String(project.name||'').slice(0,100),category:'Oshxona',description:''})
+  const [draft,setDraft]=useState<Fields>({title:String(project.name||'').slice(0,100),category:'Oshxona',description:'',price:0})
   const [rows,setRows]=useState<Listing[]>([])
   const [editing,setEditing]=useState<Listing|null>(null)
   const [replaceModel,setReplaceModel]=useState(false)
@@ -38,9 +39,11 @@ export function PortfolioDialog({project,close,api,connectionCode,onConnected}:{
   const [error,setError]=useState('')
   const [notice,setNotice]=useState('')
   const [published,setPublished]=useState('')
+  const [feedback,setFeedback]=useState<any>(null)
   const hasModel=project.modules.length>0
 
   useEffect(()=>{void refreshStore(true)},[])
+  useEffect(()=>{let live=true;setFeedback(null);if(tab==='manage'&&editing?.id&&api?.feedback)api.feedback(editing.id).then((row:any)=>{if(live)setFeedback(row)}).catch((e:Error)=>{if(live)setError(e.message)});return()=>{live=false}},[tab,editing?.id,editing?.revision])
   async function run(operation:()=>Promise<void>){
     if(busy)return
     setBusy(true)
@@ -192,6 +195,7 @@ export function PortfolioDialog({project,close,api,connectionCode,onConnected}:{
         {!rows.length&&!busy&&!error&&<p>Joylangan loyihalar yo‘q.</p>}
         {editing&&<>
           <ListingFields value={editing} change={fields=>setEditing({...editing,...fields})}/>
+          <section className="portfolio-feedback"><h3>Mijoz fikrlari · {feedback?.version||1}-versiya</h3><p>Har bir fikr yuborilgan loyiha versiyasida saqlanadi.</p><button type="button" disabled={busy} onClick={()=>void run(async()=>setFeedback(await api.feedback(editing.id)))}>Fikrlarni yangilash</button>{feedback?.feedback?.length?<ul>{feedback.feedback.map((item:any)=><li key={item.id}><strong>{item.name}</strong>{item.moduleName?' · '+item.moduleName:''} · {new Date(item.at).toLocaleString()}<p>{item.note}</p></li>)}</ul>:<p>Bu versiyaga hali fikr kelmagan.</p>}{feedback?.history?.length>0&&<details><summary>Avvalgi versiyalar</summary>{[...feedback.history].reverse().map((version:any,index:number)=><div key={version.revision}><strong>{feedback.version-index-1}-versiya · {Number(version.price||0).toLocaleString('ru-RU')} so‘m</strong>{version.feedback?.length?<ul>{version.feedback.map((item:any)=><li key={item.id}>{item.name}{item.moduleName?' · '+item.moduleName:''}: {item.note}</li>)}</ul>:<p>Fikr yo‘q.</p>}</div>)}</details>}</section>
           <label className="portfolio-checkbox"><input type="checkbox" disabled={!hasModel||busy}
             checked={replaceModel} onChange={e=>setReplaceModel(e.target.checked)}/>3D modelni ochiq loyiha bilan almashtirish</label>
           {confirmRemove?<div className="portfolio-confirm" role="group" aria-label="Olib tashlashni tasdiqlash">

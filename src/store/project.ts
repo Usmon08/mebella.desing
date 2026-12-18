@@ -86,7 +86,7 @@ export function parseProject(text:string){
   const normalizeRoom=(r:any)=>Object.fromEntries(['w','h','d'].map(k=>[k,number(r[k],500,50000,3000)]))
   if(v.room)p.room=normalizeRoom(lowerKeys(v.room))
   if(p.settings.room)p.settings.room=normalizeRoom(lowerKeys(p.settings.room))
-  p.settings.obstacles=(Array.isArray(p.settings.obstacles)?p.settings.obstacles:[]).slice(0,100).filter((o:any)=>o&&['x','y','z','w','h','d'].every((k,i)=>Number.isFinite(o[k])&&Math.abs(o[k])<=100000&&(i<3||o[k]>0))).map((o:any)=>({...o,id:String(o.id||uuid()),name:String(o.name||'To‘siq').slice(0,80)}))
+  p.settings.obstacles=(Array.isArray(p.settings.obstacles)?p.settings.obstacles:[]).slice(0,100).filter((o:any)=>o&&((['A','B','C','D'].includes(o.wall)&&['offset','width','y','h','depth'].every(k=>Number.isFinite(o[k])&&o[k]>=0&&o[k]<=100000)&&o.width>0&&o.h>0&&o.depth>0)||['x','y','z','w','h','d'].every((k,i)=>Number.isFinite(o[k])&&Math.abs(o[k])<=100000&&(i<3||o[k]>0)))).map((o:any)=>({...o,id:String(o.id||uuid()),name:String(o.name||'To‘siq').slice(0,80)}))
   const seen=new Set<string>(),all=[...catalog,blankPanelTemplate,...p.customCatalog]
   let nextX=0
   p.modules=v.modules.map((record:any,i:number)=>{

@@ -63,8 +63,7 @@ export function planSegments(room,plan={}){
   return segments;
 }
 export function validatePlanFeature(feature,room,plan){
-  const active=planWalls(plan.shape);
-  if(!active.includes(feature.wall)||feature.wall==='I')return 'Devorni tanlang.';
+  if(!['A','B','C','D'].includes(feature.wall))return 'Devorni tanlang.';
   const length=wallLength(feature.wall,room,plan);
   if(!Number.isFinite(feature.offset)||feature.offset<0||!Number.isFinite(feature.width)||feature.width<=0||feature.offset+feature.width>length)return 'Buyum devor chegarasidan chiqadi.';
   if(!Number.isFinite(feature.y)||feature.y<0||!Number.isFinite(feature.h)||feature.h<=0||feature.y+feature.h>room.h)return 'Buyum balandligi shift chegarasidan chiqadi.';

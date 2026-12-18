@@ -47,3 +47,5 @@
 
 .projectbar .portfolio-open {color:#efc788;border:1px solid #5c4933;padding:0 9px}
 @media(max-width:560px){.projectbar .portfolio-open span{display:none}}
+
+.portfolio-feedback{margin:16px 0;padding:14px;border:1px solid #d8e2f0;border-radius:12px;background:#f8fbff}.portfolio-feedback h3{margin:0 0 5px}.portfolio-feedback>p{margin:5px 0;color:#52627e}.portfolio-feedback ul{padding-left:20px}.portfolio-feedback li{margin:8px 0}.portfolio-feedback li p{margin:3px 0;white-space:pre-wrap}.portfolio-feedback details{margin-top:12px}.portfolio-feedback details>div{padding:8px 0;border-top:1px solid #d8e2f0}

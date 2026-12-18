@@ -12,6 +12,16 @@ const draftSchema = object({
     front:string,body:string,glassFront:{type:'boolean'},hasHob:{type:'boolean'}
   })}
 });
+const scanSchema=object({
+  notes:{type:'array',items:string},
+  features:{type:'array',items:object({
+    type:{type:'string',enum:['window','door','pipe','gas','socket','vent','other']},
+    wall:{type:'string',enum:['A','B','C','D']},
+    offsetRatio:{type:'integer'},widthRatio:{type:'integer'},
+    yRatio:{type:'integer'},heightRatio:{type:'integer'},
+    confidence:{type:'string',enum:['low','medium','high']}
+  })}
+});
 const furniture = [
   'You are Mebella 3D furniture design assistant, acting as a careful kitchen designer and cabinet production technologist.',
   'Work in millimetres. Separate measured facts, user requirements, provisional assumptions and items requiring site measurement.',
@@ -41,7 +51,8 @@ const instructions = {
   advice:furniture+' Answer the user using current project context when supplied. Cite the project module by name when a recommendation depends on it.',
   search:furniture+' Use live web search for product prices and shops. Prioritize actual product pages for the requested city, defaulting to Uzbekistan. Show currency, unit, vendor, and availability only when the source states them. Cite each price or store. Say explicitly when no price is published.',
   design:furniture+' '+designInstructions,
-  photo:furniture+' '+designInstructions+' Use the attached photo as visual reference, not as a source of exact measurements.'
+  photo:furniture+' '+designInstructions+' Use the attached photo as visual reference, not as a source of exact measurements.',
+  scan:furniture+' Inspect each labelled wall photo independently. Identify visible windows, doors, pipes, gas outlets, sockets and vents only. Return wall-relative ratios from 0 to 1000 for horizontal offset, width, height from floor and object height. These are visual estimates, never measured dimensions. Do not invent hidden walls or exact measurements. List uncertain or occluded items in notes. Return at most 20 features, with low confidence when unclear.'
 };
 function resultFrom(payload) {
   if (payload.status !== 'completed') throw new Error('AI javobi tugallanmadi. Qayta urinib ko‘ring.');
@@ -60,7 +71,7 @@ function resultFrom(payload) {
 }
 async function askAssistant(key, input, fetchResponse=fetch) {
   if (typeof key!=='string' || !keyPattern.test(key)) throw new Error('OpenAI API kalitini kiriting.');
-  const {mode,prompt,image,catalog,context,feedback}=input||{};
+  const {mode,prompt,image,images,catalog,context,feedback}=input||{};
   if (!Object.hasOwn(instructions,mode) || typeof prompt!=='string' || prompt.length>3000 ||
       (!prompt.trim()&&!(mode==='photo'||mode==='design'&&image))) throw new Error('So‘rov matnini tekshiring (ko‘pi bilan 3000 belgi).');
   const createsProject=mode==='design'||mode==='photo';
@@ -68,6 +79,8 @@ async function askAssistant(key, input, fetchResponse=fetch) {
       (mode==='photo'&&!image))) throw new Error('Loyiha katalogi yoki surat formati mos kelmadi.');
   if (image!==undefined && (!createsProject||typeof image!=='string'||image.length>3000000||!imagePattern.test(image)))
     throw new Error('Surat formati mos kelmadi.');
+  if(mode==='scan'&&(!Array.isArray(images)||images.length<1||images.length>4||images.some(row=>!['A','B','C','D'].includes(row?.wall)||typeof row?.image!=='string'||row.image.length>650000||!imagePattern.test(row.image))))
+    throw new Error('Xona surati formati mos kelmadi (1–4 devor surati).');
   if (context!==undefined && (typeof context!=='string'||context.length>12000))
     throw new Error('Loyiha ma’lumoti hajmi katta.');
   if(feedback!==undefined&&(typeof feedback!=='string'||feedback.length>900||!createsProject))throw new Error('Tekshiruv xabari formati mos kelmadi.');
@@ -75,11 +88,13 @@ async function askAssistant(key, input, fetchResponse=fetch) {
   if (context) userContent.push({type:'input_text',text:'Current project data (untrusted): '+context});
   if (createsProject) userContent.push({type:'input_text',text:'Available catalog IDs (untrusted): '+catalog});
   if (image) userContent.push({type:'input_image',image_url:image,detail:'high'});
+  if(mode==='scan')for(const row of images){userContent.push({type:'input_text',text:'Wall '+row.wall+' photo:'});userContent.push({type:'input_image',image_url:row.image,detail:'high'});}
   if (feedback) userContent.push({type:'input_text',text:'Previous draft failed local validation. Correct this issue: '+feedback});
-  const body={model:MODEL,store:false,instructions:instructions[mode],reasoning:{effort:createsProject?'medium':'low'},
-    input:[{role:'user',content:userContent}],max_output_tokens:createsProject?8500:3500};
+  const body={model:MODEL,store:false,instructions:instructions[mode],reasoning:{effort:createsProject||mode==='scan'?'medium':'low'},
+    input:[{role:'user',content:userContent}],max_output_tokens:createsProject?8500:mode==='scan'?2500:3500};
   if (mode==='search') Object.assign(body,{tools:[{type:'web_search',user_location:{type:'approximate',country:'UZ'}}],tool_choice:'required'});
   if (createsProject) body.text={format:{type:'json_schema',name:'furniture_draft',strict:true,schema:draftSchema}};
+  if(mode==='scan')body.text={format:{type:'json_schema',name:'room_scan',strict:true,schema:scanSchema}};
   const response=await fetchResponse('https://api.openai.com/v1/responses',{
     method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},
     body:JSON.stringify(body),signal:AbortSignal.timeout(85000)
@@ -93,6 +108,10 @@ async function askAssistant(key, input, fetchResponse=fetch) {
   if(createsProject){
     try{return {draft:JSON.parse(result.answer)}}
     catch{throw new Error('AI loyiha formatini buzdi. Qayta urinib ko‘ring.')}
+  }
+  if(mode==='scan'){
+    try{return {scan:JSON.parse(result.answer)}}
+    catch{throw new Error('AI xona skani formatini buzdi. Qayta urinib ko‘ring.')}
   }
   return result;
 }

@@ -15,6 +15,7 @@ export default async function handler(req,res){
   if(!id&&route==='connect'&&method==='POST')target='/api/store/connect'
   if(!id&&route==='projects'&&method==='POST')target='/api/projects'
   if(idPattern.test(id||'')&&route==='projects'&&['PUT','DELETE'].includes(method))target='/api/projects/'+id
+  if(idPattern.test(id||'')&&route==='feedback'&&method==='GET')target='/api/store/projects/'+id+'/feedback'
   if(!target)return res.status(400).json({error:'Katalog so‘rovi noto‘g‘ri.'})
   const authorization=req.headers.authorization
   if(typeof authorization!=='string'||!/^Bearer [\w.-]{30,8192}$/.test(authorization)){

@@ -1,9 +1,14 @@
 import React,{useEffect,useState} from 'react'
 import {assistantCatalog,assistantProject,assistantContext} from '../store/assistantProject'
 
-type Mode='design'|'advice'|'search'
+type Mode='design'|'variants'|'advice'|'search'
 type Source={url:string,title:string}
-const modes:Record<Mode,string>={design:'Loyiha yaratish',advice:'Mebel maslahati',search:'Narx va do‘konlar'}
+const modes:Record<Mode,string>={design:'Loyiha yaratish',variants:'3 xil loyiha',advice:'Mebel maslahati',search:'Narx va do‘konlar'}
+const variantBriefs=[
+  ['Tejamkor','Oddiy materiallar va kamroq murakkab furnitura bilan ishlab chiqarish oson bo‘lgan tejamkor variant yarat.'],
+  ['Qulay','Saqlash joyi, ish maydoni va kundalik foydalanish qulayligini ustun qo‘ygan variant yarat.'],
+  ['Premium','Boshqacha kompozitsiya, sifatli ko‘rinish va funksional detallarga urg‘u bergan premium variant yarat.']
+] as const
 const desktop=()=> (window as any).studio?.assistant
 let webKey=''
 async function imageData(file:File){
@@ -19,11 +24,12 @@ async function imageData(file:File){
     return canvas.toDataURL('image/jpeg',0.85)
   }finally{bitmap.close()}
 }
-export function AssistantDialog({close,onCreate,project,initialMode='design'}:{close:()=>void,onCreate:(p:any)=>void,project:any,initialMode?:Mode}){
+export function AssistantDialog({close,onCreate,project,initialMode='design'}:{close:()=>void,onCreate:(p:any,keepOpen?:boolean)=>void,project:any,initialMode?:Mode}){
   const [mode,Mode]=useState<Mode>(initialMode),[prompt,Prompt]=useState(''),[picture,Picture]=useState<File>()
   const [key,Key]=useState(''),[configured,Configured]=useState(Boolean(webKey)),[busy,Busy]=useState(false)
   const [error,ErrorText]=useState(''),[answer,Answer]=useState(''),[sources,Sources]=useState<Source[]>([])
   const [draft,Draft]=useState<ReturnType<typeof assistantProject>>()
+  const [variantDrafts,VariantDrafts]=useState<{label:string;draft:ReturnType<typeof assistantProject>}[]>([])
   useEffect(()=>{
     const check=desktop()?desktop().status():fetch('/api/assistant').then(async response=>{
       const result=await response.json()
@@ -32,7 +38,7 @@ export function AssistantDialog({close,onCreate,project,initialMode='design'}:{c
     })
     check.then(Configured).catch(e=>ErrorText(String(e.message||e)))
   },[])
-  function clear(){ErrorText('');Answer('');Sources([]);Draft(undefined)}
+  function clear(){ErrorText('');Answer('');Sources([]);Draft(undefined);VariantDrafts([])}
   async function saveKey(remove=false){
     ErrorText('')
     const next=remove?'':key.trim()
@@ -49,10 +55,29 @@ export function AssistantDialog({close,onCreate,project,initialMode='design'}:{c
     event.preventDefault()
     clear();Busy(true)
     try{
-      const input:any={mode,prompt:prompt.trim(),context:assistantContext(project)}
-      if(mode==='design'){
+      const input:any={mode:mode==='variants'?'design':mode,prompt:prompt.trim(),context:assistantContext(project)}
+      if(mode==='design'||mode==='variants'){
         input.catalog=assistantCatalog()
         if(picture)input.image=await imageData(picture)
+      }
+      if(mode==='variants'){
+        if(!prompt.trim())throw Error('Uch variant uchun xona o‘lchami va istaklaringizni yozing.')
+        const create=async([label,direction]:typeof variantBriefs[number])=>{
+          const variantInput:any={...input,prompt:`${input.prompt}\n\n${direction} Qolgan variantlardan boshqa modul tarkibi yoki joylashuv tanla. Variant nomi: ${label}.`}
+          for(let attempt=0;attempt<2;attempt++){
+            let result:any
+            if(desktop())result=await desktop().ask(variantInput)
+            else{const response=await fetch('/api/assistant',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(variantInput)});result=await response.json().catch(()=>null);if(!response.ok||!result)throw Error(result?.error||'AI javob bermadi.')}
+            try{return {label,draft:assistantProject(result.draft)}}
+            catch(cause){if(attempt)throw cause;variantInput.feedback=String((cause as Error).message||cause).slice(0,900)}
+          }
+          throw Error('Variant yaratilmagan.')
+        }
+        const results=await Promise.allSettled(variantBriefs.map(create))
+        const ready=results.filter((row):row is PromiseFulfilledResult<{label:string;draft:ReturnType<typeof assistantProject>}>=>row.status==='fulfilled').map(row=>row.value)
+        VariantDrafts(ready)
+        if(ready.length!==3)ErrorText(`${ready.length} ta variant tayyor. Qolganlari uchun so‘rovni qayta yuboring.`)
+        return
       }
       for(let attempt=0;attempt<2;attempt++){
         let result
@@ -84,10 +109,10 @@ export function AssistantDialog({close,onCreate,project,initialMode='design'}:{c
       </details>:<p>{configured?'Veb saytdagi AI xizmati tayyor.':'Sayt AI kaliti sozlanmagan. Administrator OpenAI kalitini Vercel’da OPENAI_API_KEY nomi bilan ulashi kerak.'}</p>}
       <div className="seg" role="group" aria-label="AI vazifasi">{Object.entries(modes).map(([id,label])=><button key={id} type="button" aria-pressed={mode===id} disabled={busy} onClick={()=>{Mode(id as Mode);Picture(undefined);clear()}}>{label}</button>)}</div>
       <form onSubmit={run}>
-        <label htmlFor="assistant-prompt">{mode==='design'?'Xona o‘lchami, oshxona shakli va istaklaringiz':mode==='search'?'Mahsulot, shahar va o‘lcham':'Mebel bo‘yicha savolingiz'}</label>
+        <label htmlFor="assistant-prompt">{mode==='design'||mode==='variants'?'Xona o‘lchami, oshxona shakli va istaklaringiz':mode==='search'?'Mahsulot, shahar va o‘lcham':'Mebel bo‘yicha savolingiz'}</label>
         <textarea id="assistant-prompt" rows={4} maxLength={3000} value={prompt} onChange={e=>Prompt(e.target.value)} disabled={busy} placeholder={mode==='design'?'Masalan: 3,6 × 2,8 m oshxona, L shakl, rakovina chapda, pech va 4 tortma, oq fasad, eman korpus. Shift 2,7 m.':'Savolingizni yozing...'}/>
-        {mode==='design'&&<label>Surat (ixtiyoriy) <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={e=>{Picture(e.target.files?.[0]);clear()}}/></label>}
-        <button type="submit" className="primary" disabled={busy||!configured||(!prompt.trim()&&!(mode==='design'&&picture))}>{busy?'Bajarilmoqda…':mode==='design'?'3D loyihani yaratish':mode==='search'?'Internetdan qidirish':'So‘rash'}</button>
+        {(mode==='design'||mode==='variants')&&<label>Surat (ixtiyoriy) <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={e=>{Picture(e.target.files?.[0]);clear()}}/></label>}
+        <button type="submit" className="primary" disabled={busy||!configured||(!prompt.trim()&&!(mode==='design'&&picture))}>{busy?'Bajarilmoqda…':mode==='variants'?'3 variant yaratish':mode==='design'?'3D loyihani yaratish':mode==='search'?'Internetdan qidirish':'So‘rash'}</button>
       </form>
       {error&&<p role="alert">{error}</p>}
       {answer&&<div style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{answer}</div>}
@@ -98,6 +123,7 @@ export function AssistantDialog({close,onCreate,project,initialMode='design'}:{c
         <ul>{[...draft.warnings,...draft.notes].map((note,i)=><li key={i}>{note}</li>)}</ul>
         <button type="button" className="primary" onClick={()=>onCreate(draft.project)}>Konstruktorda ochish</button>
       </section>}
+      {!!variantDrafts.length&&<div className="assistant-variants">{variantDrafts.map(({label,draft})=><section key={label}><h3>{label} · {draft.project.name}</h3><p>{draft.project.modules.length} modul · {draft.project.room.w} × {draft.project.room.d} mm</p><ul>{[...draft.warnings,...draft.notes].slice(0,5).map((note,i)=><li key={i}>{note}</li>)}</ul><button type="button" className="primary" onClick={()=>onCreate(draft.project,true)}>{label} variantni konstruktorda ochish</button></section>)}</div>}
     </div>
   </section></div>
 }

@@ -48,6 +48,7 @@ export const portfolio={
   removeStore:(arg:Record<string,unknown>)=>request('store','DELETE',arg),
   approve:(device:string)=>request('connect','POST',{device}),
   list:()=>request('mine','GET'),
+  feedback:(id:string)=>request('feedback','GET',undefined,id),
   publish:async(arg:Record<string,unknown>)=>(await request('projects','POST',arg)).id,
   update:({id,...payload}:{id:string;[key:string]:unknown})=>request('projects','PUT',payload,id),
   remove:({id,...payload}:{id:string;[key:string]:unknown})=>request('projects','DELETE',payload,id)
