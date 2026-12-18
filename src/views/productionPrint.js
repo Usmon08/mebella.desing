@@ -31,14 +31,14 @@ function qrImage(value,partCode) {
   return {img,size};
 }
 
-export function partLabel(part,materials,projectName,holes=[]) {
-  const {img,size}=qrImage(partQrPayload(part,holes),part.code);
+export function partLabel(part,materials,projectName,holes=[],guideUrl) {
+  const {img,size}=qrImage(guideUrl||partQrPayload(part,holes),part.code);
   const cls='rp-part-tag'+(size>53?' rp-part-tag-large':'');
   return el('article',cls,el('div','rp-part-tag-text',
     el('strong','',part.code),el('b','',part.name),
     el('span','',projectName+' · '+part.moduleName),
     el('span','',dimensions(part.w,part.h,part.t)+' mm · '+matName(materials,part.material)),
-    el('small','','O‘lcham · Kromka · Presadka')),
+    el('small','',guideUrl?'3D joylashuv · O‘lcham · Kromka · Presadka':'O‘lcham · Kromka · Presadka')),
     img);
 }
 

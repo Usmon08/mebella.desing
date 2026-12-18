@@ -17,6 +17,12 @@ async function start(){
   const cloud=createClient(__SUPABASE_URL__,__SUPABASE_KEY__,{auth:{persistSession:false,autoRefreshToken:false}})
   const {data,error}=await cloud.rpc('mebella_get_client_share',{p_token:token})
   const row=Array.isArray(data)?data[0]:data
+  if(row?.snapshot?.kind==='assembly-guide-v1'){
+    const guide=new URL('/',location.origin)
+    guide.searchParams.set('assembly',token)
+    location.replace(guide.href)
+    return
+  }
   if(error||!row)throw Error('Havola topilmadi yoki 30 kunlik muddati tugagan.')
   const title=root.querySelector('h1')!
   title.textContent=row.project_name

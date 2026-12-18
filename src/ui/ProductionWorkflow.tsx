@@ -133,12 +133,13 @@ function PartExport({analysis,selected,exportPdf,labels}:any){
       {rows.map((p:any)=><option key={p.id} value={p.id}>{p.code} · {p.moduleName} / {p.name}</option>)}
     </select></label>:<p>Detal topilmadi.</p>}
     {part&&!labels&&<p>{part.code} · {part.w} × {part.h} × {part.t} mm</p>}
-    {labels&&<p className="rp-note">Bitta QRni skanerlaganda o‘lcham, kromka va barcha presadka teshiklari bir matnda ochiladi.</p>}
+    {labels&&<p className="rp-note">3D etiketkasidagi QR detalning yig‘ish joyini, o‘lchamini, kromkasini va presadkasini telefonda ochadi. Havola 30 kun amal qiladi.</p>}
     <div className="rp-actions">
       <button className="rp-btn rp-primary" disabled={!part||busy} onClick={()=>save(labels?'label':'remake')}>
         {labels?'Bitta etiketka PDF':'Qayta ishlab chiqarish PDF'}
       </button>
       {labels&&<button className="rp-btn" disabled={!analysis.parts.length||busy} onClick={()=>save('allLabels')}>Barcha etiketkalar PDF</button>}
+      {labels&&<button className="rp-btn" disabled={!analysis.parts.length||busy} onClick={()=>save('assemblyQr')}>3D yig‘ish etiketkalari PDF</button>}
     </div>
   </>
 }

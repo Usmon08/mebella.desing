@@ -30,7 +30,8 @@ import {portfolio,deviceLink,clearDeviceLink} from '../web/portfolio'
 import {CloudDialog} from '../web/CloudDialog'
 import {InnovationHub} from './ui/InnovationHub'
 import {AccessClock} from '../web/AccessClock'
-import {account,storageKey} from '../web/cloud'
+import {account,cloud,storageKey} from '../web/cloud'
+import {assemblyLink,assemblySnapshot} from './core/assemblyGuide.js'
 import {browserStudio, download} from '../web/browser'
 const modes=[['design','Konstruktor',Box],['catalog','Katalog',BookOpen],['parts','Detallar',Layers3],['drilling','Presadka',ScanLine],['nesting','Raskroy',Scissors],['worktop','Stoleshnitsa',PanelsTopLeft],['estimate','Smeta',ReceiptText],['giblab','GibLab',FileSpreadsheet]] as const
 const camNames:any={'3d':'Perspektiva',front:'Old',top:'Yuqori',side:'Yon'}
@@ -232,13 +233,24 @@ function App(){
  }
  async function exportProductionPdf(kind:string,id:string){
    const part=a.parts.find((part:any)=>part.id===id)
-   if(kind!=='allLabels' && !part)return
+   const guide=kind==='assemblyQr'
+   const allLabels=kind==='allLabels'||guide
+   if(!allLabels && !part)return
    let paper:HTMLElement|undefined
    try{
+     let guideLink
+     if(guide){
+       if(!cloud||!account)throw Error('3D yig‘ish etiketkalari uchun hisobga kiring.')
+       const {data,error}=await cloud.rpc('mebella_create_client_share',{
+         p_project_key:uuid(),p_project_name:p.name,p_snapshot:assemblySnapshot(p,a),p_price_uzs:0
+       }).single()
+       if(error||!data)throw error||Error('3D yig‘ish havolasi yaratilmadi.')
+       guideLink=(labelPart:any)=>assemblyLink(location.origin,data.share_token,labelPart.code)
+     }
      paper=kind==='remake'?stageReplacementCard(p,a,part):
-       stagePartLabels(p,a,kind==='allLabels'?a.parts:[part])
+       stagePartLabels(p,a,allLabels?a.parts:[part],guideLink)
      await Promise.all(Array.from(paper.querySelectorAll('img'),img=>img.decode()))
-     const title=kind==='allLabels'?p.name+' - etiketkalar':
+     const title=allLabels?p.name+(guide?' - 3D yig‘ish etiketkalari':' - etiketkalar'):
        part.code+(kind==='remake'?' - qayta ishlab chiqarish':' - etiketka')
      const result=await browserStudio.printPdf(title)
      if(result)toast('PDF saqlandi · '+result)

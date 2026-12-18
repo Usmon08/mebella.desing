@@ -27,7 +27,16 @@ function showWall(reason:'expired'|'unavailable'){
 }
 
 async function start(){
-  if(new URLSearchParams(location.search).has('share')){
+  const query=new URLSearchParams(location.search)
+  if(query.has('assembly')){
+    document.title='MEBELLA3D · Yig‘ish'
+    const script=document.createElement('script')
+    script.src='/assets/assembly-view.js'
+    script.onerror=()=>{document.getElementById('root')!.textContent='3D yig‘ish sahifasi yuklanmadi.'}
+    document.body.append(script)
+    return
+  }
+  if(query.has('share')){
     document.title='MEBELLA3D · Mijoz ko‘rigi'
     const script=document.createElement('script');script.src='/assets/public-share.js'
     script.onerror=()=>{document.getElementById('root')!.textContent='Mijoz havolasi yuklanmadi. Sahifani qayta oching.'}

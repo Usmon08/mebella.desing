@@ -14,7 +14,7 @@ if (url && (!/^https:\/\/[\w.-]+\/?$/.test(url) || !/^sb_publishable_[\w-]+$/.te
 }
 const connect = url ? ' '+new URL(url).origin : ''
 const csp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'"+connect+"; object-src 'none'; base-uri 'none'; form-action 'self'"
-const styles = ['studio', 'catalog', 'partEditor', 'share', 'workshop', 'room2d', 'innovation'].map(name=>'src/ui/'+name+'.css').concat('src/views/views.css','web/cloud.css','web/mobile.css')
+const styles = ['studio', 'catalog', 'partEditor', 'share', 'workshop', 'room2d', 'innovation'].map(name=>'src/ui/'+name+'.css').concat('src/views/views.css','web/cloud.css','web/mobile.css','web/assembly-view.css')
 await mkdir('dist/assets', {recursive:true})
 await Promise.all([
   cp('assets','dist/assets',{recursive:true}),
@@ -23,7 +23,7 @@ await Promise.all([
     await cp(file,'dist/'+file)
   }),
   build({
-    entryPoints:{app:'web/main.ts', 'customer-view':'src/share/viewer.js', 'public-share':'web/public-share.ts'},
+    entryPoints:{app:'web/main.ts', 'customer-view':'src/share/viewer.js', 'public-share':'web/public-share.ts','assembly-view':'web/assembly-view.ts'},
     outdir:'dist/assets', bundle:true, platform:'browser', minify:true, format:'iife', target:['chrome110','safari16.4','firefox115'],
     define:{__SUPABASE_URL__:JSON.stringify(url),__SUPABASE_KEY__:JSON.stringify(key),'process.env.NODE_ENV':'"production"'},
     plugins:[{name:'local-three',setup(build){

@@ -546,6 +546,7 @@ export class FurnitureScene {
     }
     this.positionCamera();
     this.renderer.render(this.scene,this.camera);
+    this.callbacks.onRender?.(this.camera);
     this.dims.draw(this.entries.get(this.selectedId),this.camera,this.width,this.height,this.view,this.options.dimensions&&!this.partEditor);
     if(animating)this.invalidate();
   }

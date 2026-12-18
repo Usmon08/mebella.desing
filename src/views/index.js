@@ -51,10 +51,10 @@ export function stageAssemblyCards(project,analysis,modules) {
   }
   return paper;
 }
-export function stagePartLabels(project,analysis,parts) {
+export function stagePartLabels(project,analysis,parts,guideLink) {
   const materials=materialMap(analysis), drilling=holesByPart(analysis.holes);
   return stage(project,'Detal etiketkalari',el('div','rp-tag-grid',
-    parts.map(part=>partLabel(part,materials,project.name,drilling.get(part.id)))));
+    parts.map(part=>partLabel(part,materials,project.name,drilling.get(part.id),guideLink?.(part)))));
 }
 export function stageReplacementCard(project,analysis,part) {
   return stage(project,'Detalni qayta ishlab chiqarish · '+part.code,replacementCard(project,analysis,part));

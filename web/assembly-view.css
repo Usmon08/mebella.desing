@@ -1,0 +1,34 @@
+body.assembly-page{height:auto;overflow:auto;background:#101418;color:#eef0ee;color-scheme:dark}
+.assembly-guide{max-width:1340px;margin:auto;padding:clamp(12px,3vw,32px);font:15px/1.5 system-ui,sans-serif}
+.assembly-guide header{display:flex;align-items:center;gap:14px;padding:0 0 14px}
+.assembly-guide header img{width:44px;height:44px;object-fit:contain}
+.assembly-guide header strong{color:#edc98e;font-size:12px;font-weight:650}
+.assembly-guide h1{font-size:clamp(20px,4vw,32px);line-height:1.2;margin:3px 0}
+.assembly-status:empty{display:none}
+.assembly-status{margin:0 0 12px;color:#edc98e}
+.assembly-layout{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(290px,1fr);gap:16px;align-items:start}
+.assembly-layout[hidden],.assembly-numbers[hidden],.assembly-numbers button[hidden]{display:none}
+.assembly-model,.assembly-details{border:1px solid #414952;border-radius:12px;overflow:hidden;background:#191f25}
+.assembly-stage{height:clamp(300px,56dvh,660px);position:relative}
+.assembly-canvas,.assembly-numbers{position:absolute;inset:0}
+.assembly-numbers{pointer-events:none;overflow:hidden}
+.assembly-numbers button{pointer-events:auto;position:absolute;transform:translate(-50%,-50%);padding:1px 6px;background:#213d4a;color:#f7f6eb;border:1px solid #a5c3ce;border-radius:10px;font:700 12px/1.5 system-ui}
+.assembly-numbers button[aria-pressed=true]{background:#ffbc59;color:#181612;border-color:#fff1c8;z-index:1}
+.assembly-controls,.assembly-details{padding:12px}
+.assembly-controls{display:grid;gap:8px}
+.assembly-controls label{display:flex;gap:10px;align-items:center}
+.assembly-controls input[type=range]{flex:1;min-width:90px;accent-color:#ffbc59}
+.assembly-controls input[type=checkbox]{accent-color:#ffbc59}
+.assembly-controls div{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.assembly-controls button,.assembly-details select{min-height:38px;padding:6px 10px;border:1px solid #55616b;border-radius:7px;background:#252e38;color:#fff;font:inherit}
+.assembly-controls button:disabled{opacity:.45}
+.assembly-controls button[aria-pressed=true]{border-color:#ffbc59;color:#ffcb79}
+.assembly-details label{display:grid;gap:4px}
+.assembly-details select{width:100%}
+.assembly-card h2{font-size:19px;margin:13px 0 2px}
+.assembly-card h3{font-size:15px;margin:14px 0 4px}
+.assembly-card p{margin:4px 0;color:#d6dbe0}
+.assembly-table{overflow-x:auto}
+.assembly-table table{width:100%;border-collapse:collapse;font-size:13px}
+.assembly-table :is(th,td){text-align:left;padding:5px;border-bottom:1px solid #434b54}
+@media(max-width:760px){.assembly-layout{grid-template-columns:1fr}.assembly-stage{height:48dvh}}
