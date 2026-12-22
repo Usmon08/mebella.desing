@@ -54,6 +54,24 @@ export function partsForModule(m, project = {}, materialMap = null) {
       p.edgeM=edgeLengthM(p);
     }
     attachCutouts(p,m,project.settings);
+    const detailKey=p.id.slice(m.id.length+1);
+    const pro=m.detailSettings?.[detailKey];
+    if(pro?.grain==='none')p.grain=false;
+    if(pro?.grain==='x'||pro?.grain==='y'){p.grain=true;p.grainAxis=pro.grain;}
+    p.machining=Array.isArray(pro?.machining)?pro.machining:[];
+    if(m.continuousGrain && ['door','drawerFront'].includes(p.role))p.textureOrigin=[(m.x||0)+p.x,(m.y||0)+p.y,(m.z||0)+p.z];
+    if(m.mirrorX){
+      p.x=m.w-p.x-p.sx;
+      if(p.role==='left')p.role='right';else if(p.role==='right')p.role='left';
+      if(p.hingeSide==='left')p.hingeSide='right';else if(p.hingeSide==='right')p.hingeSide='left';
+      p.name=p.name.replace(/Chap|chap|O‘ng|o‘ng/g,s=>({Chap:'O‘ng',chap:'o‘ng','O‘ng':'Chap','o‘ng':'chap'}[s]));
+      if(p.plane!=='zy'){
+        if(p.outline)p.outline=p.outline.map(([x,y])=>[p.w-x,y]).reverse();
+        if(p.cutouts)p.cutouts=p.cutouts.map(c=>({...c,x:p.w-c.x-c.w}));
+        p.machining=p.machining.map(c=>({...c,x:p.w-c.x-c.w}));
+        [p.edges.left,p.edges.right]=[p.edges.right,p.edges.left];
+      }
+    }
     return [p];
   });
 }
@@ -375,4 +393,5 @@ function buildPanels(m,project,stock) {
   }
   return parts;
 }
+
 

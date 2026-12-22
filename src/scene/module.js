@@ -33,13 +33,13 @@ function boardUV(g,p,unit) {
   const offset = (p.id || '').split('').reduce((n,c)=>(31*n+c.charCodeAt(0))>>>0,0) % 191;
   const scale = unit ? [p.sx,p.sy,p.sz] : [1,1,1];
   for(let i=0;i<coords.count;i++){
-    const values=[coords.getX(i),coords.getY(i),coords.getZ(i)].map((v,j)=>v*scale[j]);
+    const values=[coords.getX(i),coords.getY(i),coords.getZ(i)].map((v,j)=>v*scale[j]+(p.textureOrigin?.[j]||0));
     const normal=[Math.abs(normals.getX(i)),Math.abs(normals.getY(i)),Math.abs(normals.getZ(i))];
     const normalAxis=normal.indexOf(Math.max(...normal));
     const inPlane=[0,1,2].filter(axis=>axis!==normalAxis);
     const vAxis=inPlane.includes(desired)?desired:inPlane[1];
     const uAxis=inPlane.find(axis=>axis!==vAxis);
-    uv.setXY(i,(values[uAxis]+offset)/470,(values[vAxis]+offset)/1420);
+    uv.setXY(i,(values[uAxis]+(p.textureOrigin?0:offset))/470,(values[vAxis]+(p.textureOrigin?0:offset))/1420);
   }
 }
 
@@ -48,6 +48,24 @@ function boardCutouts(p) {
 }
 
 export function addBoardMesh(parent,p,surfaces,holes=boardCutouts(p)) {
+  const ops=(p.machining||[]).filter(o=>['x','y','w','h','depth'].every(k=>Number.isFinite(o[k]))&&o.x>=0&&o.y>=0&&o.w>0&&o.h>0&&o.x+o.w<=p.w&&o.y+o.h<=p.h&&o.depth>0&&o.depth<p.t);
+  if(ops.length&&!p.outline&&!holes.length){
+    // Partition the panel at pocket boundaries. Cells retain their remaining
+    // thickness, so grooves are actual recesses, not painted rectangles.
+    const xs=[...new Set([0,p.w,...ops.flatMap(o=>[o.x,o.x+o.w])])].sort((a,b)=>a-b);
+    const ys=[...new Set([0,p.h,...ops.flatMap(o=>[o.y,o.y+o.h])])].sort((a,b)=>a-b);
+    const group=new T.Group();parent.add(group);group.userData.partId=p.id;
+    for(let i=0;i<xs.length-1;i++)for(let j=0;j<ys.length-1;j++){
+      const x=xs[i],y=ys[j],w=xs[i+1]-x,h=ys[j+1]-y;
+      const depth=Math.max(0,...ops.filter(o=>x>=o.x&&y>=o.y&&x+w<=o.x+o.w&&y+h<=o.y+o.h).map(o=>o.depth));
+      const t=p.t-depth,q={...p,machining:[],w,h,t,textureOrigin:[p.x+x,p.y+y,p.z]};
+      if(p.plane==='xy')Object.assign(q,{x:p.x+x,y:p.y+y,z:p.z,sx:w,sy:h,sz:t});
+      else if(p.plane==='xz')Object.assign(q,{x:p.x+x,y:p.y,z:p.z+y,sx:w,sy:t,sz:h});
+      else Object.assign(q,{x:p.x,y:p.y+y,z:p.z+x,sx:t,sy:h,sz:w});
+      addBoardMesh(group,q,surfaces,[]);
+    }
+    return group;
+  }
   const material=surfaces.board(p.material,p.role);
   const shaped=!!(p.outline || holes.length);
   let mesh;
@@ -74,6 +92,10 @@ export function addBoardMesh(parent,p,surfaces,holes=boardCutouts(p)) {
 // All transforms are defined in module-local mm, so a rotated cabinet carries
 // the sliding rails and every moving component along its own axes.
 export function applyMotion(f) {
+  if(f.foldLeader){
+    const value=f.foldLeader.value,t=value*value*(3-2*value);
+    f.pivot.position.copy(f.origin);f.pivot.rotation.set(0,t*2*(f.foldLeader.openAngle??CABINET_DOOR_ANGLE),0);return;
+  }
   const t=f.value*f.value*(3-2*f.value);
   f.pivot.position.copy(f.origin);
   f.pivot.rotation.set(0,0,0);
@@ -87,6 +109,11 @@ export function applyMotion(f) {
   if(f.mode==='cornerSide') f.pivot.rotation.y=-t*CABINET_DOOR_ANGLE;
   if(f.mode==='top') f.pivot.rotation.x=-t*CABINET_DOOR_ANGLE;
   if(f.mode==='bottom') f.pivot.rotation.x=t*1.45;
+  if(f.foldFollower){
+    f.foldFollower.pivot.position.copy(f.foldFollower.origin);
+    f.foldFollower.pivot.rotation.set(0,t*2*(f.openAngle??CABINET_DOOR_ANGLE),0);
+  }
+  if(f.mode==='carousel')f.pivot.rotation.y=t*Math.PI*.75;
   for(const link of f.hingeLinks||[]) updateHingeLink(link);
   for(const arm of f.arms||[]){
     const end=arm.closed.clone().sub(f.origin).applyQuaternion(f.pivot.quaternion).add(f.pivot.position);
@@ -165,6 +192,23 @@ export function buildModule(mod,project,surfaces,finalRuns=null) {
       applyMotion(f);
     }
   }
+  if(mod.folding){
+    const ordered=parts.filter(p=>p.role==='door').sort((a,b)=>a.x-b.x);
+    for(let i=0;i+1<ordered.length;i+=2){
+      const first=fronts.get('door:'+(ordered[i].doorIndex+1));
+      const second=fronts.get('door:'+(ordered[i+1].doorIndex+1));
+      if(!first||!second)continue;
+      first.mode='left';first.origin.x=ordered[i].x;
+      second.mode='foldFollower';second.origin.x=ordered[i+1].x;
+      first.content.position.copy(first.origin).multiplyScalar(-1);
+      second.content.position.copy(second.origin).multiplyScalar(-1);
+      second.foldLeader=first;
+      first.content.add(second.pivot);
+      second.content.userData.frontKey=first.key;
+      first.foldFollower=second;
+      applyMotion(first);applyMotion(second);
+    }
+  }
   const drawerIndices=new Set(parts.filter(p=>p.role==='drawerFront' ||
     (mod.facadeStyle==='facadeless' && p.role==='drawerSide')).map(p=>p.drawerIndex));
   for(const i of drawerIndices){
@@ -187,7 +231,7 @@ export function buildModule(mod,project,surfaces,finalRuns=null) {
     const holes=boardCutouts(p);
     addBoardMesh(dest,p,surfaces,holes);
     if(isFacade) {
-      const links=doorFittings(dest,root,p,mod,p.hingeSide,m,parts);
+      const links=doorFittings(dest,root,p,mod,mod.folding?'slide':p.hingeSide,m,parts);
       if(f&&links.length) {
         f.hingeLinks=links;
         applyMotion(f);
@@ -239,7 +283,29 @@ export function buildModule(mod,project,surfaces,finalRuns=null) {
   }
   undercarriage(root,mod,m);
   installedFittings(root,mod,parts,m);
+  if(mod.cornerMechanism){
+    const t=mod.thickness||16,innerW=mod.w-2*t-30,innerD=mod.d-2*t-40;
+    const cy=(mod.leg||0)+t+80,cx=mod.w/2,cz=mod.d/2;
+    if(mod.cornerMechanism==='carousel'){
+      const content=makeFront('mechanism:corner','Burchak karuseli',v3(cx,cy,cz),'carousel');
+      const radius=Math.max(20,Math.min(innerW,innerD)/2);
+      for(const y of [cy,cy+Math.max(100,(mod.h-cy)*.45)]){
+        const tray=new T.Mesh(new T.CylinderGeometry(radius,radius,8,48),m.steel);
+        tray.position.set(cx,y,cz);tray.userData.ownGeometry=true;content.add(tray);
+      }
+      rod(content,m.iron,v3(cx,cy-40,cz),v3(cx,mod.h-60,cz),12);
+    }else{
+      const content=makeFront('mechanism:corner','Chiqariladigan savat',v3(0,0,0),'drawer',Math.max(100,innerD*.75));
+      const w=Math.max(40,innerW*.7),d=Math.max(40,innerD*.75),x=t+15,z=t+20;
+      for(const y of [cy,cy+Math.max(100,(mod.h-cy)*.4)]){
+        box(content,m.steel,x,y,z,w,5,d);
+        for(const px of [x,x+w-4])box(content,m.rim,px,y,z,4,65,d);
+        for(const pz of [z,z+d-4])box(content,m.rim,x,y,pz,w,65,4);
+      }
+    }
+  }
   return {root,fronts,facades};
 }
+
 
 

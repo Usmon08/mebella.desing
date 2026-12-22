@@ -7,6 +7,7 @@ import { buildModule, applyMotion } from './module.js';
 import { Room } from './room.js';
 import { Dimensions } from './dimensions.js';
 import { PartEditor } from './partEditor.js';
+import {placementIssue} from './placement.js';
 
 const radians=T.MathUtils.degToRad;
 const clamp=T.MathUtils.clamp;
@@ -122,7 +123,7 @@ export class FurnitureScene {
   update(project,selectedId=null) {
     const mods=Array.isArray(project.modules)?project.modules:[];
     const materialToken=JSON.stringify(project.materials||[]);
-    const partSettings=JSON.stringify([project.settings?.gap,project.settings?.worktop,project.settings?.cutouts,project.settings?.kitchenStyle||'handles']);
+    const partSettings=JSON.stringify([project.settings?.gap,project.settings?.worktop,project.settings?.cutouts,project.settings?.kitchenStyle||'handles',project.settings?.proTransparent]);
     const rebuildAll=this.materialToken!==materialToken || this.partSettings!==partSettings;
     if(this.materialToken!==materialToken) {
       this.surfaces.setRecords([...effectiveCatalog(materials,project.materials).values()]);
@@ -151,6 +152,11 @@ export class FurnitureScene {
       if(!e || token!==e.token || rebuildAll) {
         const old=e;
         e=buildModule(mod,project,this.surfaces,tops);
+        if(project.settings?.proTransparent)e.root.traverse(node=>{
+          if(!node.isMesh||!node.userData.partId)return;
+          node.material=node.material.clone();node.userData.ownMaterial=true;
+          node.material.transparent=true;node.material.opacity=.24;node.material.depthWrite=false;
+        });
         for(const facade of e.facades)facade.visible=!this.facadesHidden;
         e.token=token;
         if(old){
@@ -191,6 +197,19 @@ export class FurnitureScene {
       this.keyLight.shadow.camera.updateProjectionMatrix();
     }
     this.selectedId=this.entries.has(selectedId)?selectedId:null;
+    if(this.proOverlay)freeTree(this.proOverlay);
+    this.proOverlay=new T.Group();this.scene.add(this.proOverlay);
+    if(project.settings?.proCollisions)for(const mod of mods){
+      if(!placementIssue(mod,mods,project.room||project.settings?.room))continue;
+      const box=new T.Box3Helper(moduleBounds(mod),0xff3b30);
+      box.userData.ownGeometry=true;box.userData.ownMaterial=true;this.proOverlay.add(box);
+    }
+    if(project.settings?.showUtilities!==false)for(const point of project.settings?.utilities||[]){
+      if(!['x','y','z'].every(k=>Number.isFinite(point[k])))continue;
+      const color={water:0x2ba8ff,electric:0xffcf43,gas:0xff8351}[point.type]||0xffffff;
+      const mesh=new T.Mesh(new T.SphereGeometry(25,12,8),new T.MeshBasicMaterial({color}));
+      mesh.position.set(point.x,point.y,point.z);mesh.userData.ownGeometry=true;mesh.userData.ownMaterial=true;this.proOverlay.add(mesh);
+    }
     for(const key of ['grid','dimensions','snap','snapThreshold']){
       if(project.settings?.[key]!=null)this.options[key]=project.settings[key];
     }
@@ -551,6 +570,7 @@ export class FurnitureScene {
     if(animating)this.invalidate();
   }
   dispose(){
+    if(this.proOverlay)freeTree(this.proOverlay);
     if(this.raf)cancelAnimationFrame(this.raf);
     this.resizeObserver.disconnect();this.events.abort();
     this.partEditor?.dispose();

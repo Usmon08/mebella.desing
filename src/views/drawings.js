@@ -50,6 +50,11 @@ export function drillingDrawing(part, holes, scale = 1) {
     svg.append(svgEl('polygon',{points,...panelStyle}));
   } else svg.append(svgEl('rect', { x: 0, y: 0, width: part.w, height: part.h, ...panelStyle }));
   for (const cut of part.cutouts || []) svg.append(svgEl('rect', { x:cut.x,y:part.h-cut.y-cut.h,width:cut.w,height:cut.h,fill:'#e4d8c2',stroke:ink,'stroke-width':unit }));
+  for(const [i,op] of (part.machining||[]).entries()){
+    if(!['x','y','w','h','depth'].every(k=>Number.isFinite(op[k])))continue;
+    svg.append(svgEl('rect',{x:op.x,y:part.h-op.y-op.h,width:op.w,height:op.h,fill:'#d9e7cf',stroke:'#48653c','stroke-width':unit}));
+    svg.append(label(op.x+op.w/2,part.h-op.y-op.h/2,`F${i+1}: ${n(op.w)}×${n(op.h)} / ${n(op.depth)} mm`,unit*8));
+  }
   measures(svg, part.w, part.h, unit);
   for (const [i, hole] of holes.entries()) {
     const cx = hole.x, cy = part.h - hole.y, r = hole.diameter / 2;

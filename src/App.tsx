@@ -32,6 +32,7 @@ import {InnovationHub} from './ui/InnovationHub'
 import {AccessClock} from '../web/AccessClock'
 import {account,cloud,storageKey} from '../web/cloud'
 import {assemblyLink,assemblySnapshot} from './core/assemblyGuide.js'
+import {WorkshopPro} from './ui/WorkshopPro'
 import {browserStudio, download} from '../web/browser'
 const modes=[['design','Konstruktor',Box],['catalog','Katalog',BookOpen],['parts','Detallar',Layers3],['drilling','Presadka',ScanLine],['nesting','Raskroy',Scissors],['worktop','Stoleshnitsa',PanelsTopLeft],['estimate','Smeta',ReceiptText],['giblab','GibLab',FileSpreadsheet]] as const
 const camNames:any={'3d':'Perspektiva',front:'Old',top:'Yuqori',side:'Yon'}
@@ -43,6 +44,7 @@ function App(){
  useEffect(()=>{if(portfolioDevice)D('portfolio')},[portfolioDevice])
  const [allMaterials,AllMaterials]=useState(false)
  const [facadesHidden,setFacadesHidden]=useState(false)
+ const [assistantPrompt,setAssistantPrompt]=useState('')
  const [grid,G]=useState(true),[dims,H]=useState(true),[snap,N]=useState(true),[note,Note]=useState(''),[revision,Rev]=useState(0)
  const [phonePanel,PhonePanel]=useState<'scene'|'properties'|'materials'>('scene')
  const [collapsed,C]=useState(false),[error,E]=useState('')
@@ -349,7 +351,8 @@ function App(){
  return <div className="studio">
  <header className="titlebar"><div className="brand"><span className="brand-mark"><img src="./assets/brand-mark.png" width={38} height={26} alt=""/></span><strong>Mebel<span>3D</span></strong><small>PRO</small></div>
  <nav className="menus">{Object.keys(menus).map(k=><div key={k}><button onClick={()=>Menu(menu===k?'':k)} className={menu===k?'open':''}>{k}</button>{menu===k&&<div className="flyout">{menus[k].map(([label,cmd,hint]:any)=><button key={cmd} onClick={()=>{Menu('');if(commands[cmd])commands[cmd]();else switchMode(cmd)}}><span>{label}</span><kbd>{hint}</kbd></button>)}</div>}</div>)}</nav>
- <button className="assistant-btn" aria-label="AI yordamchi" onClick={()=>D('assistant')}><Sparkles size={14}/><span>AI yordamchi</span></button><AccessClock/></header>
+ <button className="pro-entry" onClick={()=>D('workshopPro')}>Ustaxona PRO</button>
+ <button className="assistant-btn" aria-label="AI yordamchi" onClick={()=>{setAssistantPrompt('');D('assistant')}}><Sparkles size={14}/><span>AI yordamchi</span></button><AccessClock/></header>
  {menu&&<div className="dismiss-menu" onClick={()=>Menu('')}/>}
  {dialog==='cloud'&&<CloudDialog close={()=>D('')} importFile={()=>{D('');void open()}} downloadFile={downloadProject}
   onOpen={v=>{newTab(parseProject(v.content),false,v.token);D('');toast('Bulutdagi loyiha ochildi')}}/>}
@@ -392,7 +395,7 @@ function App(){
  {mode!=='catalog'&&mode!=='design'&&<main className="report-page" ref={report}/>}</div>
  <footer className="status"><span><FileBox size={14}/>{p.name}</span><span>{p.modules.length} modul</span><span>{a.parts.length} detal</span><span>{a.sheets.length} list</span>{a.unplaced?.length>0&&<button onClick={()=>switchMode('nesting')}>{a.unplaced.length} detal sig‘madi</button>}<div className="fill"/><span>Jami narx</span><strong>{money(a.totals.total)}</strong></footer>
  {note&&<div role="status" className="toast"><Check size={16}/>{note}</div>}
- {dialog==='business'?<BusinessCenter project={p} projectKey={active.token?.id||p.jobId} analysis={a} close={()=>D('')} updateProject={edit} createFromVoice={(modules:any[])=>{try{if(!Array.isArray(modules)||!modules.length)throw Error('Natijada loyiha modullari topilmadi. Matnni o‘zgartiring va qayta urinib ko‘ring.');const project=makeProject('Ovozdan tuzilgan loyiha',modules);if(project.modules.length!==modules.length)throw Error('Modullar loyihaga qo‘shilmadi. Qayta urinib ko‘ring.');newTab(project);D('');toast('Yangi loyiha yaratildi — yuqoridagi loyiha tabiga o‘tdim.')}catch(error:any){toast(error?.message||'Loyiha yaratilmadi.');return false}return true}}/>:['wall','releases','remake','hardwareStock','partLabels'].includes(dialog)?<ProductionWorkflow key={dialog}
+ {dialog==='workshopPro'?<WorkshopPro project={p} analysis={a} selected={m} edit={edit} close={()=>D('')} scene={sc.current} openAI={(prompt:string)=>{setAssistantPrompt(prompt);D('assistant')}}/>:dialog==='business'?<BusinessCenter project={p} projectKey={active.token?.id||p.jobId} analysis={a} close={()=>D('')} updateProject={edit} createFromVoice={(modules:any[])=>{try{if(!Array.isArray(modules)||!modules.length)throw Error('Natijada loyiha modullari topilmadi. Matnni o‘zgartiring va qayta urinib ko‘ring.');const project=makeProject('Ovozdan tuzilgan loyiha',modules);if(project.modules.length!==modules.length)throw Error('Modullar loyihaga qo‘shilmadi. Qayta urinib ko‘ring.');newTab(project);D('');toast('Yangi loyiha yaratildi — yuqoridagi loyiha tabiga o‘tdim.')}catch(error:any){toast(error?.message||'Loyiha yaratilmadi.');return false}return true}}/>:['wall','releases','remake','hardwareStock','partLabels'].includes(dialog)?<ProductionWorkflow key={dialog}
    type={dialog} project={p} selected={m} analysis={a} close={()=>D('')} applyWall={applyWallPlan}
    exportPdf={exportProductionPdf} approve={approveRelease} saveFile={api.saveFile} edit={edit}/>:['presets','batch','review','assembly'].includes(dialog)?<ProductionTools key={dialog} type={dialog} project={p}
    module={m} analysis={a} close={()=>D('')} applyPreset={useCabinetPreset} applyBatch={applyModuleBatch}
@@ -401,7 +404,7 @@ function App(){
     stock={stock} scene={sc.current} close={()=>D('')} apply={applyInnovation}
     onClone={(copy:any)=>{newTab(parseProject(copy.content),false,copy.token);toast('Shablon nusxasi bulutga saqlandi.')}}
     onPhotoCreate={(draft:any)=>{newTab(parseProject(JSON.stringify(draft)),true,null);D('');toast('Suratdan qoralama ochildi. O‘lchamlarni tekshiring.')}}/>
-    :dialog==='stock'?<div className="scrim"><section className="dialog workshop-stock"><header><h2>Qoldiq plitalar ombori</h2><button onClick={()=>D('')}>Yopish</button></header><div className="dialog-body workshop-form"><StockPanel project={p} state={stock} signature={signature} cut={cut} analysis={a}/></div></section></div>:dialog==='assistant'?<AssistantDialog close={()=>D('')} project={p} initialMode='advice' onCreate={(project:any,keepOpen?:boolean)=>{newTab(parseProject(JSON.stringify(project)));if(!keepOpen)D('');toast('AI qoralamasi ochildi')}}/>:dialog==='portfolio'?<PortfolioDialog project={p} close={()=>D('')} api={portfolio} connectionCode={portfolioDevice} onConnected={()=>{clearDeviceLink();setPortfolioDevice(undefined)}}/>:dialog==='share'?<ShareDialog project={p} projectKey={active.token?.id||p.jobId} price={a.totals.total} close={()=>D('')}/>:dialog&&dialog!=='cloud'&&<Dialog key={dialog} type={dialog} quit={()=>D('')} ok={accept} p={dialog==='close'?tabs.find(s=>s.id===closing.current)?.project||p:p} m={m} a={a} target={!allMaterials&&m?.kind==='panel'?'front':target} allMaterials={allMaterials} setAllMaterials={AllMaterials} setMaterialTarget={Target}/> }
+    :dialog==='stock'?<div className="scrim"><section className="dialog workshop-stock"><header><h2>Qoldiq plitalar ombori</h2><button onClick={()=>D('')}>Yopish</button></header><div className="dialog-body workshop-form"><StockPanel project={p} state={stock} signature={signature} cut={cut} analysis={a}/></div></section></div>:dialog==='assistant'?<AssistantDialog close={()=>D('')} project={p} initialMode='advice' initialPrompt={assistantPrompt} onCreate={(project:any,keepOpen?:boolean)=>{newTab(parseProject(JSON.stringify(project)));if(!keepOpen)D('');toast('AI qoralamasi ochildi')}}/>:dialog==='portfolio'?<PortfolioDialog project={p} close={()=>D('')} api={portfolio} connectionCode={portfolioDevice} onConnected={()=>{clearDeviceLink();setPortfolioDevice(undefined)}}/>:dialog==='share'?<ShareDialog project={p} projectKey={active.token?.id||p.jobId} price={a.totals.total} close={()=>D('')}/>:dialog&&dialog!=='cloud'&&<Dialog key={dialog} type={dialog} quit={()=>D('')} ok={accept} p={dialog==='close'?tabs.find(s=>s.id===closing.current)?.project||p:p} m={m} a={a} target={!allMaterials&&m?.kind==='panel'?'front':target} allMaterials={allMaterials} setAllMaterials={AllMaterials} setMaterialTarget={Target}/> }
  {error&&<div className="scrim"><section className="dialog"><header><h2>Amalni bajarib bo‘lmadi</h2></header><div className="dialog-body"><p>{error}</p><button className="primary" onClick={()=>E('')}>Yopish</button></div></section></div>}
  </div>
 }

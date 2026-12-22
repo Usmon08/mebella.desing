@@ -108,6 +108,7 @@ export function drillModule(m, parts, settings={}) {
     }
   }
   for(const p of parts.filter(p=>p.role==='door')) {
+    if(m.folding)continue; // Folding-link drilling must come from its chosen fitting template.
     const side=p.hingeSide, top=side==='top';
     if(side==='slide') continue;
     const stations=hingeStations(top?p.w:p.h);
@@ -134,7 +135,9 @@ export function drillModule(m, parts, settings={}) {
   for(const hole of Array.isArray(m.holes)?m.holes:[]) {
     if(!hole)continue;
     const p=parts.find(p=>p.id===hole.partId || p.name===hole.part || p.legacyName===hole.part);
-    add(p,'custom',hole.label || 'Qo‘shimcha teshik',hole.face || 'Ichki yuza',+hole.x,+hole.y,+hole.diameter,+hole.depth,{manualId:hole.id});
+    const mirror=m.mirrorX&&p&&p.plane!=='zy';
+    const face=mirror?({'Chap qirra':'O‘ng qirra','O‘ng qirra':'Chap qirra'}[hole.face]||hole.face):hole.face;
+    add(p,'custom',hole.label || 'Qo‘shimcha teshik',face || 'Ichki yuza',mirror?p.w-hole.x:+hole.x,+hole.y,+hole.diameter,+hole.depth,{manualId:hole.id});
   }
   return applyDrillEdits(m,parts,holes);
 }

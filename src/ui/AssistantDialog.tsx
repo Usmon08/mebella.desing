@@ -24,8 +24,8 @@ async function imageData(file:File){
     return canvas.toDataURL('image/jpeg',0.85)
   }finally{bitmap.close()}
 }
-export function AssistantDialog({close,onCreate,project,initialMode='design'}:{close:()=>void,onCreate:(p:any,keepOpen?:boolean)=>void,project:any,initialMode?:Mode}){
-  const [mode,Mode]=useState<Mode>(initialMode),[prompt,Prompt]=useState(''),[picture,Picture]=useState<File>()
+export function AssistantDialog({close,onCreate,project,initialMode='design',initialPrompt=''}:{close:()=>void,onCreate:(p:any,keepOpen?:boolean)=>void,project:any,initialMode?:Mode,initialPrompt?:string}){
+  const [mode,Mode]=useState<Mode>(initialMode),[prompt,Prompt]=useState(initialPrompt),[picture,Picture]=useState<File>()
   const [key,Key]=useState(''),[configured,Configured]=useState(Boolean(webKey)),[busy,Busy]=useState(false)
   const [error,ErrorText]=useState(''),[answer,Answer]=useState(''),[sources,Sources]=useState<Source[]>([])
   const [draft,Draft]=useState<ReturnType<typeof assistantProject>>()

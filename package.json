@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "engines": {"node": "22.x"},
-  "scripts": {"build": "node web/build.mjs", "preview": "node web/preview.mjs"},
+  "scripts": {"build": "node web/build.mjs", "preview": "node web/preview.mjs", "test": "node tests/run.mjs"},
   "dependencies": {
     "@supabase/supabase-js": "2.120.0",
     "lucide-react": "0.454.0",

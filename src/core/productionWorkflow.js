@@ -57,7 +57,7 @@ export function productionManifest(analysis) {
   return analysis.parts.map(p=>({code:p.code,name:p.name,module:p.moduleName,
     dimensions:[p.w,p.h,p.t],material:p.material,
     edges:Object.keys(edgeCodes).map(side=>edgeThicknessAt(p,side)),
-    grain:[p.grain,p.grainAxis],outline:p.outline||null,cutouts:p.cutouts||[],
+    grain:[p.grain,p.grainAxis],outline:p.outline||null,cutouts:p.cutouts||[],machining:p.machining||[],
     holes:(holesById.get(p.id)||[]).map(h=>JSON.stringify(h)).sort()}));
 }
 
@@ -65,7 +65,7 @@ export function productionChanges(previous,current) {
   const before=new Map(previous.map(p=>[p.code,p]));
   const currentCodes=new Set(current.map(p=>p.code));
   const fields={name:'Nomi',module:'Modul',dimensions:'O‘lcham',material:'Material',edges:'Kromka',
-    grain:'Tola',outline:'Kontur',cutouts:'Kesim',holes:'Presadka'};
+    grain:'Tola',outline:'Kontur',cutouts:'Kesim',holes:'Presadka',machining:'Paz va frezalash'};
   const changes=[];
   for(const part of current){
     const old=before.get(part.code);

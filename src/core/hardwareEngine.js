@@ -31,5 +31,6 @@ export function hardwareForModule(m,parts,holes) {
     if(m.hasOven || m.kind==='oven') add('appliance_builtInOven',1);
   }
   for(const [id,qty] of Object.entries(m.extraHardware || {})) add(id,Number(qty));
+  if((m.folding||m.cornerMechanism)&&m.mechanismHardwareId)add(m.mechanismHardwareId,1);
   return bill;
 }
