@@ -1,4 +1,6 @@
 import React,{useEffect,useMemo,useState} from 'react'
+import {warehouseRevision} from '../../web/warehouse'
+import {WarehouseStatus} from './WarehouseStatus'
 import {defaultRoom} from '../scene/placement.js'
 import {isWallRowCabinet,wallLayout,productionManifest,productionChanges,
   readProductionReleases,readReleasePackage,readHardwareStock,saveHardwareStock,hardwareShortages} from '../core/productionWorkflow.js'
@@ -146,16 +148,19 @@ function PartExport({analysis,selected,exportPdf,labels}:any){
 
 function Hardware({project,analysis,saveFile}:any){
   const [stock,S]=useState<Record<string,number>>(readHardwareStock)
+  const [revision,R]=useState(()=>warehouseRevision('hardware'))
+  const [busy,B]=useState(false)
   const [message,M]=useState('')
   const missing=hardwareShortages(analysis.hardware,stock)
-  const save=()=>{try{saveHardwareStock(stock);M('Ombor qoldig‘i saqlandi.')}catch{M('Ombor qoldig‘ini saqlab bo‘lmadi.')}}
+  const save=async()=>{B(true);try{const saved=await saveHardwareStock(stock,revision);S(saved);R(warehouseRevision('hardware'));M('Ombor qoldig‘i bulutga saqlandi.')}catch(e:any){M(e.message||'Ombor qoldig‘ini saqlab bo‘lmadi.')}finally{B(false)}}
   return <>
+    <WarehouseStatus onRefresh={()=>{S(readHardwareStock());R(warehouseRevision('hardware'));M('Bulutdagi qoldiq yuklandi.')}}/>
     <p>Loyihaga kerak bo‘lgan furnituradan {missing.length} turini xarid qilish kerak.</p>
     <div className="production-picker"><table className="rp-table production-stock">
       <thead><tr><th>Furnitura</th><th>Kerak</th><th>Omborda</th><th>Xarid</th></tr></thead>
       <tbody>{analysis.hardware.map((row:any)=><tr key={row.id}>
         <td>{row.name}</td><td>{quantity.format(row.qty)} {row.unit}</td>
-        <td><input aria-label={row.name+' ombor qoldig‘i'} type="number" min="0" step="any"
+        <td><input disabled={busy} aria-label={row.name+' ombor qoldig‘i'} type="number" min="0" step="any"
           value={stock[row.id]??''} placeholder="0" onChange={e=>{
             const value=e.target.valueAsNumber
             S({...stock,[row.id]:Number.isFinite(value)?Math.max(0,value):0})
@@ -164,7 +169,7 @@ function Hardware({project,analysis,saveFile}:any){
       </tr>)}</tbody>
     </table></div>
     <div className="rp-actions">
-      <button className="rp-btn rp-primary" onClick={save}>Qoldiqni saqlash</button>
+      <button className="rp-btn rp-primary" disabled={busy} onClick={save}>Qoldiqni saqlash</button>
       <button className="rp-btn" disabled={!missing.length} onClick={()=>saveFile(project.name.slice(0,95)+' - furnitura xaridi.csv',
         csvText([['Furnitura','Birlik','Kerak','Omborda','Xarid'],...missing.map(r=>[r.name,r.unit,r.qty,r.available,r.missing])]))}>
         Xarid ro‘yxatini CSVga saqlash

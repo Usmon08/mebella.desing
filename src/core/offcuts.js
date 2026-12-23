@@ -1,19 +1,14 @@
-import {storageKey as accountStorageKey} from '../../web/cloud'
+import {readWarehouse,saveWarehouse} from '../../web/warehouse'
 import {analyze} from './index.js';
 import {sheetSize} from './nestingEngine.js';
-const storageKey='mebel3d.workshop.stock.v1';
 export function readStock(){
-  const raw=localStorage.getItem(accountStorageKey(storageKey));
-  return raw?JSON.parse(raw):{rev:0,pieces:[],cuts:[]};
+  return readWarehouse('offcuts');
 }
 export async function updateStock(rev,change){
-  await navigator.locks.request(storageKey,()=>{
-    const state=readStock();
-    if(state.rev!==rev)throw Error('Ombor yangilandi. Raskroyni qayta tekshiring.');
-    change(state);state.rev++;
-    localStorage.setItem(accountStorageKey(storageKey),JSON.stringify(state));
-    window.dispatchEvent(new Event('stock-updated'));
-  });
+  const state=readStock();
+  if(state.rev!==rev)throw Error('Ombor yangilandi. Raskroyni qayta tekshiring.');
+  change(state);
+  await saveWarehouse('offcuts',rev,state);
 }
 export function analyzeWithStock(project,state){
   let signature,cut;

@@ -1,4 +1,5 @@
 import {storageKey as accountStorageKey} from '../../web/cloud'
+import {readWarehouse,saveWarehouse} from '../../web/warehouse'
 import {edgeCodes,edgeThicknessAt} from './edgebandEngine.js';
 import {isLowerCabinet} from './lowerCabinet.js';
 import {createModule,blankPanelTemplate} from './catalog.js';
@@ -120,15 +121,14 @@ export function readReleasePackage(id){
   return productionTransaction('readonly',(_store,packages)=>packages.get(id));
 }
 
-const hardwareKey='mebel3d.hardwareStock.1';
 export function readHardwareStock(){
   try {
-    const current=JSON.parse(localStorage.getItem(accountStorageKey(hardwareKey))||'{}');
+    const current=readWarehouse('hardware');
     return Object.fromEntries(Object.entries(current).filter(([,v])=>Number.isFinite(v)&&v>=0));
   }catch{return {};}
 }
-export function saveHardwareStock(stock){
-  localStorage.setItem(accountStorageKey(hardwareKey),JSON.stringify(stock));
+export async function saveHardwareStock(stock,revision){
+  return saveWarehouse('hardware',revision,stock);
 }
 export function hardwareShortages(hardware,stock){
   return hardware.map(row=>{

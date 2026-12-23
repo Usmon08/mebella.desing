@@ -1,4 +1,6 @@
-import React,{useMemo,useState} from 'react'
+import React,{useEffect,useMemo,useState} from 'react'
+import {readWarehouse,saveWarehouse} from '../../web/warehouse'
+import {WarehouseStatus} from './WarehouseStatus'
 import {arrangeWall,cloneGroup,visibleEdges,machiningError,templateHoles,flippedDrawingPart,flipHole,toolsForJob,readiness,requirements,inventoryRows,reserveInventory,costing,editCommand,finite} from '../core/workshopPro.js'
 import {setPartEdgeBands} from '../core/edgebandEngine.js'
 import {storageKey} from '../../web/cloud'
@@ -40,7 +42,9 @@ export function WorkshopPro({project,analysis,selected,edit,close,scene,openAI}:
  const [op,Op]=useState<any>({kind:'groove',x:10,y:10,w:4,h:100,depth:4,toolDiameter:4})
  const [templates,Templates]=useState<any[]>(()=>read('mebella.drillTemplates.1',[])),[templateName,TemplateName]=useState('Mening presadkam'),[templateIndex,TemplateIndex]=useState('0')
  const [flip,Flip]=useState('x'),[command,Command]=useState(''),[planned,Planned]=useState<any>(null)
- const [stock,Stock]=useState<any>(()=>read('mebella.materialStock.1',{rev:0,items:{},reservations:{}}))
+ const [stock,Stock]=useState<any>(()=>readWarehouse('materials'))
+ const [draftRev,DraftRev]=useState<number|null>(null)
+ useEffect(()=>{const refresh=()=>{Stock(readWarehouse('materials'));OffcutStock(readStock())};window.addEventListener('warehouse-updated',refresh);return()=>window.removeEventListener('warehouse-updated',refresh)},[])
  const [payment,Payment]=useState(''),[paymentDate,PaymentDate]=useState(new Date().toLocaleDateString('en-CA'))
  const [draftQty,DraftQty]=useState<Record<string,string>>({}),[draftMinimum,DraftMinimum]=useState<Record<string,string>>({})
  const needs=useMemo(()=>requirements(analysis),[analysis]),rows=inventoryRows(stock,needs,project.jobId)
@@ -51,9 +55,11 @@ export function WorkshopPro({project,analysis,selected,edit,close,scene,openAI}:
  function setting(key:string,value:any){edit((p:any)=>{p.settings[key]=value})}
  function updateFinance(patch:any){setting('workshopFinance',{...finance,...patch})}
  function detail(change:(d:any)=>void){if(!part||!module)throw Error('Detal tanlang.');edit((p:any)=>{const m=p.modules.find((m:any)=>m.id===module.id);m.detailSettings??={};const d=m.detailSettings[part.id.slice(m.id.length+1)]??={};change(d)})}
- async function stockEdit(change:(s:any)=>any){
-  const apply=()=>{const current=read('mebella.materialStock.1',{rev:0,items:{},reservations:{}});if(current.rev!==stock.rev){Stock(current);throw Error('Ombor boshqa oynada yangilandi. Yangi qoldiqni tekshirib qayta bosing.')}const next=change(structuredClone(current));next.rev++;write('mebella.materialStock.1',next);Stock(next)}
-  if(navigator.locks)await navigator.locks.request(storageKey('mebella.materialStock.1'),apply);else apply()
+ async function stockEdit(change:(s:any)=>any,revision=stock.rev){
+  const current=readWarehouse('materials')
+  if(current.rev!==revision)throw Error('Ombor yangilangan. Kiritgan qiymatlaringiz yuborilmadi. Yangilashni bosib yangi qoldiqni tekshiring.')
+  const next=await saveWarehouse('materials',revision,change(structuredClone(current)))
+  Stock(next)
  }
  const selectedList=<div className="pro-module-list"><button onClick={()=>Ids(project.modules.map((m:any)=>m.id))}>Barchasini tanlash</button><button onClick={()=>Ids([])}>Tozalash</button>{project.modules.map((m:any)=><label key={m.id}><input type="checkbox" checked={ids.includes(m.id)} onChange={e=>Ids(e.target.checked?[...ids,m.id]:ids.filter(id=>id!==m.id))}/>{m.name} · {m.w} mm</label>)}</div>
  const partSelect=<label className="form-row">Detal<select value={partId} onChange={e=>PartId(e.target.value)}>{analysis.parts.map((p:any)=><option key={p.id} value={p.id}>{p.code} · {p.moduleName} / {p.name}</option>)}</select></label>
@@ -112,9 +118,10 @@ export function WorkshopPro({project,analysis,selected,edit,close,scene,openAI}:
   <h3>Kerakli asboblar</h3><table><thead><tr><th>Asbob</th><th>Ishlov soni</th><th>Chuqurliklar, mm</th></tr></thead><tbody>{toolsForJob(analysis).map((t:any)=><tr key={t.name}><td>{t.name}</td><td>{t.count}</td><td>{t.depths.join(', ')}</td></tr>)}</tbody></table>
  </>}
  {tab==='inventory'&&<>
-  <p>Bu ombor shu brauzer va hisobda saqlanadi. Band qilish boshqa buyurtmalarga qoladigan miqdorni kamaytiradi.</p>
-  <div className="pro-table"><table><thead><tr><th>Material</th><th>Kerak</th><th>Jami qoldiq</th><th>Minimum</th><th>Boshqa buyurtmaga band</th><th>Yetishmaydi</th></tr></thead><tbody>{rows.map((r:any)=><tr key={r.key}><td>{r.name}{r.low?' ⚠':''}</td><td>{r.qty} {r.unit}</td><td><input aria-label={r.name+' qoldiq'} type="number" min="0" value={draftQty[r.key]??r.quantity} onChange={e=>DraftQty({...draftQty,[r.key]:e.target.value})}/></td><td><input aria-label={r.name+' minimum'} type="number" min="0" value={draftMinimum[r.key]??r.minimum} onChange={e=>DraftMinimum({...draftMinimum,[r.key]:e.target.value})}/></td><td>{r.reserved}</td><td>{r.missing.toFixed(3)}</td></tr>)}</tbody></table></div>
-  <button onClick={()=>run(async()=>{await stockEdit(s=>{for(const r of rows){const quantity=finite(draftQty[r.key]??r.quantity,0,1e9),minimum=finite(draftMinimum[r.key]??r.minimum,0,1e9);const reserved=Object.values(s.reservations).reduce((sum:number,v:any)=>sum+(v[r.key]||0),0);if(quantity<reserved)throw Error(r.name+': jami band miqdordan kam qoldiq kiritib bo‘lmaydi.');s.items[r.key]={quantity,minimum,name:r.name,unit:r.unit}}return s});DraftQty({});DraftMinimum({});Notice('Ombor saqlandi.')})}>Qoldiqlarni saqlash</button>
+  <WarehouseStatus onRefresh={()=>{Stock(readWarehouse('materials'));DraftQty({});DraftMinimum({});DraftRev(null)}}/>
+  <p>Ombor hisobingizga bulutda saqlanadi. Boshqa qurilmadan kirganda ham ko‘rinadi. Yangilash tugmasi saqlanmagan maydonlarni bulutdagi qiymatlar bilan almashtiradi.</p>
+  <div className="pro-table"><table><thead><tr><th>Material</th><th>Kerak</th><th>Jami qoldiq</th><th>Minimum</th><th>Boshqa buyurtmaga band</th><th>Yetishmaydi</th></tr></thead><tbody>{rows.map((r:any)=><tr key={r.key}><td>{r.name}{r.low?' ⚠':''}</td><td>{r.qty} {r.unit}</td><td><input aria-label={r.name+' qoldiq'} type="number" min="0" value={draftQty[r.key]??r.quantity} onChange={e=>{DraftRev(v=>v??stock.rev);DraftQty({...draftQty,[r.key]:e.target.value})}}/></td><td><input aria-label={r.name+' minimum'} type="number" min="0" value={draftMinimum[r.key]??r.minimum} onChange={e=>{DraftRev(v=>v??stock.rev);DraftMinimum({...draftMinimum,[r.key]:e.target.value})}}/></td><td>{r.reserved}</td><td>{r.missing.toFixed(3)}</td></tr>)}</tbody></table></div>
+  <button onClick={()=>run(async()=>{await stockEdit(s=>{for(const r of rows){const quantity=finite(draftQty[r.key]??r.quantity,0,1e9),minimum=finite(draftMinimum[r.key]??r.minimum,0,1e9);const reserved=Object.values(s.reservations).reduce((sum:number,v:any)=>sum+(v[r.key]||0),0);if(quantity<reserved)throw Error(r.name+': jami band miqdordan kam qoldiq kiritib bo‘lmaydi.');s.items[r.key]={quantity,minimum,name:r.name,unit:r.unit}}return s},draftRev??stock.rev);DraftQty({});DraftMinimum({});DraftRev(null);Notice('Ombor saqlandi.')})}>Qoldiqlarni saqlash</button>
   <button onClick={()=>run(async()=>{await stockEdit(s=>reserveInventory(s,needs,project.jobId));Notice('Materiallar shu buyurtmaga band qilindi.')})}>Buyurtmaga band qilish</button>
   <button onClick={()=>run(async()=>{await stockEdit(s=>{delete s.reservations[project.jobId];return s});Notice('Buyurtma bandi yechildi.')})}>Bandni yechish</button>
   <button onClick={()=>download('yetishmayotgan-materiallar.json',JSON.stringify(rows.filter((r:any)=>r.missing>0),null,2))}>Yetishmayotgan materiallar</button>

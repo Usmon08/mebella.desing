@@ -4,6 +4,7 @@ import {CloudDialog} from './CloudDialog'
 import {AccessWall} from './AccessWall'
 import {account,cloud,restoreAccount} from './cloud'
 import {rememberDeviceLink} from './portfolio'
+import {refreshWarehouse,startWarehouseRefresh} from './warehouse'
 
 rememberDeviceLink()
 
@@ -56,6 +57,8 @@ async function start(){
   if(!access){showWall('unavailable');return}
   if(!access.active){showWall('expired');return}
 
+  await refreshWarehouse().catch(()=>{})
+  startWarehouseRefresh()
   await import('../src/App')
   let deadline=access.endsAt
   let serverOffset=access.serverNow-Date.now()

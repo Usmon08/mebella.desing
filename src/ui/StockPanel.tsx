@@ -1,11 +1,12 @@
 import React,{useState} from 'react'
 import {confirmCut,updateStock} from '../core/offcuts.js'
+import {WarehouseStatus} from './WarehouseStatus'
 export function StockPanel({project,state,signature,cut,analysis:a}){
  const mats=a.materials.filter(m=>m.type!=='Stoleshnitsa')
  const [mat,M]=useState(mats[0]?.id||''),[msg,S]=useState('')
  async function change(fn,success){try{await updateStock(state.rev,fn);S(success)}catch(e){S(e.message)}}
  const name=id=>mats.find(m=>m.id===id)?.name||id
- return <><h3>Qoldiq plita qo‘shish</h3><form onSubmit={e=>{
+ return <><WarehouseStatus/><h3>Qoldiq plita qo‘shish</h3><form onSubmit={e=>{
    e.preventDefault();const data=new FormData(e.currentTarget),material=mats.find(m=>m.id===mat);
    if(!material)return
    const w=Number(data.get('w')),h=Number(data.get('h')),reverse=data.get('axis')==='h'

@@ -27,7 +27,7 @@ Kirish: yuqori paneldagi **Ustaxona PRO**.
 | 51 | Mavjud qoldiqlar ombori va qoldiqdan raskroy shu oynada ochiladi. |
 | 57 | Qoldiq bo‘laklar uchun bitta QR va o‘lcham/materialli PDF etiketkalar. |
 | 58 | Guillotine raskroyda qadamlar slayderi va kesiladigan chiziq. List chetini tozalash operator tomonidan bajariladi. |
-| 61–64 | List, kromka va furnitura qoldig‘i, minimum, buyurtma bandi va yetishmayotgan miqdor. Bir brauzer oynalari orasida bloklash va versiya tekshiruvi. Umumiy server ombori emas. |
+| 61–64 | List, kromka va furnitura qoldig‘i, minimum, buyurtma bandi va yetishmayotgan miqdor. Hisobga bog‘langan Supabase ombori, qurilmalararo yangilash va eskirgan versiyada yozishni rad etish. |
 | 76 | Amaldagi xarajatlar, kiritilmaganlari uchun smeta, jami tannarx va foyda. |
 | 79 | Har paket uchun korpus/fasad materiali va ustama tanlanadi, qayta hisoblangan uchta narx PDFga chiqadi. |
 | 80 | Sana va summali to‘lovlar tarixi, bo‘lib-to‘lash rejasi, bekor qilish va qolgan to‘lov. |
@@ -38,7 +38,7 @@ Kirish: yuqori paneldagi **Ustaxona PRO**.
 
 ## Saqlanish
 
-Detal, konstruksiya, kommunikatsiya va moliyaviy ma’lumotlar loyiha tarkibida `.m3d` va mavjud bulut saqlashiga kiradi. Guruh kutubxonasi, presadka andozalari, material ombori hisobga ajratilgan localStorage’da. Material ombori JSON zaxirasi yuklanadi. Mahalliy ma’lumotlar boshqa qurilmaga avtomatik o‘tmaydi.
+Detal, konstruksiya, kommunikatsiya va moliyaviy ma’lumotlar loyiha tarkibida `.m3d` va mavjud bulut saqlashiga kiradi. Materiallar, qoldiq plitalar va furnitura ombori Supabase’da hisob bo‘yicha saqlanadi. Eski mahalliy ombor birinchi ochilishda ko‘chadi va original localStorage zaxirasi saqlanadi. Mavjud bulut omboriga eski qoldiq avtomatik qo‘shilmaydi. Guruh kutubxonasi va presadka andozalari mahalliy qoladi. Internet uzilganda yozish muvaffaqiyatli deb ko‘rsatilmaydi; qayta ulanish va Yangilash orqali tiklanadi.
 
 ## Tekshiruv
 
