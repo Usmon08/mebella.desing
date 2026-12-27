@@ -32,8 +32,8 @@ export class FurnitureScene {
     this.entries=new Map();
     this.surfaces=new Surfaces();
     this.scene=new T.Scene();
-    this.scene.background=new T.Color('#302c29');
-    this.scene.fog=new T.FogExp2('#302c29',.00002);
+    this.scene.background=new T.Color('#ded9d0');
+    this.scene.fog=new T.FogExp2('#ded9d0',.00002);
     this.perspective=new T.PerspectiveCamera(35,1,5,100000);
     this.orthographic=new T.OrthographicCamera(-1,1,1,-1,1,100000);
     this.target=v3(0,800,0);
@@ -227,7 +227,7 @@ export class FurnitureScene {
       if(this.partEditor)this.scene.add(this.partEditor.root);
       for(const item of this.entries.values())item.root.visible=!this.partEditor;
       if(this.room.root)this.room.root.visible=!this.partEditor;
-      this.scene.background.set(this.partEditor?'#272b30':'#302c29');
+      this.scene.background.set(this.partEditor?'#272b30':this.cadTheme?'#10232c':'#ded9d0');
       this.updateSelection();
       if(previous?.module.id!==module?.id || previous?.exploded!==exploded)this.resetView();
     }
@@ -258,6 +258,13 @@ export class FurnitureScene {
 
   setDisplay(options) {
     Object.assign(this.options,options);
+    this.invalidate();
+  }
+  setTheme(cad) {
+    this.cadTheme=!!cad;
+    const color=this.partEditor?'#272b30':cad?'#10232c':'#ded9d0';
+    this.scene.background.set(color);
+    this.scene.fog?.color.set(color);
     this.invalidate();
   }
   setFacadesHidden(hidden) {
