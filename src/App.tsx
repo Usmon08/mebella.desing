@@ -16,8 +16,6 @@ import {renderReport,stageProjectPrint,stageAssemblyCards,stagePartLabels,stageR
 import {makeProject,example,session,restore,editSession,history,changed,nextPosition,parseProject,money,uuid,createProjectModule,rememberRailDepths} from './store/project'
 import {Inspector,Palette,IconBtn} from './ui/Panels'
 import {Catalog,initialLibraryView} from './ui/Catalog'
-import {TopPlan} from './ui/TopPlan'
-import type {PlanExport} from './ui/TopPlan'
 import {PartInspector} from './ui/PartInspector'
 import {Dialog} from './ui/Dialog'
 import {ShareDialog} from './ui/ShareDialog'
@@ -50,8 +48,6 @@ function App(){
  const [grid,G]=useState(true),[dims,H]=useState(true),[snap,N]=useState(true),[note,Note]=useState(''),[revision,Rev]=useState(0)
  const [phonePanel,PhonePanel]=useState<'scene'|'properties'|'materials'>('scene')
  const [collapsed,C]=useState(false),[error,E]=useState('')
- const [rightCollapsed,RightCollapsed]=useState(false),[cad,Cad]=useState(false)
- const planExport=useRef<PlanExport>(null)
  const [library,setLibrary]=useState(initialLibraryView)
  const [partId,setPartId]=useState('')
  const [exploded,setExploded]=useState(true)
@@ -332,11 +328,10 @@ function App(){
    }
  },[partMode,m,editableParts,exploded,selectedPart?.id])
  useEffect(()=>{sc.current?.setTool(tool)},[tool])
- useEffect(()=>{sc.current?.setTheme(cad)},[cad])
  useEffect(()=>{sc.current?.setView(view)},[view])
  useEffect(()=>{sc.current?.setDisplay?.({grid,dimensions:dims,snap})},[grid,dims,snap,p])
  useLayoutEffect(()=>{sc.current?.setFacadesHidden(facadesHidden)},[facadesHidden])
- useEffect(()=>{if(mode==='design'){const id=requestAnimationFrame(()=>sc.current?.resize());return ()=>cancelAnimationFrame(id)}},[mode,collapsed,rightCollapsed,cad,phonePanel])
+ useEffect(()=>{if(mode==='design'){const id=requestAnimationFrame(()=>sc.current?.resize());return ()=>cancelAnimationFrame(id)}},[mode,collapsed,phonePanel])
  useLayoutEffect(()=>{if(report.current && mode!=='design' && mode!=='catalog')renderReport(report.current,mode,p,a,api)},[mode,p,a,api])
  useEffect(()=>{
   try{localStorage.setItem(storageKey('mebel3d.workspace.2'),JSON.stringify({index,tabs:tabs.map(s=>({project:s.project,selected:s.selected,dirty:changed(s),token:s.token}))}));cacheWarned.current=false}
@@ -353,18 +348,7 @@ function App(){
   if(cmd){e.preventDefault();actions.current.commands[cmd]()}
  };window.addEventListener('keydown',handler);return ()=>window.removeEventListener('keydown',handler)},[dialog,error])
  const catProps={project:p,selected:m,library,setLibrary,add,preset:(s:string)=>newTab(example(s)),custom:()=>D('custom'),hardware:extra}
- async function exportCad(format:'svg'|'png'|'dxf'|'3d'){
-  try{
-   if(format==='3d'){
-    const canvas=sc.current?.renderer?.domElement as HTMLCanvasElement|undefined
-    if(!canvas)throw Error('3D sahna yuklanmagan.')
-    const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('3D rasm saqlanmadi.')),'image/png'))
-    download(p.name+' - 3D.png',blob)
-   }else await planExport.current?.save(format)
-   toast('Chizma eksport qilindi.')
-  }catch(e:any){toast(e.message||'Chizmani eksport qilib bo‘lmadi.')}
- }
- return <div className="studio hybrid-split" data-theme="hybrid-split" data-viewport={cad?'cad-wireframe':'architectural'}>
+ return <div className="studio">
  <header className="titlebar"><div className="brand"><span className="brand-mark"><img src="./assets/brand-mark.png" width={38} height={26} alt=""/></span><strong>Mebel<span>3D</span></strong><small>PRO</small></div>
  <nav className="menus">{Object.keys(menus).map(k=><div key={k}><button onClick={()=>Menu(menu===k?'':k)} className={menu===k?'open':''}>{k}</button>{menu===k&&<div className="flyout">{menus[k].map(([label,cmd,hint]:any)=><button key={cmd} onClick={()=>{Menu('');if(commands[cmd])commands[cmd]();else switchMode(cmd)}}><span>{label}</span><kbd>{hint}</kbd></button>)}</div>}</div>)}</nav>
  <button className="pro-entry" onClick={()=>D('workshopPro')}>Ustaxona PRO</button>
@@ -374,19 +358,17 @@ function App(){
   onOpen={v=>{newTab(parseProject(v.content),false,v.token);D('');toast('Bulutdagi loyiha ochildi')}}/>}
  <div className="projectbar"><IconBtn label="Namunaviy loyihalar" icon={House} onClick={()=>{setLibrary({...library,page:'Loyihalar',query:''});switchMode('catalog')}}/><div className="project-tabs">{tabs.map((s,idx)=><div key={s.id} className={'project-tab '+(idx===index?'on':'')}><button title={s.project.name} onClick={()=>I(idx)}>{s.project.name}{changed(s)?' •':''}</button><button aria-label={s.project.name+' tabini yopish'} onClick={()=>askClose(s.id)}><X size={12}/></button></div>)}</div><IconBtn icon={Plus} label="Yangi loyiha" onClick={commands.new}/><div className="fill"/><span className={'saved '+(changed(active)?'modified':'')}><span/>{changed(active)?'O‘zgartirilgan':active.token?'Saqlangan':'Mahalliy loyiha'}</span><IconBtn icon={Upload} label="Portfolioga joylash" className="icon-btn portfolio-open" onClick={()=>D('portfolio')}><span>Portfolioga joylash</span></IconBtn><button className="primary save" onClick={()=>save()}><Save size={15}/>Saqlash <kbd>Ctrl S</kbd></button></div>
  <div className={'workspace '+(collapsed?'collapsed':'')}><aside className="rail"><div><button data-mode="room2d" className={installation?'on':''} onClick={commands.installation}><Grid2X2 size={21} strokeWidth={1.55}/><span>2D</span></button>{modes.map(([k,label,Icon])=><button data-mode={k} className={mode===k?'on':''} key={k} onClick={()=>switchMode(k)}><Icon size={21} strokeWidth={1.55}/><span>{label}</span></button>)}</div><button onClick={()=>D('settings')}><Settings2 size={19}/><span>Sozlamalar</span></button></aside>
- <div className={'design-container'+(rightCollapsed?' right-collapsed':'')} data-phone-panel={phonePanel} hidden={mode!=='design'}>
+ <div className="design-container" data-phone-panel={phonePanel} hidden={mode!=='design'}>
  <nav className="phone-panels" aria-label="Mobil konstruktor">
    <button type="button" aria-pressed={phonePanel==='scene'} onClick={()=>PhonePanel('scene')}><Box size={17}/>3D</button>
-   <button type="button" aria-pressed={cad} onClick={()=>{Cad(v=>!v);PhonePanel('scene')}}><Grid2X2 size={17}/>CAD</button>
+   <button type="button" onClick={commands.installation}><Grid2X2 size={17}/>2D</button>
    <button type="button" onClick={()=>switchMode('catalog')}><BookOpen size={17}/>Kutubxona</button>
-   <button type="button" aria-pressed={phonePanel==='properties'} onClick={()=>{RightCollapsed(false);PhonePanel('properties')}}><SlidersHorizontal size={17}/>Xususiyatlar</button>
+   <button type="button" aria-pressed={phonePanel==='properties'} onClick={()=>PhonePanel('properties')}><SlidersHorizontal size={17}/>Xususiyatlar</button>
    <button type="button" aria-pressed={phonePanel==='materials'} onClick={()=>PhonePanel('materials')}><Layers3 size={17}/>Materiallar</button>
  </nav>{!collapsed&&<Catalog {...catProps} navigate={()=>switchMode('catalog')}/>}<main className="design">
  <div className="kitchen-style-bar"><label>Oshxona turi <select aria-label="Oshxona turi" value={p.settings?.kitchenStyle||'handles'} onChange={e=>{const value=e.target.value;edit(project=>{project.settings.kitchenStyle=value});}}><option value="handles">Ruchkali oshxona</option><option value="gola">Gola profilli oshxona</option></select></label><small>{p.settings?.kitchenStyle==='gola'?'Pastki: Gola profil · Tepa fasad: korpusdan 20 mm pastga chiqadi':'Oddiy ruchkalar bilan'}</small></div>
  <div className="toolbar">
    <IconBtn icon={PanelLeftClose} label="Kutubxonani yig‘ish yoki ochish" data-desktop-library="" active={collapsed} onClick={()=>C(!collapsed)}/>
-   <IconBtn icon={SlidersHorizontal} label="Xususiyatlarni yig‘ish yoki ochish" className="icon-btn right-collapse" active={rightCollapsed} onClick={()=>RightCollapsed(v=>!v)}/>
-   <button type="button" className={'cad-toggle'+(cad?' on':'')} aria-pressed={cad} onClick={()=>Cad(v=>!v)}><ScanLine size={16}/>{cad?'9-Rejim: 3D':'CAD / Chizma'}</button>
    <i/><IconBtn icon={MousePointer2} label="Tanlash" active={tool==='select'} onClick={()=>Tool('select')}><span>Tanlash</span></IconBtn>
    <IconBtn icon={EyeOff} label="Fasadsiz" active={facadesHidden} aria-pressed={facadesHidden} onClick={()=>{
      if(partMode)exitPartEditor()
@@ -402,17 +384,12 @@ function App(){
    <div className="fill"/><IconBtn icon={Undo2} label="Qaytarish" disabled={!active.past.length} onClick={commands.undo}/>
    <IconBtn icon={Redo2} label="Takrorlash" disabled={!active.future.length} onClick={commands.redo}/>
  </div>
- <section className="canvas-wrap"><div className="scene-host" ref={mount}/>
- <div className="viewport-heading"><span className="viewport-index">01 / LOYIHA SAHNASI</span><strong>{cad?'Muhandislik chizmasi':'Mebel konstruktori'}</strong><small>{cad?'Aniq koordinatalar · mm':'3D sahna + 2D yuqori reja'}</small></div>
- <TopPlan ref={planExport} project={p} selected={active.selected} onSelect={select} cad={cad} onExpand={()=>Cad(true)}/>
- <div className="view-picker"><Box size={14}/><select aria-label="Sahna ko‘rinishi" value={view} onChange={e=>V(e.target.value)}>{Object.entries(camNames).map(([k,v]:any)=><option key={k} value={k}>{v}</option>)}</select></div>
- {cad&&<div className="cad-actions" aria-label="CAD eksport"><button onClick={()=>void exportCad('svg')}>SVG</button><button onClick={()=>void exportCad('dxf')}>DXF</button><button onClick={()=>void exportCad('png')}>2D PNG</button><button onClick={()=>void exportCad('3d')}>3D PNG</button></div>}
- <div className="scene-controls">{[[ZoomIn,'Yaqinlashtirish',()=>sc.current?.zoom(1.2)],[ZoomOut,'Uzoqlashtirish',()=>sc.current?.zoom(1/1.2)],[Maximize,'Sahnaga sig‘dirish',fit],[Grid2X2,'Kataklar',commands.grid,grid],[Ruler,'O‘lchamlar',commands.dims,dims],[Magnet,'Magnit bog‘lash',commands.snap,snap]].map(([Icon,label,fn,on]:any)=><IconBtn key={label} icon={Icon} label={label} active={on} onClick={fn}/>)}</div></section>
+ <section className="canvas-wrap"><div className="scene-host" ref={mount}/><div className="view-picker"><Box size={14}/><select aria-label="Sahna ko‘rinishi" value={view} onChange={e=>V(e.target.value)}>{Object.entries(camNames).map(([k,v]:any)=><option key={k} value={k}>{v}</option>)}</select></div><div className="scene-controls">{[[ZoomIn,'Yaqinlashtirish',()=>sc.current?.zoom(1.2)],[ZoomOut,'Uzoqlashtirish',()=>sc.current?.zoom(1/1.2)],[Maximize,'Sahnaga sig‘dirish',fit],[Grid2X2,'Kataklar',commands.grid,grid],[Ruler,'O‘lchamlar',commands.dims,dims],[Magnet,'Magnit bog‘lash',commands.snap,snap]].map(([Icon,label,fn,on]:any)=><IconBtn key={label} icon={Icon} label={label} active={on} onClick={fn}/>)}</div></section>
  <Palette a={a} m={m} target={!allMaterials&&m?.kind==='panel'?'front':target} setTarget={Target} all={allMaterials} setAll={AllMaterials} apply={material} expand={()=>D('materials')}/></main>
- {!rightCollapsed&&(installation?<Room2DPanel project={p} scene={sc.current} edit={edit} close={()=>Installation(false)}/>:partMode
+ {installation?<Room2DPanel project={p} scene={sc.current} edit={edit} close={()=>Installation(false)}/>:partMode
    ? <PartInspector module={m} parts={editableParts} part={selectedPart} exploded={exploded} setExploded={setExploded}
        select={setPartId} move={delta=>selectedPart&&updatePart(m.id,selectedPart.id,delta)} changeEdges={changePartEdges} close={exitPartEditor}/>
-   : <Inspector p={p} m={m} a={a} scene={sc.current} update={update} applyRailsToLowerCabinets={applyRailsToLowerCabinets} mode={switchMode} removeExtra={(id:string)=>extra({id},-1)} materialDialog={(k:string)=>{Target(k);D('materials')}}/>)}
+   : <Inspector p={p} m={m} a={a} scene={sc.current} update={update} applyRailsToLowerCabinets={applyRailsToLowerCabinets} mode={switchMode} removeExtra={(id:string)=>extra({id},-1)} materialDialog={(k:string)=>{Target(k);D('materials')}}/>}
  </div>
  {mode==='catalog'&&<div className="catalog-page"><Catalog {...catProps} navigate={()=>switchMode('design')} isFull/></div>}
  {mode!=='catalog'&&mode!=='design'&&<main className="report-page" ref={report}/>}</div>

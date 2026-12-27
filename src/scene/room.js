@@ -100,14 +100,14 @@ export class Room {
     const span=Math.max(bounds.max.x-bounds.min.x, bounds.max.z-bounds.min.z,6000,+room.w||0,+room.d||0);
     const extent=Math.min(65000,Math.max(span*4,16000));
     const floor=mesh(this.root,new T.PlaneGeometry(bounded?+room.w:extent*2,bounded?+room.d:extent*2),
-      new T.MeshStandardMaterial({color:'#d0c8bb',roughness:.92}),true);
+      new T.MeshStandardMaterial({color:'#28272a',roughness:.92}),true);
     floor.rotation.x=-Math.PI/2;
     floor.position.set(bounded?room.w/2:cx,floorY,bounded?room.d/2:backZ);
     floor.receiveShadow=true;
     floor.renderOrder=-4;
     const wallH=bounded?+room.h:extent;
     this.wall=mesh(this.root,new T.PlaneGeometry(bounded?+room.w:extent*2,wallH),
-      new T.MeshStandardMaterial({color:'#e7e0d5',roughness:.97}),true);
+      new T.MeshStandardMaterial({color:'#393330',roughness:.97}),true);
     this.wall.position.set(bounded?room.w/2:cx,wallH/2+floorY,backZ);
     this.wall.receiveShadow=true;
     this.wall.renderOrder=-3;
