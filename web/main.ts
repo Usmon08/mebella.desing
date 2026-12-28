@@ -59,6 +59,7 @@ async function start(){
 
   await refreshWarehouse().catch(()=>{})
   startWarehouseRefresh()
+  await import('../src/store/project').then(m=>m.restoreCloudRailDefaults()).catch(()=>{})
   await import('../src/App')
   let deadline=access.endsAt
   let serverOffset=access.serverNow-Date.now()

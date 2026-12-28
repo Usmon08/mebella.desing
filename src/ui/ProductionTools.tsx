@@ -1,4 +1,5 @@
 import React,{useMemo,useState} from 'react'
+import {useAccountDocument} from '../../web/accountDocuments'
 import {cabinetPreset,readCabinetPresets,saveCabinetPresets} from '../core/cabinetPresets.js'
 import {isLowerCabinet} from '../core/lowerCabinet.js'
 import {productionReview} from '../core/productionReview.js'
@@ -23,7 +24,8 @@ export function ProductionTools({type,project,module,analysis,close,applyPreset,
 }
 
 function Presets({module,project,apply}:any){
-  const [saved,S]=useState(readCabinetPresets)
+  const doc=useAccountDocument("cabinet-presets",readCabinetPresets)
+  const saved=doc.value.map(cabinetPreset).filter(Boolean)
   const [choice,C]=useState('')
   const [message,M]=useState('')
   const selected=isLowerCabinet(module||{})?module:null
@@ -34,17 +36,17 @@ function Presets({module,project,apply}:any){
     bottomJoint:selected?.bottomJoint||'under',facadeStyle:selected?.facadeStyle||project.settings?.kitchenStyle||'handles',
   }))
   const change=(key:string,value:string|number)=>D({...draft,[key]:value})
-  const save=()=>{
+  const save=async()=>{
     const item=cabinetPreset(draft)
     if(!item)return M('Nom va o‘lchamlarni tekshiring. Ikkala planka orasida bo‘sh joy qolishi kerak.')
     const remaining=saved.filter(row=>row.name!==item.name)
     if(remaining.length>=100)return M('100 ta andoza saqlangan. Yangisi uchun bittasini o‘chiring.')
     const next=[...remaining,item]
-    try{saveCabinetPresets(next);S(next);C(item.name);M('Andoza saqlandi.')}catch{M('Andozani saqlab bo‘lmadi.')}
+    try{await doc.commit(next);C(item.name);M('Andoza hisobingizga bulutda saqlandi.')}catch(e:any){M(e.message||'Andozani saqlab bo‘lmadi.')}
   }
-  const remove=()=>{
+  const remove=async()=>{
     const next=saved.filter(item=>item.name!==choice)
-    try{saveCabinetPresets(next);S(next);C('');M('Andoza o‘chirildi.')}catch{M('Andozani o‘chirib bo‘lmadi.')}
+    try{await doc.commit(next);C('');M('Andoza o‘chirildi.')}catch(e:any){M(e.message||'Andozani o‘chirib bo‘lmadi.')}
   }
   const fields=[['d','Korpus chuqurligi',200,1200],['rearWallGap','Orqa devor oralig‘i',0,500],
     ['frontRailDepth','Old planka',1,1200],['rearRailDepth','Orqa planka',1,1200]] as const
@@ -60,8 +62,8 @@ function Presets({module,project,apply}:any){
       <option value="under">Yon panellar tub ustida</option><option value="between">Tub yon panellar orasida</option></select></label>
     <label className="form-row">Fasad turi<select value={draft.facadeStyle} onChange={e=>change('facadeStyle',e.target.value)}>
       <option value="handles">Ruchkali</option><option value="gola">Gola profilli</option><option value="facadeless">Fasadsiz</option></select></label>
-    <div className="rp-actions"><button className="rp-btn rp-primary" onClick={save}>Andozani saqlash</button>
-      <button className="rp-btn" disabled={!choice} onClick={remove}>Andozani o‘chirish</button>
+    <p className="rp-note">{doc.error||(!doc.ready?'Bulutdan yuklanmoqda…':doc.revision?'Hisobingiz bilan sinxronlandi.':'Mahalliy zaxira ko‘rsatildi; birinchi saqlash bulutga yozadi.')}</p><div className="rp-actions"><button disabled={!doc.ready||doc.busy} className="rp-btn rp-primary" onClick={save}>Andozani saqlash</button>
+      <button className="rp-btn" disabled={!doc.ready||doc.busy||!choice} onClick={remove}>Andozani o‘chirish</button>
       <button className="rp-btn" disabled={!selected||!cabinetPreset(draft)} onClick={()=>apply(draft,false)}>Tanlangan shkafga</button>
       <button className="rp-btn" disabled={!cabinetPreset(draft)} onClick={()=>apply(draft,true)}>Loyihadagi pastki shkaflarga</button></div>
     {message&&<p role="status">{message}</p>}

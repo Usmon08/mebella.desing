@@ -1,4 +1,5 @@
-import {storageKey as accountStorageKey} from '../../web/cloud'
+import {storageKey as accountStorageKey,account,cloud} from '../../web/cloud'
+import {loadAccountDocument,saveAccountDocument,type AccountDocument} from '../../web/accountDocuments'
 import {catalog,categories,materials,createModule,defaultSettings,blankPanelTemplate} from '../core/index.js'
 
 import {isLowerCabinet,lowerCabinetDimensions,LOWER_CABINET_WALL_GAP} from '../core/lowerCabinet.js'
@@ -14,6 +15,13 @@ const railPreferenceKey='mebel3d.lowerCabinetRailDepths'
 const validRailDepths=(v:any):v is RailDepths=>Number.isFinite(v?.frontRailDepth) && v.frontRailDepth>0 &&
   Number.isFinite(v?.rearRailDepth) && v.rearRailDepth>0
 let recentRails:RailDepths|undefined
+let railDocument:AccountDocument<RailDepths|Record<string,never>>|undefined
+export async function restoreCloudRailDefaults(){
+  if(!account||!cloud)return
+  const local=rememberedRailDepths()
+  railDocument=await loadAccountDocument('rail-defaults',local||{})
+  if(validRailDepths(railDocument.document))recentRails=railDocument.document as RailDepths
+}
 
 function rememberedRailDepths(){
   if(recentRails)return recentRails
@@ -28,6 +36,12 @@ export function rememberRailDepths(rails:RailDepths){
   if(!validRailDepths(rails))return
   recentRails=rails
   try{localStorage.setItem(accountStorageKey(railPreferenceKey),JSON.stringify(rails))}catch{}
+}
+export async function saveCloudRailDefaults(rails:RailDepths){
+  if(!validRailDepths(rails)||!account||!cloud)return
+  if(!railDocument)await restoreCloudRailDefaults()
+  if(!railDocument)throw Error('Planka andozasi bulutdan yuklanmadi.')
+  railDocument=await saveAccountDocument(railDocument,rails)
 }
 
 export function makeProject(name:string,modules:any[]=[],useRememberedRails=true){

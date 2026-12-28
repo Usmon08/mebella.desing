@@ -1,3 +1,4 @@
+import {useAccountDocument,legacyValue} from '../../web/accountDocuments'
 import React,{useEffect,useMemo,useState} from 'react'
 import {readWarehouse,saveWarehouse} from '../../web/warehouse'
 import {WarehouseStatus} from './WarehouseStatus'
@@ -31,7 +32,8 @@ async function printSheet(title:string,content:HTMLElement){
 export function WorkshopPro({project,analysis,selected,edit,close,scene,openAI}:any){
  const [tab,Tab]=useState('layout'),[notice,Notice]=useState(''),[busy,Busy]=useState(false)
  const [ids,Ids]=useState<string[]>(selected?[selected.id]:[]),[wall,Wall]=useState('A'),[start,Start]=useState('0'),[gap,Gap]=useState('100')
- const [groupName,GroupName]=useState('Mening modullarim'),[groups,Groups]=useState<any[]>(()=>read('mebella.moduleGroups.1',[]))
+ const [groupName,GroupName]=useState('Mening modullarim')
+ const groupDoc=useAccountDocument<any[]>('module-groups',()=>legacyValue('mebella.moduleGroups.1',[])),groups=groupDoc.value
  const [utility,Utility]=useState<any>({type:'water',name:'Suv',x:0,y:600,z:0})
  const [offcutStock,OffcutStock]=useState(readStock)
  const offcutResult=useMemo(()=>analyzeWithStock(project,offcutStock),[project,offcutStock])
@@ -40,7 +42,8 @@ export function WorkshopPro({project,analysis,selected,edit,close,scene,openAI}:
  const part=analysis.parts.find((p:any)=>p.id===partId),module=project.modules.find((m:any)=>m.id===part?.moduleId)
  const [thickness,Thickness]=useState('18'),[edge,Edge]=useState('1'),[grain,Grain]=useState('y')
  const [op,Op]=useState<any>({kind:'groove',x:10,y:10,w:4,h:100,depth:4,toolDiameter:4})
- const [templates,Templates]=useState<any[]>(()=>read('mebella.drillTemplates.1',[])),[templateName,TemplateName]=useState('Mening presadkam'),[templateIndex,TemplateIndex]=useState('0')
+ const drillDoc=useAccountDocument<any[]>('drill-templates',()=>legacyValue('mebella.drillTemplates.1',[])),templates=drillDoc.value
+ const [templateName,TemplateName]=useState('Mening presadkam'),[templateIndex,TemplateIndex]=useState('0')
  const [flip,Flip]=useState('x'),[command,Command]=useState(''),[planned,Planned]=useState<any>(null)
  const [stock,Stock]=useState<any>(()=>readWarehouse('materials'))
  const [draftRev,DraftRev]=useState<number|null>(null)
@@ -81,9 +84,9 @@ export function WorkshopPro({project,analysis,selected,edit,close,scene,openAI}:
   {['x','y','z'].map(k=><NumberField key={k} label={k.toUpperCase()+' (mm)'} value={utility[k]} set={(v:string)=>Utility({...utility,[k]:v})}/>)}
   <button onClick={()=>run(()=>{const point={...utility,id:crypto.randomUUID(),...Object.fromEntries(['x','y','z'].map(k=>[k,finite(utility[k],0,50000)]))};setting('utilities',[...(project.settings.utilities||[]),point])})}>Nuqta qo‘shish</button>
   {(project.settings.utilities||[]).map((u:any)=><div className="pro-row" key={u.id}><span>{u.name} · {u.type} · {u.x}, {u.y}, {u.z} mm</span><button onClick={()=>setting('utilities',project.settings.utilities.filter((v:any)=>v.id!==u.id))}>O‘chirish</button></div>)}
-  <hr/><label className="form-row">Guruh nomi<input value={groupName} onChange={e=>GroupName(e.target.value)} maxLength={80}/></label>
-  <button onClick={()=>run(()=>{const modules=project.modules.filter((m:any)=>ids.includes(m.id));if(!modules.length||!groupName.trim())throw Error('Modullarni va nomni tanlang.');const next=[...groups,{id:crypto.randomUUID(),name:groupName,modules:structuredClone(modules)}];write('mebella.moduleGroups.1',next);Groups(next);Notice('Guruh shu hisobning brauzer kutubxonasiga saqlandi.')})}>Guruhni kutubxonaga saqlash</button>
-  {groups.map(g=><div className="pro-row" key={g.id}><span>{g.name} · {g.modules.length} modul</span><button onClick={()=>run(()=>{if(project.modules.length+g.modules.length>500)throw Error('500 ta modul chegarasi.');const copy=cloneGroup(g.modules,Number(start),Number(gap));edit((p:any)=>p.modules.push(...copy));Notice('Guruh qo‘shildi. Joylashuvni tekshiring.')})}>Loyihaga qo‘shish</button><button onClick={()=>run(()=>{const next=groups.filter(x=>x.id!==g.id);write('mebella.moduleGroups.1',next);Groups(next)})}>O‘chirish</button></div>)}
+  <hr/><p>{groupDoc.error||(!groupDoc.ready?'Guruhlar yuklanmoqda…':'Hisob kutubxonasi · bulut')}</p><label className="form-row">Guruh nomi<input value={groupName} onChange={e=>GroupName(e.target.value)} maxLength={80}/></label>
+  <button disabled={!groupDoc.ready||groupDoc.busy} onClick={()=>run(async()=>{const modules=project.modules.filter((m:any)=>ids.includes(m.id));if(!modules.length||!groupName.trim())throw Error('Modullarni va nomni tanlang.');const next=[...groups,{id:crypto.randomUUID(),name:groupName,modules:structuredClone(modules)}];await groupDoc.commit(next);Notice('Guruh hisobingizga bulutda saqlandi.')})}>Guruhni kutubxonaga saqlash</button>
+  {groups.map(g=><div className="pro-row" key={g.id}><span>{g.name} · {g.modules.length} modul</span><button onClick={()=>run(()=>{if(project.modules.length+g.modules.length>500)throw Error('500 ta modul chegarasi.');const copy=cloneGroup(g.modules,Number(start),Number(gap));edit((p:any)=>p.modules.push(...copy));Notice('Guruh qo‘shildi. Joylashuvni tekshiring.')})}>Loyihaga qo‘shish</button><button disabled={!groupDoc.ready||groupDoc.busy} onClick={()=>run(async()=>{const next=groups.filter(x=>x.id!==g.id);await groupDoc.commit(next)})}>O‘chirish</button></div>)}
  </>}
  {tab==='details'&&<>
   {selectedList}<NumberField label="Korpus qalinligi (mm)" value={thickness} set={Thickness} min={3} max={80}/>
@@ -109,8 +112,8 @@ export function WorkshopPro({project,analysis,selected,edit,close,scene,openAI}:
  {tab==='drilling'&&<>
   <label className="form-row">Petlya modeli<select value={project.settings.hingePattern||''} onChange={e=>setting('hingePattern',e.target.value)}><option value="">Umumiy andoza</option><option value="blum-clip">Blum CLIP top BLUMOTION</option><option value="hettich-sensys">Hettich Sensys TH</option></select></label>
   <p>Ishlab chiqarishdan oldin aniq furnitura artikuli chizmasiga mosligini tekshiring.</p>{partSelect}
-  <label className="form-row">Andoza nomi<input value={templateName} onChange={e=>TemplateName(e.target.value)}/></label>
-  <button onClick={()=>run(()=>{if(!holes.length||!templateName.trim())throw Error('Teshikli detal va andoza nomi kerak.');const next=[...templates,{id:crypto.randomUUID(),name:templateName,anchor:'left',holes:holes.map(({x,y,diameter,depth,face,label}:any)=>({x,y,diameter,depth,face,label}))}];write('mebella.drillTemplates.1',next);Templates(next);Notice('Andoza saqlandi.')})}>Shu detal presadkasini andoza qilish</button>
+  <p>{drillDoc.error||(!drillDoc.ready?'Andozalar yuklanmoqda…':'Presadka andozalari · bulut')}</p><label className="form-row">Andoza nomi<input value={templateName} onChange={e=>TemplateName(e.target.value)}/></label>
+  <button disabled={!drillDoc.ready||drillDoc.busy} onClick={()=>run(async()=>{if(!holes.length||!templateName.trim())throw Error('Teshikli detal va andoza nomi kerak.');const next=[...templates,{id:crypto.randomUUID(),name:templateName,anchor:'left',holes:holes.map(({x,y,diameter,depth,face,label}:any)=>({x,y,diameter,depth,face,label}))}];await drillDoc.commit(next);Notice('Presadka andozasi bulutga saqlandi.')})}>Shu detal presadkasini andoza qilish</button>
   <label className="form-row">Andoza<select value={templateIndex} onChange={e=>TemplateIndex(e.target.value)}>{templates.map((t,i)=><option key={t.id} value={i}>{t.name}</option>)}</select></label>
   <button disabled={!part||!templates.length} onClick={()=>run(()=>{const added=templateHoles(part,templates[Number(templateIndex)],holes);edit((p:any)=>{const m=p.modules.find((m:any)=>m.id===module.id);m.holes=[...(m.holes||[]),...added]});Notice('Andoza qo‘shimcha teshiklar sifatida qo‘llandi. Mavjud teshiklarni tekshiring.')})}>Tanlangan detalga qo‘shish</button>
   <label className="form-row">Ag‘darish o‘qi<select value={flip} onChange={e=>Flip(e.target.value)}><option value="x">Chap ↔ o‘ng</option><option value="y">Past ↔ yuqori</option></select></label>

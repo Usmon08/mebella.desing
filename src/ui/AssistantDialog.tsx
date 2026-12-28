@@ -1,5 +1,7 @@
 import React,{useEffect,useState} from 'react'
 import {assistantCatalog,assistantProject,assistantContext} from '../store/assistantProject'
+import {UstaRobot,moods,type RobotMood} from './UstaRobot'
+import {assistantHeaders} from '../../web/cloud'
 
 type Mode='design'|'variants'|'advice'|'search'
 type Source={url:string,title:string}
@@ -24,7 +26,7 @@ async function imageData(file:File){
     return canvas.toDataURL('image/jpeg',0.85)
   }finally{bitmap.close()}
 }
-export function AssistantDialog({close,onCreate,project,initialMode='design',initialPrompt=''}:{close:()=>void,onCreate:(p:any,keepOpen?:boolean)=>void,project:any,initialMode?:Mode,initialPrompt?:string}){
+export function AssistantDialog({close,onCreate,project,initialMode='design',initialPrompt='',robotMood='help',onRobotMood}:{robotMood?:RobotMood;onRobotMood?:(mood:RobotMood)=>void;close:()=>void,onCreate:(p:any,keepOpen?:boolean)=>void,project:any,initialMode?:Mode,initialPrompt?:string}){
   const [mode,Mode]=useState<Mode>(initialMode),[prompt,Prompt]=useState(initialPrompt),[picture,Picture]=useState<File>()
   const [key,Key]=useState(''),[configured,Configured]=useState(Boolean(webKey)),[busy,Busy]=useState(false)
   const [error,ErrorText]=useState(''),[answer,Answer]=useState(''),[sources,Sources]=useState<Source[]>([])
@@ -53,7 +55,7 @@ export function AssistantDialog({close,onCreate,project,initialMode='design',ini
   }
   async function run(event:React.FormEvent){
     event.preventDefault()
-    clear();Busy(true)
+    clear();Busy(true);onRobotMood?.(mode==='design'||mode==='variants'?'design':mode==='search'?'measure':'help')
     try{
       const input:any={mode:mode==='variants'?'design':mode,prompt:prompt.trim(),context:assistantContext(project)}
       if(mode==='design'||mode==='variants'){
@@ -67,7 +69,7 @@ export function AssistantDialog({close,onCreate,project,initialMode='design',ini
           for(let attempt=0;attempt<2;attempt++){
             let result:any
             if(desktop())result=await desktop().ask(variantInput)
-            else{const response=await fetch('/api/assistant',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(variantInput)});result=await response.json().catch(()=>null);if(!response.ok||!result)throw Error(result?.error||'AI javob bermadi.')}
+            else{const response=await fetch('/api/assistant',{method:'POST',headers:await assistantHeaders(),body:JSON.stringify(variantInput)});result=await response.json().catch(()=>null);if(!response.ok||!result)throw Error(result?.error||'AI javob bermadi.')}
             try{return {label,draft:assistantProject(result.draft)}}
             catch(cause){if(attempt)throw cause;variantInput.feedback=String((cause as Error).message||cause).slice(0,900)}
           }
@@ -75,7 +77,7 @@ export function AssistantDialog({close,onCreate,project,initialMode='design',ini
         }
         const results=await Promise.allSettled(variantBriefs.map(create))
         const ready=results.filter((row):row is PromiseFulfilledResult<{label:string;draft:ReturnType<typeof assistantProject>}>=>row.status==='fulfilled').map(row=>row.value)
-        VariantDrafts(ready)
+        VariantDrafts(ready);if(ready.length)onRobotMood?.('ready')
         if(ready.length!==3)ErrorText(`${ready.length} ta variant tayyor. Qolganlari uchun so‘rovni qayta yuboring.`)
         return
       }
@@ -83,12 +85,12 @@ export function AssistantDialog({close,onCreate,project,initialMode='design',ini
         let result
         if(desktop())result=await desktop().ask(input)
         else{
-          const response=await fetch('/api/assistant',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)})
+          const response=await fetch('/api/assistant',{method:'POST',headers:await assistantHeaders(),body:JSON.stringify(input)})
           result=await response.json().catch(()=>null)
           if(!response.ok||!result)throw Error(result?.error||'AI xizmati javob bermadi.')
         }
-        if(mode!=='design'){Answer(result.answer);Sources(result.sources);break}
-        try{Draft(assistantProject(result.draft));break}
+        if(mode!=='design'){Answer(result.answer);Sources(result.sources);onRobotMood?.('ready');break}
+        try{Draft(assistantProject(result.draft));onRobotMood?.('ready');break}
         catch(cause){
           if(attempt)throw cause
           input.feedback=String((cause as Error).message||cause).slice(0,900)
@@ -97,9 +99,11 @@ export function AssistantDialog({close,onCreate,project,initialMode='design',ini
     }catch(e){ErrorText(String((e as Error).message||e).replace(/^Error invoking remote method '[^']+': Error: /,''))}
     finally{Busy(false)}
   }
-  return <div className="scrim"><section className="dialog workshop-stock" role="dialog" aria-modal="true" aria-labelledby="assistant-title">
+  return <div className="scrim"><section className="dialog workshop-stock v5-assistant-dialog" role="dialog" aria-modal="true" aria-labelledby="assistant-title">
     <header><h2 id="assistant-title">Mebel AI yordamchi</h2><button disabled={busy} onClick={close}>Yopish</button></header>
     <div className="dialog-body workshop-form">
+      <div className="v5-assistant-intro"><UstaRobot mood={robotMood} bubble/><div><small>MEBELLA · AI USTA</small><h3>Salom, usta!</h3><p>Loyiha tuzish, mebel bo‘yicha maslahat va mahsulot qidirishda yordam beraman.</p></div></div>
+      <div className="usta-state-picker" role="group" aria-label="Robot animatsiyalari">{(Object.keys(moods) as RobotMood[]).map(mood=><button type="button" key={mood} disabled={busy} aria-pressed={robotMood===mood} onClick={()=>onRobotMood?.(mood)}>{moods[mood].label}</button>)}</div>
       {desktop()?<details open={!configured}>
         <summary>OpenAI API kaliti {configured?'· ulangan':''}</summary>
         <p>Kalit Windows’da shifrlab saqlanadi.</p>
@@ -107,7 +111,7 @@ export function AssistantDialog({close,onCreate,project,initialMode='design',ini
         <button type="button" disabled={busy||!key.trim()} onClick={()=>saveKey()}>Kalitni ulash</button>
         {configured&&<button type="button" disabled={busy} onClick={()=>saveKey(true)}>Kalitni uzish</button>}
       </details>:<p>{configured?'Veb saytdagi AI xizmati tayyor.':'Sayt AI kaliti sozlanmagan. Administrator OpenAI kalitini Vercel’da OPENAI_API_KEY nomi bilan ulashi kerak.'}</p>}
-      <div className="seg" role="group" aria-label="AI vazifasi">{Object.entries(modes).map(([id,label])=><button key={id} type="button" aria-pressed={mode===id} disabled={busy} onClick={()=>{Mode(id as Mode);Picture(undefined);clear()}}>{label}</button>)}</div>
+      <div className="seg" role="group" aria-label="AI vazifasi">{Object.entries(modes).map(([id,label])=><button key={id} type="button" aria-pressed={mode===id} disabled={busy} onClick={()=>{Mode(id as Mode);Picture(undefined);clear();onRobotMood?.(id==='design'||id==='variants'?'design':id==='search'?'measure':'help')}}>{label}</button>)}</div>
       <form onSubmit={run}>
         <label htmlFor="assistant-prompt">{mode==='design'||mode==='variants'?'Xona o‘lchami, oshxona shakli va istaklaringiz':mode==='search'?'Mahsulot, shahar va o‘lcham':'Mebel bo‘yicha savolingiz'}</label>
         <textarea id="assistant-prompt" rows={4} maxLength={3000} value={prompt} onChange={e=>Prompt(e.target.value)} disabled={busy} placeholder={mode==='design'?'Masalan: 3,6 × 2,8 m oshxona, L shakl, rakovina chapda, pech va 4 tortma, oq fasad, eman korpus. Shift 2,7 m.':'Savolingizni yozing...'}/>
