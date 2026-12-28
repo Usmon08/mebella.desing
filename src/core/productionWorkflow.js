@@ -1,4 +1,4 @@
-import {storageKey as accountStorageKey} from '../../web/cloud'
+import {account,cloud,storageKey as accountStorageKey} from '../../web/cloud'
 import {readWarehouse,saveWarehouse} from '../../web/warehouse'
 import {edgeCodes,edgeThicknessAt} from './edgebandEngine.js';
 import {isLowerCabinet} from './lowerCabinet.js';
@@ -106,19 +106,58 @@ async function productionTransaction(mode,action) {
   }finally{db.close();}
 }
 
+const releaseBucket='mebella-production-releases';
+const releaseTable='mebella_production_releases';
+const pathFor=(owner,id)=>owner+'/'+id+'.zip';
 export async function readProductionReleases(job){
   const entries=await productionTransaction('readonly',store=>store.index('job').getAll(job));
-  return entries.sort((a,b)=>b.at-a.at);
+  const map=new Map(entries.map(v=>[v.id,{...v,cloudBacked:false}]));
+  if(account&&cloud){
+    const {data,error}=await cloud.from(releaseTable).select('release_id,document').eq('owner_id',account.id).eq('job_id',job).limit(500);
+    if(!error)for(const row of data||[])map.set(row.release_id,{...row.document,cloudBacked:true});
+    else if(!entries.length)throw Error('Bulutdagi versiyalar yuklanmadi: '+error.message);
+  }
+  return [...map.values()].sort((a,b)=>b.at-a.at);
 }
-
-export function saveProductionRelease(release,bytes){
-  return productionTransaction('readwrite',(store,packages)=>{
+export async function backupProductionRelease(release,bytes){
+  if(!account||!cloud)throw Error('Bulutga saqlash uchun hisobga kiring.');
+  const owner=account.id,blob=new Blob([bytes],{type:'application/zip'});
+  if(blob.size>16*1024*1024)throw Error('ZIP 16 MB dan katta; mahalliy nusxa saqlanadi.');
+  const path=pathFor(owner,release.id),store=cloud.storage.from(releaseBucket);
+  const found=await cloud.from(releaseTable).select('document').eq('owner_id',owner).eq('release_id',release.id).maybeSingle();
+  if(found.error)throw found.error;
+  if(found.data)return {...found.data.document,cloudBacked:true};
+  const uploaded=await store.upload(path,blob,{contentType:'application/zip',upsert:false});
+  if(uploaded.error){
+    // A lost response can leave an immutable ZIP behind. Only accept the exact same bytes.
+    const existing=await store.download(path);
+    if(existing.error||existing.data.size!==blob.size)throw uploaded.error;
+    const digest=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await b.arrayBuffer()))).join(',');
+    if(await digest(existing.data)!==await digest(blob))throw Error('Bulutdagi ZIP mavjud, ammo mazmuni farq qiladi.');
+  }
+  if(account?.id!==owner)throw Error('Hisob o‘zgardi.');
+  const {cloudBacked,...document}=release;
+  const added=await cloud.from(releaseTable).insert({owner_id:owner,release_id:release.id,job_id:release.job,document});
+  if(added.error)throw added.error;
+  return {...release,cloudBacked:true};
+}
+export async function saveProductionRelease(release,bytes){
+  await productionTransaction('readwrite',(store,packages)=>{
     packages.add(bytes,release.id);
     return store.add(release);
   });
+  try{return await backupProductionRelease(release,bytes)}
+  catch(e){return {...release,cloudBacked:false,cloudError:e?.message||'Bulutga uzatilmadi.'}}
 }
-export function readReleasePackage(id){
-  return productionTransaction('readonly',(_store,packages)=>packages.get(id));
+export async function readReleasePackage(id){
+  const local=await productionTransaction('readonly',(_store,packages)=>packages.get(id));
+  if(local)return local;
+  if(account&&cloud){
+    const result=await cloud.storage.from(releaseBucket).download(pathFor(account.id,id));
+    if(!result.error)return result.data;
+    throw Error('Bulutdagi ZIP yuklanmadi: '+result.error.message);
+  }
+  return null;
 }
 
 export function readHardwareStock(){

@@ -1,4 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react'
+import {assistantHeaders} from '../../web/cloud'
 import {scanProposals} from '../core/roomScan.js'
 import {validatePlanFeature,wallLength} from '../core/roomPlan2d.js'
 
@@ -40,7 +41,7 @@ export function RoomScanPanel({project,edit}:{project:any;edit:(fn:(p:any)=>void
       const desktop=(window as any).studio?.assistant
       let result:any
       if(desktop)result=await desktop.ask(input)
-      else{const response=await fetch('/api/assistant',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)});result=await response.json().catch(()=>null);if(!response.ok||!result)throw Error(result?.error||'AI xona skanini bajarmadi.')}
+      else{const response=await fetch('/api/assistant',{method:'POST',headers:await assistantHeaders(),body:JSON.stringify(input)});result=await response.json().catch(()=>null);if(!response.ok||!result)throw Error(result?.error||'AI xona skanini bajarmadi.')}
       const proposals=scanProposals(result.scan,room,plan)
       Proposals(proposals);Notes(Array.isArray(result.scan?.notes)?result.scan.notes.slice(0,8).map(String):[])
       Message(proposals.length?`${proposals.length} ta buyum topildi. O‘lchamlarini tekshirib, keyin saqlang.`:'Buyum topilmadi. Boshqa rakursdan suratga oling.')

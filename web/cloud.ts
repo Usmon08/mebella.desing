@@ -57,3 +57,11 @@ export async function storeProject({name,content,token,saveAs}:{
   if(!data)throw Error('Bulutdagi loyiha yangilangan. Yangilangan nusxani oching yoki «Bulutga nusxa saqlash»ni tanlang.')
   return {name:data.name,token:data}
 }
+
+/** Use the existing authenticated account; never expose the OpenAI secret. */
+export async function assistantHeaders(){
+  if(!cloud||!account)throw Error('Avval hisobingizga kiring.')
+  const {data,error}=await cloud.auth.getSession()
+  if(error||!data.session?.access_token)throw Error('Sessiya tugagan. Qayta kiring.')
+  return {'Content-Type':'application/json',Authorization:'Bearer '+data.session.access_token}
+}

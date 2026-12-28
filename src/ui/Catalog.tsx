@@ -140,6 +140,7 @@ export function Catalog({project,selected,library,setLibrary,add,preset,custom,h
       {pages.map(pageName=><button key={pageName} type="button" aria-pressed={page===pageName} onClick={()=>setPage(pageName)}>{pageName}</button>)}
     </nav>
     <div className={'library-layout'+(page==='Modullar'?' with-categories':'')}>
+      {page==='Modullar' && isFull && <label className="v5-library-category"><span>Bo‘lim</span><select aria-label="Modul bo‘limini tanlash" value={term?'':category} onChange={e=>setCategory(e.target.value)}>{term&&<option value="">Barcha bo‘limlarda qidiruv</option>}{categories.map(item=><option key={item} value={item}>{item} ({all.filter(def=>def.category===item).length})</option>)}</select></label>}
       {page==='Modullar' && <nav className="library-categories" aria-label="Modul bo‘limlari">
         {isFull && <h3>Bo‘limlar</h3>}
         {categories.map((item,index)=>{

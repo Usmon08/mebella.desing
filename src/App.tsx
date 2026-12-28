@@ -1,6 +1,6 @@
 import React,{useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
-import {Box,PanelTop,BookOpen,Layers3,ScanLine,Scissors,ReceiptText,FileSpreadsheet,PanelsTopLeft,Settings2,Plus,X,House,Save,FolderOpen,ChevronDown,ChevronRight,Check,CheckCheck,MousePointer2,Move,RotateCw,DoorOpen,Ruler,Copy,Trash2,Maximize,Grid2X2,ZoomIn,ZoomOut,Undo2,Redo2,Sparkles,Keyboard,Magnet,LayoutGrid,FileBox,Diamond,Package,PanelLeftClose,AlignStartVertical,Monitor,Printer,SlidersHorizontal} from 'lucide-react'
+import {Box,PanelTop,BookOpen,Layers3,ScanLine,Scissors,ReceiptText,FileSpreadsheet,PanelsTopLeft,Settings2,Plus,X,House,Save,FolderOpen,ChevronDown,ChevronRight,Check,CheckCheck,MousePointer2,Move,RotateCw,DoorOpen,Ruler,Copy,Trash2,Maximize,Grid2X2,ZoomIn,ZoomOut,Undo2,Redo2,Sparkles,Keyboard,Magnet,LayoutGrid,FileBox,Diamond,Package,PanelLeftClose,AlignStartVertical,Monitor,Printer,SlidersHorizontal,MoreVertical,Factory} from 'lucide-react'
 import {catalog,partsForModule,blankPanelTemplate} from './core/index.js'
 import {applyCabinetPreset,cabinetPreset} from './core/cabinetPresets.js'
 import {ProductionTools} from './ui/ProductionTools'
@@ -13,7 +13,7 @@ import {setPartEdgeBands,edgeSegments,edgeThicknessAt} from './core/edgebandEngi
 import type {EdgeSide} from './core/types'
 import {FurnitureScene} from './scene/index.js'
 import {renderReport,stageProjectPrint,stageAssemblyCards,stagePartLabels,stageReplacementCard} from './views/index.js'
-import {makeProject,example,session,restore,editSession,history,changed,nextPosition,parseProject,money,uuid,createProjectModule,rememberRailDepths} from './store/project'
+import {makeProject,example,session,restore,editSession,history,changed,nextPosition,parseProject,money,uuid,createProjectModule,rememberRailDepths,saveCloudRailDefaults} from './store/project'
 import {Inspector,Palette,IconBtn} from './ui/Panels'
 import {Catalog,initialLibraryView} from './ui/Catalog'
 import {PartInspector} from './ui/PartInspector'
@@ -25,6 +25,7 @@ import {Room2DPanel} from './ui/Room2DPanel'
 import {readStock,analyzeWithStock} from './core/offcuts.js'
 import {EyeOff,Upload} from 'lucide-react'
 import {AssistantDialog} from './ui/AssistantDialog'
+import {UstaRobot,type RobotMood} from './ui/UstaRobot'
 import {PortfolioDialog} from './ui/PortfolioDialog'
 import {portfolio,deviceLink,clearDeviceLink} from '../web/portfolio'
 import {CloudDialog} from '../web/CloudDialog'
@@ -45,8 +46,16 @@ function App(){
  const [allMaterials,AllMaterials]=useState(false)
  const [facadesHidden,setFacadesHidden]=useState(false)
  const [assistantPrompt,setAssistantPrompt]=useState('')
+ const [robotMood,setRobotMood]=useState<RobotMood>('help')
+ const robotTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined)
+ const reactRobot=(mood:RobotMood)=>{clearTimeout(robotTimer.current);setRobotMood(mood);robotTimer.current=setTimeout(()=>setRobotMood('help'),4200)}
+ const chooseRobot=(mood:RobotMood)=>{clearTimeout(robotTimer.current);setRobotMood(mood)}
+ useEffect(()=>()=>clearTimeout(robotTimer.current),[])
  const [grid,G]=useState(true),[dims,H]=useState(true),[snap,N]=useState(true),[note,Note]=useState(''),[revision,Rev]=useState(0)
  const [phonePanel,PhonePanel]=useState<'scene'|'properties'|'materials'>('scene')
+ const [mobileMenu,MobileMenu]=useState('')
+ const [isMobile,IsMobile]=useState(()=>window.matchMedia('(max-width:820px)').matches)
+ useEffect(()=>{const media=window.matchMedia('(max-width:820px)');const change=()=>{IsMobile(media.matches);MobileMenu('')};media.addEventListener('change',change);return()=>media.removeEventListener('change',change)},[])
  const [collapsed,C]=useState(false),[error,E]=useState('')
  const [library,setLibrary]=useState(initialLibraryView)
  const [partId,setPartId]=useState('')
@@ -64,12 +73,13 @@ function App(){
  function mapTab(fn:(s:any)=>any,id=active.id){Tabs(ss=>ss.map(t=>t.id===id?fn(t):t))}
  function edit(fn:(p:any)=>void){mapTab(t=>editSession(t,fn))}
  function select(id:string){mapTab(t=>({...t,selected:id}))}
- function update(id:string,patch:any){edit(p=>{const v=p.modules.find((v:any)=>v.id===id);if(v)Object.assign(v,patch)})}
+ function update(id:string,patch:any){if(['w','h','d','thickness','x','y','z'].some(k=>k in patch))reactRobot('measure');edit(p=>{const v=p.modules.find((v:any)=>v.id===id);if(v)Object.assign(v,patch)})}
  function applyRailsToLowerCabinets(frontRailDepth:number,rearRailDepth:number){
    const lowerCabinets=p.modules.filter(isLowerCabinet)
    if(!lowerCabinets.length || !Number.isFinite(frontRailDepth) || !Number.isFinite(rearRailDepth))return
    const rails={frontRailDepth,rearRailDepth}
    rememberRailDepths(rails)
+   void saveCloudRailDefaults(rails).catch(()=>toast('Planka andozasi qurilmaga saqlandi; bulutga yozilmadi.'))
    edit(project=>{
      project.settings.lowerCabinetRailDepths=rails
      for(const module of project.modules){
@@ -92,10 +102,10 @@ function App(){
    })
  }
  function openPartEditor(id:string,partId=''){
-   select(id);setPartId(partId);Tool('parts');switchMode('design')
+   select(id);setPartId(partId);Tool('parts');switchMode('design');if(isMobile)PhonePanel('properties')
  }
- function exitPartEditor(){if(tool==='parts')Tool('select')}
- function switchMode(k:string){Mode(k);Menu('');PhonePanel('scene')}
+ function exitPartEditor(){if(tool==='parts'){Tool('select');if(isMobile)PhonePanel('scene')}}
+ function switchMode(k:string){Mode(k);Menu('');MobileMenu('');PhonePanel('scene')}
  function newTab(pr:any,dirty=true,token:any=null){const newS={...session(pr,dirty),token};Tabs(ss=>[...ss,newS]);I(tabs.length);switchMode('design')}
  function add(def:any){
    if(p.modules.length>=500){toast('Bir loyihada 500 tagacha modul bo‘ladi.');return}
@@ -106,9 +116,10 @@ function App(){
      pendingPanelFocus.current=v.id
      Tool('select')
    }
+   if(window.matchMedia('(max-width:820px)').matches){pendingPanelFocus.current=v.id;Tool('select')}
    mapTab(s=>({...editSession(s,p=>p.modules.push(v)),selected:v.id}))
    switchMode('design')
-   toast(v.name+' qo‘shildi')
+   reactRobot('cabinet');toast(v.name+' qo‘shildi')
  }
  function remove(){if(!m)return;mapTab(s=>{const r=editSession(s,p=>p.modules=p.modules.filter((v:any)=>v.id!==m.id));return {...r,selected:r.project.modules[0]?.id??null}})}
  function duplicate(){if(!m)return;if(p.modules.length>=500){toast('Modul soni chegaraga yetdi.');return}const v={...structuredClone(m),id:uuid(),...nextPosition(p.modules,m)};mapTab(s=>({...editSession(s,p=>p.modules.push(v)),selected:v.id}));toast('Nusxa qo‘shildi')}
@@ -142,7 +153,7 @@ function App(){
  async function save(as=false){
    if(saving.current.has(active.id))return
    saving.current.add(active.id)
-   try{const saved=JSON.stringify(p);const r=await browserStudio.save({token:active.token,name:p.name,content:JSON.stringify(p,null,2),saveAs:as});mapTab(s=>({...s,token:r.token,saved}),active.id);toast((account?'Bulutga saqlandi · ':'Fayl yuklandi · ')+r.name)}catch(e){fail(e)}finally{saving.current.delete(active.id)}
+   try{const saved=JSON.stringify(p);const r=await browserStudio.save({token:active.token,name:p.name,content:JSON.stringify(p,null,2),saveAs:as});mapTab(s=>({...s,token:r.token,saved}),active.id);reactRobot('ready');toast((account?'Bulutga saqlandi · ':'Fayl yuklandi · ')+r.name)}catch(e){fail(e)}finally{saving.current.delete(active.id)}
  }
  function downloadProject(){download(p.name+'.m3d',JSON.stringify(p,null,2))}
  const api=useMemo(()=>({
@@ -182,7 +193,7 @@ function App(){
        project.settings.lowerCabinetRailDepths=rails
      }
    })
-   if(all)rememberRailDepths(rails)
+   if(all){rememberRailDepths(rails);void saveCloudRailDefaults(rails).catch(()=>toast('Planka andozasi qurilmaga saqlandi; bulutga yozilmadi.'))}
    toast(all?'Andoza loyihadagi pastki shkaflarga qo‘llandi.':'Andoza tanlangan shkafga qo‘llandi.')
    D('')
  }
@@ -278,8 +289,7 @@ function App(){
      extras.push({name:'mijoz-tasdigi.json',data:JSON.stringify({projectName:p.name,version:number,note,customer,at:release.at,parts:release.parts})})
      const packageBytes=productionZip(p,a,extras)
      if(packageBytes.byteLength>128*1024*1024)throw Error('Ishlab chiqarish ZIP hajmi 128 MB dan oshdi.')
-     await saveProductionRelease(release,packageBytes)
-     return release
+     return await saveProductionRelease(release,packageBytes)
    }finally{paper?.remove()}
  }
  function applyInnovation(plan:any){
@@ -340,7 +350,7 @@ function App(){
   window.addEventListener('beforeunload',before);return ()=>window.removeEventListener('beforeunload',before)
  },[tabs,index])
  useEffect(()=>{const handler=(e:KeyboardEvent)=>{
-  if(e.key==='Escape'){D('');Menu('');E('');if(!dialog&&!error)actions.current.exitPartEditor();return}if(dialog||error)return
+  if(e.key==='Escape'){D('');Menu('');MobileMenu('');E('');if(!dialog&&!error)actions.current.exitPartEditor();return}if(dialog||error)return
   const isInput=['INPUT','TEXTAREA','SELECT'].includes((e.target as HTMLElement)?.tagName)
   const k=e.key.toLowerCase(),ctrl=e.ctrlKey||e.metaKey
   if(isInput&&!(ctrl&&['s','o'].includes(k)))return
@@ -348,17 +358,43 @@ function App(){
   if(cmd){e.preventDefault();actions.current.commands[cmd]()}
  };window.addEventListener('keydown',handler);return ()=>window.removeEventListener('keydown',handler)},[dialog,error])
  const catProps={project:p,selected:m,library,setLibrary,add,preset:(s:string)=>newTab(example(s)),custom:()=>D('custom'),hardware:extra}
- return <div className="studio">
+ const openAssistant=()=>{MobileMenu('');setAssistantPrompt('');chooseRobot('help');D('assistant')}
+ const robotOnScene=mode==='design'&&!installation&&phonePanel==='scene'&&!partMode
+ const mobileScene=()=>{Installation(false);switchMode('design');Tool('select');PhonePanel('scene')}
+ const mobilePanel=(kind:'properties'|'materials')=>{const close=mode==='design'&&!installation&&phonePanel===kind;Installation(false);switchMode('design');if(kind==='properties'&&!partMode){Tool('select');reactRobot('measure');}PhonePanel(close?'scene':kind)}
+ const mobileAction=(cmd:string)=>{MobileMenu('');if(commands[cmd])commands[cmd]();else switchMode(cmd)}
+ const productionEntries=[['Detallar','parts',Layers3],['Presadka','drilling',ScanLine],['Raskroy','nesting',Scissors],['Smeta','estimate',ReceiptText],['Stoleshnitsa','worktop',PanelsTopLeft],['GibLab','giblab',FileSpreadsheet],['Tayyorlik','review',CheckCheck],['Ustaxona PRO','workshopPro',Factory]] as const
+ const moreEntries=[['Loyiha',menus['Loyiha'].filter(([,k]:any)=>!['save','new','open'].includes(k))],['Tahrirlash',menus['Tahrirlash'].filter(([,k]:any)=>!['rotate','copy','undo'].includes(k))],['Ko‘rinish',menus['Ko‘rinish'].filter(([,k]:any)=>k!=='fit')],['Hisob va hujjatlar',menus['Hisob-kitob'].filter(([,k]:any)=>!['installation','review','parts','drilling','nesting','worktop','estimate'].includes(k))],['Eksport',menus['Eksport'].filter(([,k]:any)=>!['giblab','drilling','estimate'].includes(k))]]
+ return <div className="studio mobile-v5">
+ <header className="mobile-v5-head" data-robot-on-scene={robotOnScene} aria-label="Mobil loyiha sarlavhasi">
+  <div className="v5-brand"><img src="./assets/brand-mark.png" alt=""/><b>Mebel<span>3D</span></b><small>PRO</small></div>
+  <button className="v5-project" title={p.name} aria-label="Loyihalar" aria-expanded={mobileMenu==='projects'} onClick={()=>MobileMenu(mobileMenu==='projects'?'':'projects')}><span>{p.name.split(' · ')[0]}</span><ChevronDown size={13}/></button>
+  <button className="v5-ai-head" aria-label="AI yordamchi" onClick={openAssistant}><UstaRobot mood={robotMood} decorative/><span>AI</span></button>
+  <button className="v5-save" onClick={()=>save()} aria-label="Saqlash"><Save size={16}/><span>Saqlash</span></button>
+  <button className="v5-more" aria-label="Asosiy menyu" aria-expanded={mobileMenu==='more'} onClick={()=>MobileMenu(mobileMenu==='more'?'':'more')}><MoreVertical size={20}/></button>
+ </header>
+ <nav className="v5-nav" aria-label="Mobil konstruktor">
+  <div className="v5-views"><button aria-label="2D" aria-pressed={installation} onClick={()=>{MobileMenu('');commands.installation()}}>2D</button><button aria-label="3D" aria-pressed={mode==='design'&&!installation&&phonePanel==='scene'} onClick={mobileScene}>3D</button></div>
+  <button aria-label="Kutubxona" aria-pressed={mode==='catalog'} onClick={()=>{Installation(false);switchMode('catalog')}}><BookOpen size={17}/><span>Kutubxona</span></button>
+  <button aria-label="Tahrirlash" aria-pressed={mode==='design'&&phonePanel==='properties'} onClick={()=>mobilePanel('properties')}><SlidersHorizontal size={17}/><span>Tahrirlash</span></button>
+  <button aria-label="Materiallar" aria-pressed={mode==='design'&&phonePanel==='materials'} onClick={()=>mobilePanel('materials')}><Layers3 size={17}/><span>Materiallar</span></button>
+  <button className="v5-production" aria-label="Ishlab chiqarish" aria-expanded={mobileMenu==='production'} onClick={()=>MobileMenu(mobileMenu==='production'?'':'production')}><Factory size={17}/><span>Ishlab <br/>chiqarish</span><ChevronDown size={12}/></button>
+ </nav>
+ {mobileMenu&&<><button className="v5-menu-scrim" aria-label="Menyuni yopish" onClick={()=>MobileMenu('')}/><section className={'v5-popup '+mobileMenu} aria-label={mobileMenu==='production'?'Ishlab chiqarish menyusi':'Loyiha va asboblar menyusi'}>
+ {mobileMenu==='production'?productionEntries.map(([label,cmd,Icon])=><button key={cmd} onClick={()=>{if(cmd==='workshopPro'){MobileMenu('');D('workshopPro')}else mobileAction(cmd)}}><Icon size={18}/>{label}</button>):mobileMenu==='account'?<><h3>Hisob va obuna</h3><p className="v5-account-email">{account?.email||'Hisob'}</p><button onClick={()=>mobileAction('open')}><FolderOpen size={18}/>Bulutdagi loyihalar / hisobdan chiqish</button></>:mobileMenu==='projects'?<><h3>Loyihalar</h3>{tabs.map((tab,idx)=><div className="v5-project-row" key={tab.id}><button onClick={()=>{I(idx);mobileScene()}}>{idx===index&&<Check size={15}/>} {tab.project.name}{changed(tab)?' •':''}</button><button aria-label={tab.project.name+' tabini yopish'} onClick={()=>{MobileMenu('');askClose(tab.id)}}><X size={17}/></button></div>)}<button onClick={()=>mobileAction('open')}><FolderOpen size={18}/>Bulut / faylni ochish</button><button onClick={()=>mobileAction('new')}><Plus size={17}/>Yangi loyiha</button><button onClick={()=>{setLibrary({...library,page:'Loyihalar',query:''});switchMode('catalog')}}><House size={17}/>Namunaviy loyihalar</button></>:<><h3>Asboblar</h3><button onClick={()=>{MobileMenu('account')}}><ReceiptText size={18}/>Hisob va obuna</button><button onClick={()=>{MobileMenu('');D('portfolio')}}><Upload size={18}/>Portfolioga joylash</button><button onClick={()=>{MobileMenu('');if(partMode)exitPartEditor();setFacadesHidden(v=>!v)}}><EyeOff size={17}/>{facadesHidden?'Fasadlarni ko‘rsatish':'Fasadsiz ko‘rish'}</button><button onClick={()=>{MobileMenu('');add(blankPanelTemplate)}}><Plus size={17}/>Detal qo‘shish</button><label className="v5-kitchen">Oshxona turi<select aria-label="Oshxona turi" value={p.settings?.kitchenStyle||'handles'} onChange={e=>{const value=e.target.value;edit(pr=>{pr.settings.kitchenStyle=value});MobileMenu('')}}><option value="handles">Ruchkali</option><option value="gola">Gola profilli</option></select></label>{moreEntries.map(([group,rows]:any)=><details key={group}><summary>{group}</summary>{rows.map(([label,cmd]:any)=><button key={cmd} onClick={()=>mobileAction(cmd)}>{label}</button>)}</details>)}</>}
+ </section></>}
+ {isMobile&&<div className="v5-mobile-account" hidden={mobileMenu!=='account'}><AccessClock/></div>}
+
  <header className="titlebar"><div className="brand"><span className="brand-mark"><img src="./assets/brand-mark.png" width={38} height={26} alt=""/></span><strong>Mebel<span>3D</span></strong><small>PRO</small></div>
  <nav className="menus">{Object.keys(menus).map(k=><div key={k}><button onClick={()=>Menu(menu===k?'':k)} className={menu===k?'open':''}>{k}</button>{menu===k&&<div className="flyout">{menus[k].map(([label,cmd,hint]:any)=><button key={cmd} onClick={()=>{Menu('');if(commands[cmd])commands[cmd]();else switchMode(cmd)}}><span>{label}</span><kbd>{hint}</kbd></button>)}</div>}</div>)}</nav>
  <button className="pro-entry" onClick={()=>D('workshopPro')}>Ustaxona PRO</button>
- <button className="assistant-btn" aria-label="AI yordamchi" onClick={()=>{setAssistantPrompt('');D('assistant')}}><Sparkles size={14}/><span>AI yordamchi</span></button><AccessClock/></header>
+ <button className="assistant-btn v5-desktop-ai" aria-label="AI yordamchi" onClick={openAssistant}><UstaRobot mood={robotMood} decorative/><span>AI yordamchi</span></button>{!isMobile&&<AccessClock/>}</header>
  {menu&&<div className="dismiss-menu" onClick={()=>Menu('')}/>}
  {dialog==='cloud'&&<CloudDialog close={()=>D('')} importFile={()=>{D('');void open()}} downloadFile={downloadProject}
   onOpen={v=>{newTab(parseProject(v.content),false,v.token);D('');toast('Bulutdagi loyiha ochildi')}}/>}
  <div className="projectbar"><IconBtn label="Namunaviy loyihalar" icon={House} onClick={()=>{setLibrary({...library,page:'Loyihalar',query:''});switchMode('catalog')}}/><div className="project-tabs">{tabs.map((s,idx)=><div key={s.id} className={'project-tab '+(idx===index?'on':'')}><button title={s.project.name} onClick={()=>I(idx)}>{s.project.name}{changed(s)?' •':''}</button><button aria-label={s.project.name+' tabini yopish'} onClick={()=>askClose(s.id)}><X size={12}/></button></div>)}</div><IconBtn icon={Plus} label="Yangi loyiha" onClick={commands.new}/><div className="fill"/><span className={'saved '+(changed(active)?'modified':'')}><span/>{changed(active)?'O‘zgartirilgan':active.token?'Saqlangan':'Mahalliy loyiha'}</span><IconBtn icon={Upload} label="Portfolioga joylash" className="icon-btn portfolio-open" onClick={()=>D('portfolio')}><span>Portfolioga joylash</span></IconBtn><button className="primary save" onClick={()=>save()}><Save size={15}/>Saqlash <kbd>Ctrl S</kbd></button></div>
  <div className={'workspace '+(collapsed?'collapsed':'')}><aside className="rail"><div><button data-mode="room2d" className={installation?'on':''} onClick={commands.installation}><Grid2X2 size={21} strokeWidth={1.55}/><span>2D</span></button>{modes.map(([k,label,Icon])=><button data-mode={k} className={mode===k?'on':''} key={k} onClick={()=>switchMode(k)}><Icon size={21} strokeWidth={1.55}/><span>{label}</span></button>)}</div><button onClick={()=>D('settings')}><Settings2 size={19}/><span>Sozlamalar</span></button></aside>
- <div className="design-container" data-phone-panel={phonePanel} hidden={mode!=='design'}>
+ <div className="design-container" data-phone-panel={phonePanel} data-installation={installation} data-part-mode={partMode} hidden={mode!=='design'}>
  <nav className="phone-panels" aria-label="Mobil konstruktor">
    <button type="button" aria-pressed={phonePanel==='scene'} onClick={()=>PhonePanel('scene')}><Box size={17}/>3D</button>
    <button type="button" onClick={commands.installation}><Grid2X2 size={17}/>2D</button>
@@ -384,9 +420,20 @@ function App(){
    <div className="fill"/><IconBtn icon={Undo2} label="Qaytarish" disabled={!active.past.length} onClick={commands.undo}/>
    <IconBtn icon={Redo2} label="Takrorlash" disabled={!active.future.length} onClick={commands.redo}/>
  </div>
- <section className="canvas-wrap"><div className="scene-host" ref={mount}/><div className="view-picker"><Box size={14}/><select aria-label="Sahna ko‘rinishi" value={view} onChange={e=>V(e.target.value)}>{Object.entries(camNames).map(([k,v]:any)=><option key={k} value={k}>{v}</option>)}</select></div><div className="scene-controls">{[[ZoomIn,'Yaqinlashtirish',()=>sc.current?.zoom(1.2)],[ZoomOut,'Uzoqlashtirish',()=>sc.current?.zoom(1/1.2)],[Maximize,'Sahnaga sig‘dirish',fit],[Grid2X2,'Kataklar',commands.grid,grid],[Ruler,'O‘lchamlar',commands.dims,dims],[Magnet,'Magnit bog‘lash',commands.snap,snap]].map(([Icon,label,fn,on]:any)=><IconBtn key={label} icon={Icon} label={label} active={on} onClick={fn}/>)}</div></section>
+ <section className="canvas-wrap"><div className="scene-host" ref={mount}/>{robotOnScene&&<button type="button" className="v5-ai-robot" onClick={openAssistant} aria-label="AI yordamchi"><UstaRobot mood={robotMood} decorative bubble/><span>AI usta</span></button>}<div className="v5-zoom"><button aria-label="Yaqinlashtirish" onClick={()=>sc.current?.zoom(1.2)}><Plus size={21}/></button><button aria-label="Uzoqlashtirish" onClick={()=>sc.current?.zoom(1/1.2)}><ZoomOut size={20}/></button></div><span className="v5-gesture-tip">{tool==='move'?'Modulni barmoq bilan suring':tool==='open'?'Fasadga bosing':partMode?'Detalni tanlang va suring':'Bir barmoq: aylantirish · ikki barmoq: masshtab'}</span><button className="v5-fit" aria-label="Sahnaga sig‘dirish" onClick={fit}><Maximize size={19}/></button><div className="view-picker"><Box size={14}/><select aria-label="Sahna ko‘rinishi" value={view} onChange={e=>V(e.target.value)}>{Object.entries(camNames).map(([k,v]:any)=><option key={k} value={k}>{v}</option>)}</select></div><div className="scene-controls">{[[ZoomIn,'Yaqinlashtirish',()=>sc.current?.zoom(1.2)],[ZoomOut,'Uzoqlashtirish',()=>sc.current?.zoom(1/1.2)],[Maximize,'Sahnaga sig‘dirish',fit],[Grid2X2,'Kataklar',commands.grid,grid],[Ruler,'O‘lchamlar',commands.dims,dims],[Magnet,'Magnit bog‘lash',commands.snap,snap]].map(([Icon,label,fn,on]:any)=><IconBtn key={label} icon={Icon} label={label} active={on} onClick={fn}/>)}</div></section>
+ <div className="v5-edit-dock" aria-label="Tezkor chizish asboblari">
+  <div className="v5-selection"><select aria-label="Chizmadagi modulni tanlash" value={m?.id||''} onChange={e=>{select(e.target.value);if(e.target.value)sc.current?.focusModule(e.target.value);Tool('select')}}><option value="">Modulni tanlang</option>{p.modules.map((v:any,i:number)=><option key={v.id} value={v.id}>{i+1}. {v.name} · {v.w} mm</option>)}</select><span>{m? [m.w,m.h,m.d].join(' × ')+' mm':'Modul yo‘q'}</span></div>
+  <div className="v5-edit-tools">
+   <button aria-label="Tanlash" aria-pressed={tool==='select'} onClick={()=>Tool('select')}><MousePointer2 size={19}/>Tanlash</button>
+   <button aria-label="Siljitish" aria-pressed={tool==='move'} disabled={!m||partMode} onClick={()=>Tool(tool==='move'?'select':'move')}><Move size={19}/>Siljitish</button>
+   <button aria-label="90° burish" disabled={!m||partMode} onClick={commands.rotate}><RotateCw size={19}/>Burish</button>
+   <button aria-label="Eshikni ochish" aria-pressed={tool==='open'} disabled={!m||partMode} onClick={()=>Tool(tool==='open'?'select':'open')}><DoorOpen size={19}/>Ochish</button>
+   <button aria-label="Nusxa olish" disabled={!m||partMode} onClick={commands.copy}><Copy size={19}/>Nusxa</button>
+   <button aria-label="Qaytarish" disabled={!active.past.length} onClick={commands.undo}><Undo2 size={19}/>Qaytarish</button>
+  </div>
+ </div>
  <Palette a={a} m={m} target={!allMaterials&&m?.kind==='panel'?'front':target} setTarget={Target} all={allMaterials} setAll={AllMaterials} apply={material} expand={()=>D('materials')}/></main>
- {installation?<Room2DPanel project={p} scene={sc.current} edit={edit} close={()=>Installation(false)}/>:partMode
+ {installation?<Room2DPanel project={p} scene={sc.current} edit={edit} close={()=>{Installation(false);PhonePanel('scene')}}/>:partMode
    ? <PartInspector module={m} parts={editableParts} part={selectedPart} exploded={exploded} setExploded={setExploded}
        select={setPartId} move={delta=>selectedPart&&updatePart(m.id,selectedPart.id,delta)} changeEdges={changePartEdges} close={exitPartEditor}/>
    : <Inspector p={p} m={m} a={a} scene={sc.current} update={update} applyRailsToLowerCabinets={applyRailsToLowerCabinets} mode={switchMode} removeExtra={(id:string)=>extra({id},-1)} materialDialog={(k:string)=>{Target(k);D('materials')}}/>}
@@ -404,7 +451,7 @@ function App(){
     stock={stock} scene={sc.current} close={()=>D('')} apply={applyInnovation}
     onClone={(copy:any)=>{newTab(parseProject(copy.content),false,copy.token);toast('Shablon nusxasi bulutga saqlandi.')}}
     onPhotoCreate={(draft:any)=>{newTab(parseProject(JSON.stringify(draft)),true,null);D('');toast('Suratdan qoralama ochildi. O‘lchamlarni tekshiring.')}}/>
-    :dialog==='stock'?<div className="scrim"><section className="dialog workshop-stock"><header><h2>Qoldiq plitalar ombori</h2><button onClick={()=>D('')}>Yopish</button></header><div className="dialog-body workshop-form"><StockPanel project={p} state={stock} signature={signature} cut={cut} analysis={a}/></div></section></div>:dialog==='assistant'?<AssistantDialog close={()=>D('')} project={p} initialMode='advice' initialPrompt={assistantPrompt} onCreate={(project:any,keepOpen?:boolean)=>{newTab(parseProject(JSON.stringify(project)));if(!keepOpen)D('');toast('AI qoralamasi ochildi')}}/>:dialog==='portfolio'?<PortfolioDialog project={p} close={()=>D('')} api={portfolio} connectionCode={portfolioDevice} onConnected={()=>{clearDeviceLink();setPortfolioDevice(undefined)}}/>:dialog==='share'?<ShareDialog project={p} projectKey={active.token?.id||p.jobId} price={a.totals.total} close={()=>D('')}/>:dialog&&dialog!=='cloud'&&<Dialog key={dialog} type={dialog} quit={()=>D('')} ok={accept} p={dialog==='close'?tabs.find(s=>s.id===closing.current)?.project||p:p} m={m} a={a} target={!allMaterials&&m?.kind==='panel'?'front':target} allMaterials={allMaterials} setAllMaterials={AllMaterials} setMaterialTarget={Target}/> }
+    :dialog==='stock'?<div className="scrim"><section className="dialog workshop-stock"><header><h2>Qoldiq plitalar ombori</h2><button onClick={()=>D('')}>Yopish</button></header><div className="dialog-body workshop-form"><StockPanel project={p} state={stock} signature={signature} cut={cut} analysis={a}/></div></section></div>:dialog==='assistant'?<AssistantDialog robotMood={robotMood} onRobotMood={chooseRobot} close={()=>{D('');reactRobot(robotMood)}} project={p} initialMode='advice' initialPrompt={assistantPrompt} onCreate={(project:any,keepOpen?:boolean)=>{newTab(parseProject(JSON.stringify(project)));if(!keepOpen)D('');reactRobot('ready');toast('AI qoralamasi ochildi')}}/>:dialog==='portfolio'?<PortfolioDialog project={p} close={()=>D('')} api={portfolio} connectionCode={portfolioDevice} onConnected={()=>{clearDeviceLink();setPortfolioDevice(undefined)}}/>:dialog==='share'?<ShareDialog project={p} projectKey={active.token?.id||p.jobId} price={a.totals.total} close={()=>D('')}/>:dialog&&dialog!=='cloud'&&<Dialog key={dialog} type={dialog} quit={()=>D('')} ok={accept} p={dialog==='close'?tabs.find(s=>s.id===closing.current)?.project||p:p} m={m} a={a} target={!allMaterials&&m?.kind==='panel'?'front':target} allMaterials={allMaterials} setAllMaterials={AllMaterials} setMaterialTarget={Target}/> }
  {error&&<div className="scrim"><section className="dialog"><header><h2>Amalni bajarib bo‘lmadi</h2></header><div className="dialog-body"><p>{error}</p><button className="primary" onClick={()=>E('')}>Yopish</button></div></section></div>}
  </div>
 }

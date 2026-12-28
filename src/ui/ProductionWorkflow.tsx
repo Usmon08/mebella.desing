@@ -3,7 +3,7 @@ import {warehouseRevision} from '../../web/warehouse'
 import {WarehouseStatus} from './WarehouseStatus'
 import {defaultRoom} from '../scene/placement.js'
 import {isWallRowCabinet,wallLayout,productionManifest,productionChanges,
-  readProductionReleases,readReleasePackage,readHardwareStock,saveHardwareStock,hardwareShortages} from '../core/productionWorkflow.js'
+  readProductionReleases,readReleasePackage,backupProductionRelease,readHardwareStock,saveHardwareStock,hardwareShortages} from '../core/productionWorkflow.js'
 import {csvText} from '../views/exports.js'
 
 const titles:Record<string,string>={
@@ -76,7 +76,7 @@ function Releases({project,analysis,approve,saveFile,edit}:any){
     try {
       if(!customer.trim()||!consent)throw Error('Mijoz ismi va tasdig‘ini kiriting.')
       const version=await approve(note.trim(),(versions[0]?.number||0)+1,{name:customer.trim(),approvedAt:Date.now()})
-      V(rows=>[version,...rows]);A(version.id);N('');M('Ishlab chiqarish versiyasi saqlandi.')
+      V(rows=>[version,...rows]);A(version.id);N('');M(version.cloudBacked?'Versiya qurilma va xususiy bulutga saqlandi.':'Versiya qurilmaga saqlandi. Bulutga yozilmadi: '+(version.cloudError||'Internetni tekshiring.'))
     }catch(error:any){M(error.message)}finally{B(false)}
   }
   const download=async()=>{
@@ -88,6 +88,7 @@ function Releases({project,analysis,approve,saveFile,edit}:any){
       await saveFile(selected.projectName.slice(0,95)+' - v'+selected.number+'.zip',bytes)
     }catch(error:any){M(error.message)}finally{B(false)}
   }
+  const backup=async()=>{if(!selected)return;B(true);M('');try{const bytes=await readReleasePackage(selected.id);if(!bytes)throw Error('Mahalliy ZIP topilmadi.');const saved=await backupProductionRelease(selected,bytes);V(rows=>rows.map(v=>v.id===saved.id?saved:v));M('Versiya xususiy bulutga saqlandi.')}catch(e:any){M(e.message||'Bulutga yozilmadi.')}finally{B(false)}}
   return <>
     <h3>Mijoz tasdig‘i</h3>
     <p className="rp-note">Mijoz loyihani ko‘rib, ismini kiritadi va joriy chizmani tasdiqlaydi. Keyingi tahrirlar farqlar ro‘yxatida ko‘rinadi.</p>
@@ -103,7 +104,7 @@ function Releases({project,analysis,approve,saveFile,edit}:any){
       <label className="form-row">Saqlangan versiya<select value={active} onChange={e=>A(e.target.value)}>
         {versions.map(v=><option key={v.id} value={v.id}>v{v.number} · {new Date(v.at).toLocaleString('uz-UZ')} {v.note}</option>)}
       </select></label>
-      <button className="rp-btn" disabled={busy} onClick={download}>Tasdiqlangan ZIPni yuklash</button>
+      <button className="rp-btn" disabled={busy} onClick={download}>Tasdiqlangan ZIPni yuklash</button> {selected.cloudBacked?<small> Bulutda saqlangan</small>:<button className="rp-btn" disabled={busy} onClick={backup}>Eski ZIPni bulutga zaxiralash</button>}
       <p>{selected.customer?.name?`Tasdiqlagan: ${selected.customer.name} · ${new Date(selected.customer.approvedAt).toLocaleString('uz-UZ')}`:'Eski versiyada mijoz tasdig‘i qayd etilmagan.'}</p>
       <h3>Joriy loyiha bilan farqlar ({changes.length})</h3>
       {changes.length?<div className="production-picker">{changes.map(p=><p key={p.code}>
