@@ -1,3 +1,4 @@
+import {cornerBoxes} from '../core/cornerGeometry.js';
 // Adapted from the wall and vertical interval checks in gemini-code-1796063946695.html.
 // Coordinates are relative to the left rear floor corner. Touching within the
 // prototype's millimetre tolerance is an allowed joint between neighboring units.
@@ -16,10 +17,7 @@ function localPoint(f,[x,z]){
   return [x*f.c-z*f.s,x*f.s+z*f.c];
 }
 function footprint(m,f,stocks){
-  if(!['l_bifold','upper_corner'].includes(m.cornerStyle))return [rectangle(f,m.w,m.d)];
-  const front=m.doors || m.drawers ? (stocks?.get(m.front)?.thickness || m.thickness || 16) : 0;
-  const arm=Math.min(560,Math.min(m.w,m.d-front)*.70)+front;
-  return [rectangle(f,m.w,arm),rectangle(f,arm,m.d)];
+  return cornerBoxes(m,stocks).map(b=>rectangle({x:f.x+b.x*f.c+b.z*f.s,z:f.z-b.x*f.s+b.z*f.c,c:f.c,s:f.s},b.w,b.d));
 }
 function radiusOn(points,x,z) {
   const values=points.map(p=>p[0]*x+p[1]*z);

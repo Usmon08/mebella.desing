@@ -1,3 +1,4 @@
+import {moduleOutline} from '../core/cornerGeometry.js'
 import React,{useEffect,useLayoutEffect,useState} from 'react'
 import {installationChecks,showChecks} from '../scene/installation.js'
 import {measuredSides,obstacleBox,planShapes,planWalls,roomPlanGeometry,wallLength,wallNames,validatePlanFeature} from '../core/roomPlan2d.js'
@@ -9,7 +10,7 @@ const kinds=[['window','Deraza'],['door','Eshik'],['pipe','Quvur'],['gas','Gaz']
 const numeric=(v,fallback)=>{const n=Number(v);return Number.isFinite(n)?n:fallback}
 const safeName=name=>String(name||'mebella-xona').replace(/[^a-zA-Z0-9_-]+/g,'-').slice(0,70)
 function downloadFile(name,content,type){const url=URL.createObjectURL(new Blob([content],{type}));const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}
-function points(m){const a=(Number(m.rotation)||0)*Math.PI/180,c=Math.cos(a),s=Math.sin(a),x=Number(m.x)||0,z=Number(m.z)||0;return [[0,0],[m.w,0],[m.w,m.d],[0,m.d]].map(([u,v])=>[x+u*c+v*s,z-u*s+v*c])}
+function points(m){const a=(Number(m.rotation)||0)*Math.PI/180,c=Math.cos(a),s=Math.sin(a),x=Number(m.x)||0,z=Number(m.z)||0;return moduleOutline(m).map(([u,v])=>[x+u*c+v*s,z-u*s+v*c])}
 function Drawing({project,plan,onSideClick}){
   const room=project.room||{w:6000,d:4000},geometry=roomPlanGeometry(room,plan),sides=geometry.sides;
   const corners=geometry.points||[{x:0,z:0},{x:sides.A,z:0},{x:sides.A,z:sides.C},{x:0,z:sides.B}];

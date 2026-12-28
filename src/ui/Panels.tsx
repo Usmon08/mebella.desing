@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react'
 import {Box,ChevronDown,SlidersHorizontal,DoorOpen,ArrowRight,PanelLeftOpen,Layers3,Ruler,Minus} from 'lucide-react'
-import {antresolDoorOpening} from '../core/doorOpening.js'
+import {antresolDoorOpening,singleDoorCandidate,storedSingleDoorHingeSide} from '../core/doorOpening.js'
 import {money} from '../store/project'
 export function IconBtn({icon:Icon,label,active=false,children,...props}:any){return <button type="button" title={label} aria-label={label} className={'icon-btn '+(active?'active':'')} {...props}><Icon size={17} strokeWidth={1.75}/>{children}</button>}
 export function Tile({m}:any){return <span className={'swatch-chip '+(m.grain?'wood ':m.id==='marble'?'marble ':'')} style={{backgroundColor:m.color||'#bd976c'}}/>}
@@ -35,6 +35,7 @@ export function Inspector({p,m,a,scene,update,applyRailsToLowerCabinets,mode,mat
  const singlePanel=m?.kind==='panel'
  const cabinetRails=m ? (a.parts||[]).filter((part:any)=>part.moduleId===m.id && part.cabinetRail)
    .sort((first:any,second:any)=>first.cabinetRail.key.localeCompare(second.cabinetRail.key)) : []
+ const singleDoor=m?singleDoorCandidate(m,(a.parts||[]).filter((p:any)=>p.moduleId===m.id)):undefined
  const frontRail=cabinetRails.find((part:any)=>part.cabinetRail.key==='frontRailDepth')?.cabinetRail
  const rearRail=cabinetRails.find((part:any)=>part.cabinetRail.key==='rearRailDepth')?.cabinetRail
  return <aside className="inspect pane"><div className="panel-title"><SlidersHorizontal size={18}/><h2>Xususiyatlar</h2></div>{!m?<div className="empty"><Box size={26}/><p>Modulni tanlang yoki kutubxonadan qo‘shing.</p></div>:<>
@@ -52,6 +53,11 @@ export function Inspector({p,m,a,scene,update,applyRailsToLowerCabinets,mode,mat
  <select aria-label="Antresol eshigi ochilish yo‘nalishi" value={antresolDoorOpening(m)}
    onChange={e=>update(m.id,{antresolDoorOpening:e.target.value})}>
    <option value="top">Tepaga · gazlift</option><option value="left">Chapga</option><option value="right">O‘ngga</option>
+ </select></label></div>}
+ {singleDoor && <div className="property-set"><h3><DoorOpen size={15}/>Bir eshikli fasad</h3>
+ <label className="field"><span>Petlya tomoni</span>
+ <select aria-label="Eshik ochilish yo‘nalishi" value={singleDoor.hingeSide} onChange={e=>update(m.id,{singleDoorHingeSide:storedSingleDoorHingeSide(m,e.target.value)})}>
+ <option value="left">Chapda · chapga ochiladi</option><option value="right">O‘ngda · o‘ngga ochiladi</option>
  </select></label></div>}
  {m.kind==='sink' && <label className="field"><span>Moyka ustidagi stoleshnitsa</span>
  <select aria-label="Moyka ustidagi stoleshnitsa" value={m.worktop?'on':'off'} onChange={e=>update(m.id,{worktop:e.target.value==='on'?'worktop':null})}>

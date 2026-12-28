@@ -1,5 +1,5 @@
 import {tvUnits} from './tvUnits.js';
-import { isLowerCabinet, lowerCabinetDimensions, LOWER_CABINET_DEPTH, LOWER_CABINET_WALL_GAP } from './lowerCabinet.js';
+import { isLowerCabinet, lowerCabinetDimensions, LOWER_CABINET_WALL_GAP } from './lowerCabinet.js';
 import { generate42KitchenTemplates } from './kitchen.js';
 import { generate143Modules } from './extraModules.js';
 import { designerModules } from './designerModules.js';
@@ -15,9 +15,7 @@ const kitchen = generate42KitchenTemplates().map(t => ({
 }));
 export const catalog = [...kitchen, ...legacyTemplates.map(t => ({
   ...t, sliding: t.name.startsWith('Kupe'), hasOven: t.kind === 'oven',
-})),...generate143Modules(),...designerModules,...tvUnits].map(t => isLowerCabinet(t) ? {...t,...lowerCabinetDimensions(t),
-  ...(t.cornerStyle==='l_bifold' ? {name:'L-burchak shkaf '+t.w+'×'+LOWER_CABINET_DEPTH} : {})
-} : t);
+})),...generate143Modules(),...designerModules,...tvUnits].map(t => isLowerCabinet(t) ? {...t,...lowerCabinetDimensions(t)} : t);
 export const blankPanelTemplate = {
   id:'blank-panel',kind:'panel',category:'Alohida detal',name:'Detal 600 × 600',
   w:600,h:600,d:16,leg:0,shelves:0,doors:0,drawers:0,installHeight:0
