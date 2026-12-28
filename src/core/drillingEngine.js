@@ -66,15 +66,19 @@ export function drillModule(m, parts, settings={}) {
   for(const deck of parts.filter(p=>p.outline && ['bottom','top','shelf'].includes(p.role))){
     if(deckOutsideSides(deck))continue;
     for (const side of parts.filter(p=>p.role==='left' || p.role==='right')) {
-      const offset=side.plane==='xy'?deck.x:deck.z;
-      const span=side.w-offset;
-      for (const v of anchors(span)) {
-        const sy=deck.y-side.y+(deck.role==='shelf'?-2.5:deck.t/2);
-        if(deck.role==='shelf') add(side,'shelf','Burchak tokcha ushlagichi','Ichki yuza',v+offset,sy,5,Math.min(10,side.t-1));
+      const alongX=side.plane==='xy';
+      const origin=alongX?side.x:side.z, deckOrigin=alongX?deck.x:deck.z;
+      const lo=Math.max(origin,deckOrigin), hi=Math.min(origin+side.w,deckOrigin+(alongX?deck.w:deck.h));
+      if(hi<=lo)continue;
+      const left=side.x<deck.x;
+      const edge=alongX?'Old qirra':(left?'Chap qirra':'O‘ng qirra');
+      for (const v of anchors(hi-lo)) {
+        const position=lo+v, sy=deck.y-side.y+(deck.role==='shelf'?-2.5:deck.t/2);
+        if(deck.role==='shelf') add(side,'shelf','Burchak tokcha ushlagichi','Ichki yuza',position-origin,sy,5,Math.min(10,side.t-1));
         else {
-          add(side,'confirmat','Burchak konfirmati','Ichki yuza',v+offset,sy,7,side.t,{mates:deck.id});
-          add(deck,'confirmat','Burchak konfirmat yo‘naltirgichi',side.plane==='xy'?'Old qirra':'O‘ng qirra',
-            side.plane==='xy'?v:deck.w,side.plane==='xy'?deck.h:v,5,35,{mates:side.id});
+          add(side,'confirmat','Burchak konfirmati','Ichki yuza',position-origin,sy,7,side.t,{mates:deck.id});
+          add(deck,'confirmat','Burchak konfirmat yo‘naltirgichi',edge,
+            alongX?position-deckOrigin:left?0:deck.w,alongX?deck.h:position-deckOrigin,5,35,{mates:side.id});
         }
       }
     }
@@ -119,7 +123,7 @@ export function drillModule(m, parts, settings={}) {
       settings.hingePattern==='blum-clip' ? {name:'Blum CLIP top BLUMOTION',pitch:45,offset:9.5} : null;
     const host=top ? parts.find(q=>q.role==='top' && q.plane==='xz') :
       (p.plane==='xy' ? [...sides].sort((a,b)=>Math.abs(a.x-(p.x+(side==='right'?p.sx:0)))-Math.abs(b.x-(p.x+(side==='right'?p.sx:0))))[0] :
-      parts.find(q=>q.role==='left' && q.plane==='xy'));
+      parts.find(q=>['left','right'].includes(q.role) && q.plane==='xy'));
     for(const center of stations) {
       add(p,'hinge',(hinge?.name||'Petlya')+' kosachasi','Ichki yuza',top?center:rim,top?p.h-22.5:center,35,Math.min(12.5,p.t-1));
       for(const offset of [-(hinge?.pitch||48)/2,(hinge?.pitch||48)/2]) add(p,'hinge',(hinge?.name||'Petlya')+' mahkamlagichi','Ichki yuza',
@@ -128,7 +132,7 @@ export function drillModule(m, parts, settings={}) {
       for(const offset of [-16,16]) {
         if(!host) continue;
         if(top) add(host,'hinge','Petlya javob plankasi','Ichki yuza',p.x-host.x+center+offset,host.h-37,3,3);
-        else add(host,'hinge','Petlya javob plankasi','Ichki yuza',host.w-37,p.y+center+offset-host.y,3,3);
+        else add(host,'hinge','Petlya javob plankasi','Ichki yuza',p.plane==='zy'&&m.mirrorX?37:host.w-37,p.y+center+offset-host.y,3,3);
       }
     }
   }

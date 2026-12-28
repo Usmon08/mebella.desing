@@ -1,6 +1,7 @@
 import * as T from './vendor/three.module.min.js';
 import { box, rod, v3 } from './surfaces.js';
 import { golaRuns } from '../core/kitchenStyle.js';
+import {isLCorner,cornerProfile} from '../core/cornerGeometry.js';
 import { concealedHinges } from './hinges.js';
 
 const clamp = T.MathUtils.clamp;
@@ -39,8 +40,8 @@ function pull(parent, metal, x, y, z, horizontal, size) {
 export function doorFittings(leaf, frame, p, mod, style, m, parts) {
   const sideways = p.plane === 'zy';
   const surface = new T.Group();
-  surface.position.set(p.x + (sideways ? p.sx : 0), p.y, p.z + p.sz);
-  if (sideways) surface.rotation.y = Math.PI / 2;
+  surface.position.set(p.x + (sideways&&!mod.mirrorX ? p.sx : 0), p.y, p.z + (sideways&&mod.mirrorX?0:p.sz));
+  if (sideways) surface.rotation.y = (mod.mirrorX?-1:1)*Math.PI / 2;
   leaf.add(surface);
   const w = sideways ? p.sz : p.sx, h = p.sy;
   const length = Math.min(128,w*.62,h*.55);
@@ -52,7 +53,7 @@ export function doorFittings(leaf, frame, p, mod, style, m, parts) {
   if (isDrawer) y=h-Math.min(54,h*.23);
   const offset = Math.min(39,w*.19);
   let x = style === 'right' ? offset : w-offset;
-  if (sideways) x = w-x;
+  if (sideways&&!mod.mirrorX) x = w-x;
   if(mod.tvSpec && mod.tvSpec.reference!==9 || p.kitchenStyle && p.kitchenStyle!=='handles') {
     // Handleless kitchen fronts are gripped at the exposed edge.
   } else if (hasFitting(mod,'profile')) {
@@ -80,7 +81,10 @@ export function drawerSlides(fixed, moving, parts, m) {
 export function undercarriage(frame, mod, m) {
   if (!(mod.leg>20) || !hasFitting(mod,'leg',true)) return;
   const dx=Math.min(65,mod.w*.19), dz=Math.min(73,mod.d*.18);
-  for(const x of [dx,mod.w-dx]) for(const z of [dz,mod.d-dz]){
+  const arm=isLCorner(mod)?cornerProfile(mod).arm:0;
+  const points=arm?[[dx,dz],[mod.w-dx,dz],[mod.w-dx,arm-dz],[dx,mod.d-dz],[arm-dx,mod.d-dz],[arm-dx,arm-dz]]:[[dx,dz],[mod.w-dx,dz],[dx,mod.d-dz],[mod.w-dx,mod.d-dz]];
+  for(const [localX,z] of points){
+    const x=arm&&mod.mirrorX?mod.w-localX:localX;
     rod(frame,m.iron,v3(x,4,z),v3(x,mod.leg,z),15);
     rod(frame,m.dark,v3(x,3,z),v3(x,11,z),23);
   }

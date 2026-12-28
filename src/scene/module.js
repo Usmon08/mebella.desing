@@ -107,6 +107,7 @@ export function applyMotion(f) {
   if(f.mode==='left') f.pivot.rotation.y=-t*(f.openAngle ?? 1.82);
   if(f.mode==='right') f.pivot.rotation.y=t*(f.openAngle ?? 1.82);
   if(f.mode==='cornerSide') f.pivot.rotation.y=-t*CABINET_DOOR_ANGLE;
+  if(f.mode==='cornerSideMirror') f.pivot.rotation.y=t*CABINET_DOOR_ANGLE;
   if(f.mode==='top') f.pivot.rotation.x=-t*CABINET_DOOR_ANGLE;
   if(f.mode==='bottom') f.pivot.rotation.x=t*1.45;
   if(f.foldFollower){
@@ -171,7 +172,7 @@ export function buildModule(mod,project,surfaces,finalRuns=null) {
     return {root,fronts,facades};
   }
   for(const p of parts.filter(p=>p.role==='door')){
-    const i=p.doorIndex, mode=p.plane==='zy'?'cornerSide':p.hingeSide||'left';
+    const i=p.doorIndex, mode=p.plane==='zy'?(mod.mirrorX?'cornerSideMirror':'cornerSide'):p.hingeSide||'left';
     const origin=v3(p.x+(mode==='right'||mode==='cornerSide'?p.sx:0),p.y+(mode==='top'?p.sy:0),p.z+p.sz);
     const lastOdd=mod.doors%2===1 && i===mod.doors-1;
     const right=i%2===0 && !lastOdd;

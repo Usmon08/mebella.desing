@@ -8,7 +8,7 @@ export function isLowerCabinet(module) {
 
 export function lowerCabinetDimensions(module) {
   return {
-    d: LOWER_CABINET_DEPTH,
+    d: module.cornerStyle==='l_bifold' ? module.d : LOWER_CABINET_DEPTH,
     ...(module.drawers ? {runnerLen: Math.min(Number(module.runnerLen) || 450, 450)} : {}),
   };
 }

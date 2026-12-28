@@ -75,9 +75,10 @@ function mountPlacement(door, parts, sideways, right, top, station) {
   }
   const y = door.y+station;
   if (sideways) {
-    const host = parts.find(part=>part.role==='left' && part.plane==='xy');
+    const host = parts.find(part=>['left','right'].includes(part.role) && part.plane==='xy');
     if (!host) return;
-    return {position:v3(door.x-37,y,host.z),forward:v3(1,0,0),normal:v3(0,0,-1)};
+    const mirrored=host.role==='right';
+    return {position:v3(mirrored?door.x+door.sx+37:door.x-37,y,host.z),forward:v3(mirrored?-1:1,0,0),normal:v3(0,0,-1)};
   }
   const pivotX = door.x+(right ? door.sx : 0);
   const hosts = parts.filter(part=>['left','right','partition'].includes(part.role) && part.plane==='zy');
@@ -88,7 +89,8 @@ function mountPlacement(door, parts, sideways, right, top, station) {
 
 export function concealedHinges(surface, frame, door, parts, m) {
   const sideways = door.plane==='zy', top = door.hingeSide==='top';
-  const right = (door.hingeSide==='right')!==sideways;
+  const mirrorSide=sideways&&parts.some(part=>part.role==='right'&&part.plane==='xy');
+  const right = (door.hingeSide==='right')!==(sideways&&!mirrorSide);
   const thickness = sideways ? door.sx : door.sz;
   const links = [];
   if ((top ? door.h : door.w)<44) return links;
