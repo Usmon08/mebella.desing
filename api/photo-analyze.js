@@ -1,6 +1,6 @@
 import {createClient} from '@supabase/supabase-js'
 
-const MODEL='gpt-6-luna'
+const MODEL='gpt-6.2-sol'
 const KEYS=['sink','oven','fridge','drawers','upper']
 const SCHEMA={type:'object',properties:Object.fromEntries(KEYS.map(key=>[key,{type:'boolean'}])),required:KEYS,additionalProperties:false}
 
