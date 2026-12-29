@@ -19,15 +19,17 @@ function priceAreaMaterials(parts, stock, prices, role) {
   });
 }
 
+/** Existing material charge, independent of cutting services and markup. */
+export function sheetMaterialCharge(sheet,settings){
+  if(sheet.pricedByArea)return 0;
+  if(sheet.panelSaw&&settings.sawMaterialBilling==='netArea'&&!sheet.offcutId){
+    const gross=sheet.w*sheet.h/1e6;
+    return Math.round(sheet.price*Math.max(0,gross-sheet.remnantArea)/gross);
+  }
+  return sheet.price;
+}
 export function priceProject(modules, parts, holes, hardware, sheets, settings, stock, consumables) {
-  const sheetMaterial=sheets.reduce((value,sheet)=>{
-    if(sheet.pricedByArea)return value;
-    if(sheet.panelSaw&&settings.sawMaterialBilling==='netArea'&&!sheet.offcutId){
-      const gross=sheet.w*sheet.h/1e6;
-      return value+Math.round(sheet.price*Math.max(0,gross-sheet.remnantArea)/gross);
-    }
-    return value+sheet.price;
-  },0);
+  const sheetMaterial=sheets.reduce((value,sheet)=>value+sheetMaterialCharge(sheet,settings),0);
   const worktopCosts=priceAreaMaterials(parts,stock,settings.worktopPrices,'worktop');
   const glassCosts=priceAreaMaterials(parts,stock,settings.glassPrices,'glass');
   const glass=glassCosts.reduce((value,row)=>value+row.total,0);

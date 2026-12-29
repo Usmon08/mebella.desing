@@ -10,9 +10,10 @@ import {isOrderConsumable} from '../core/orderConsumables.js'
 import type {Hardware, ModuleTemplate} from '../core/types'
 import {money} from '../store/project'
 import {referenceKitchens} from '../store/referenceKitchens.js'
+import {PersonalTemplates} from './PersonalTemplates'
 
 const categoryIcons = [Archive,PanelTop,PanelsTopLeft,DoorClosed,Monitor,Refrigerator,RectangleHorizontal,AppWindow]
-const pages = ['Modullar','Loyihalar','Furnitura'] as const
+const pages = ['Modullar','Loyihalar','Furnitura','Andozalar'] as const
 const presets = [
   ...referenceKitchens.map(item=>({...item,icon:PanelsTopLeft,thumb:item.file})),
   {name:'Oshxona loyihasi',icon:PanelsTopLeft,thumb:'mod19'},
@@ -36,6 +37,8 @@ interface CatalogProps {
   hardware:(item:Hardware)=>void
   navigate:()=>void
   isFull?:boolean
+  active?:boolean
+  addPersonal:(entry:any)=>boolean
 }
 
 function thumbnailId(module: ModuleTemplate) {
@@ -102,7 +105,7 @@ function orderModules(modules: ModuleTemplate[]) {
   return [...modules.filter(item=>item.tvSpec),...first,...modules.filter(item=>!first.has(item))].filter((item,index,all)=>all.indexOf(item)===index)
 }
 
-export function Catalog({project,selected,library,setLibrary,add,preset,custom,hardware,navigate,isFull=false}: CatalogProps) {
+export function Catalog({project,selected,library,setLibrary,add,preset,custom,hardware,navigate,isFull=false,active=true,addPersonal}: CatalogProps) {
   const {page,category,query} = library
   const term = searchable(query)
   const all = [...catalog,...(project.customCatalog || [])]
@@ -152,7 +155,8 @@ export function Catalog({project,selected,library,setLibrary,add,preset,custom,h
         })}
       </nav>}
       <div className="library-content" key={page+'|'+category}>
-        <div className="library-results"><h3>{heading}</h3><small>{count} {size}</small></div>
+        {page==='Andozalar'&&active&&<PersonalTemplates project={project} selected={selected} query={query} onAdd={addPersonal}/>}
+        {page!=='Andozalar'&&<div className="library-results"><h3>{heading}</h3><small>{count} {size}</small></div>}
         {page==='Modullar' && groups.map(group=><section className="library-group" key={group.title}>
           {term && <h4>{group.title}</h4>}
           <div className="library-grid">
@@ -175,7 +179,7 @@ export function Catalog({project,selected,library,setLibrary,add,preset,custom,h
             <Plus size={15}/>
           </button>)}
         </div>}
-        {!count && <div className="library-empty"><Search size={23} strokeWidth={1.6}/><p>Qidiruv natijasi topilmadi.</p></div>}
+        {page!=='Andozalar'&&!count && <div className="library-empty"><Search size={23} strokeWidth={1.6}/><p>Qidiruv natijasi topilmadi.</p></div>}
       </div>
     </div>
     {!isFull && <footer className="library-footer"><button className="outline" type="button" onClick={custom}><Plus size={16}/>Yangi modul</button></footer>}

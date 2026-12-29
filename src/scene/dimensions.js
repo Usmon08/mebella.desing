@@ -7,7 +7,8 @@ const make=(tag,attrs={})=>{
 };
 
 export class Dimensions {
-  constructor(container) {
+  constructor(container,onEdit) {
+    this.onEdit=onEdit;
     this.svg=make('svg',{'aria-hidden':'true'});
     Object.assign(this.svg.style,{position:'absolute',inset:'0',width:'100%',height:'100%',pointerEvents:'none',overflow:'hidden',fontFamily:'Segoe UI, sans-serif'});
     this.svg.classList.add('furniture-dimensions');
@@ -26,7 +27,7 @@ export class Dimensions {
     function line(parent,a,b,color,opacity=1){
       parent.append(make('line',{x1:a.x,y1:a.y,x2:b.x,y2:b.y,stroke:color,'stroke-width':1,opacity}));
     }
-    const dimension=(a,b,offset,caption)=>{
+    const dimension=(a,b,offset,caption,axis)=>{
       if(a.z < -1 || a.z>1 || b.z < -1 || b.z>1)return;
       const len=Math.hypot(b.x-a.x,b.y-a.y);
       if(len<22)return;
@@ -46,6 +47,12 @@ export class Dimensions {
       line(group,A,B,ink,.9);
       const width=caption.length*6.4+12;
       const textGroup=make('g',{transform:'translate('+mid.x+' '+mid.y+')'});
+      if(this.onEdit){
+        textGroup.style.pointerEvents='all';textGroup.style.cursor='pointer';
+        textGroup.dataset.dimensionAxis=axis;
+        textGroup.addEventListener('pointerdown',e=>e.stopPropagation());
+        textGroup.addEventListener('click',e=>{e.stopPropagation();this.onEdit(mod.id,axis);});
+      }
       textGroup.append(make('rect',{x:-width/2,y:-9,width,height:18,rx:3,fill:'#282826',stroke:'#706454','stroke-width':.7}));
       const label=make('text',{'text-anchor':'middle',y:3.4,fill:'#f3e8d4','font-size':10.6,'font-weight':550});
       label.textContent=caption;
@@ -55,9 +62,9 @@ export class Dimensions {
     };
     const fmt=n=>new Intl.NumberFormat('uz-UZ',{maximumFractionDigits:1}).format(n);
     const z=mod.d, right=mod.w, top=mod.h;
-    if(view!=='side')dimension(point(0,0,z),point(right,0,z),22,fmt(right)+' mm');
-    if(view!=='top')dimension(point(0,0,z),point(0,top,z),-20,fmt(top)+' mm');
-    if(view==='top'||view==='side'||view==='3d') dimension(point(right,view==='side'?0:top,z),point(right,view==='side'?0:top,0),15,fmt(z)+' mm');
+    if(view!=='side')dimension(point(0,0,z),point(right,0,z),22,fmt(right)+' mm','w');
+    if(view!=='top')dimension(point(0,0,z),point(0,top,z),-20,fmt(top)+' mm','h');
+    if(view==='top'||view==='side'||view==='3d') dimension(point(right,view==='side'?0:top,z),point(right,view==='side'?0:top,0),15,fmt(z)+' mm','d');
   }
 }
 

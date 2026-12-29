@@ -2,6 +2,9 @@ import React,{useEffect,useMemo,useState} from 'react'
 import {Cloud,ClipboardCheck,PackageCheck,Ruler,Store,Wifi,WifiOff,Mic,Sparkles} from 'lucide-react'
 import {legacyValue,useAccountDocument} from '../../web/accountDocuments'
 import {parseLayout} from '../store/layout'
+import {ProjectVersions} from './ProjectVersions'
+import {productionManifest,readProductionReleases} from '../core/productionWorkflow.js'
+import {workshopLink} from '../core/projectVersions.js'
 
 const stages=['Taklif','Tasdiqlandi','Ishlab chiqarishda','Tayyor','Yetkazildi']
 const money=(value:number)=>new Intl.NumberFormat('uz-UZ').format(Math.round(value||0))+' so‘m'
@@ -24,7 +27,7 @@ export function BusinessCenter({project,projectKey,analysis,close,updateProject,
       parts:Object.fromEntries((analysis.parts||[]).map((part:any)=>[part.id,read('mebel3d.part.','.'+part.id,null)]).filter(([,v]:any)=>v!==null))
     }
   }
-  const doc=useAccountDocument<any>('business:'+identity,legacy)
+  const doc=useAccountDocument<any>('business:'+identity,legacy,{seedLegacy:false})
   const [tab,setTab]=useState('order')
   const [online,setOnline]=useState(navigator.onLine)
   const [notice,setNotice]=useState('')
@@ -36,27 +39,41 @@ export function BusinessCenter({project,projectKey,analysis,close,updateProject,
   const [stage,setStage]=useState(existing?.stage||stages[0])
   const [due,setDue]=useState(existing?.due||'')
   const [note,setNote]=useState(existing?.note||'')
+  const [price,setPrice]=useState(String(existing?.price??Math.round(analysis.totals.total||0)))
+  const [releases,setReleases]=useState<any[]>([])
+  const [activeRelease,setActiveRelease]=useState('')
+  const [releaseError,setReleaseError]=useState('')
   const [obstacles,setObstacles]=useState<any[]>(()=>structuredClone(project.settings?.obstacles||[]))
   const [room,setRoom]=useState<any>(()=>project.room||project.settings?.room||{w:6000,h:2800,d:4000})
   const [materialPrices,setMaterialPrices]=useState<Record<string,number>>(()=>({...project.settings?.materialPrices}))
-  const partStates=Object.fromEntries((analysis.parts||[]).map((part:any)=>{const saved=doc.value.parts?.[part.id];return [part.id,saved?.fingerprint===partFingerprint(part)?saved.status:'Kutilmoqda']}))
+  const manifests=useMemo(()=>new Map(productionManifest(analysis).map(p=>[p.code,p])),[analysis])
+  const partStates=Object.fromEntries((analysis.parts||[]).map((part:any)=>{const saved=doc.value.parts?.[part.id];return [part.id,(saved?.fingerprint===partFingerprint(part)||saved?.fingerprint===legacyFingerprint(part))?saved.status:'Kutilmoqda']}))
   const [voiceText,setVoiceText]=useState(''),[listening,setListening]=useState(false)
   const parts=analysis.parts||[]
   const voiceLayout=useMemo(()=>parseLayout(voiceText),[voiceText])
   const currentOrder=existing
-  useEffect(()=>{if(!doc.ready)return;const o=doc.value.order;setCustomer(o?.customer||'');setPhone(o?.phone||'');setStage(o?.stage||stages[0]);setDue(o?.due||'');setNote(o?.note||'');setSupplierMeta(doc.value.suppliers||{})},[doc.ready,identity])
+  function hydrate(value:any){const o=value.order;setCustomer(o?.customer||'');setPhone(o?.phone||'');setStage(o?.stage||stages[0]);setDue(o?.due||'');setNote(o?.note||'');setPrice(String(o?.price??Math.round(analysis.totals.total||0)));setSupplierMeta(value.suppliers||{})}
+  useEffect(()=>{if(doc.ready)hydrate(doc.value)},[doc.ready,identity])
+  useEffect(()=>{if(tab!=='floor')return;let live=true;readProductionReleases(identity).then(rows=>{if(live){const cloudRows=rows.filter(v=>v.cloudBacked);setReleases(cloudRows);setActiveRelease(cloudRows[0]?.id||'');setReleaseError('')}}).catch(e=>{if(live)setReleaseError(e.message||'Versiyalar yuklanmadi.')});return()=>{live=false}},[tab,identity])
+  async function refreshBusiness(){
+    if(!window.confirm('Bulutdagi so‘nggi ma’lumot yuklanadi. Saqlanmagan buyurtma yoki kontakt tahrirlari almashtiriladi. Davom etasizmi?'))return
+    try{hydrate(await doc.reload());setNotice('Bulutdan yangilandi.')}catch(e:any){setNotice(e.message||'Bulutdan yangilanmadi.')}
+  }
   useEffect(()=>{
     const update=()=>setOnline(navigator.onLine)
     window.addEventListener('online',update);window.addEventListener('offline',update)
     return()=>{window.removeEventListener('online',update);window.removeEventListener('offline',update)}
   },[])
   async function saveOrder(){
-    const row={jobId:project.jobId,project:project.name,customer:customer.trim(),phone:phone.trim(),stage,due,note:note.trim(),price:analysis.totals.total,updatedAt:new Date().toISOString()}
+    const amount=Number(price)
+    if(!price.trim()||!Number.isFinite(amount)||amount<0||amount>1e15){setNotice('Kelishilgan narx 0 yoki musbat son bo‘lishi kerak.');return}
+    const row={...existing,jobId:project.jobId,project:project.name,customer:customer.trim(),phone:phone.trim(),stage,due,note:note.trim(),price:Math.round(amount),updatedAt:new Date().toISOString()}
+    if(existing?.stage!==stage)row.stageHistory=[...(existing?.stageHistory||[]).slice(-99),{stage,at:row.updatedAt}]
     try{await doc.commit({...doc.value,order:row});setNotice('Buyurtma kartasi hisobingizga bulutda saqlandi.')}
     catch(e:any){setNotice(e.message||'Buyurtma saqlanmadi.')}
   }
   function saveQuote(){
-    const body=[`MEBELLA3D · ${project.name}`,`Mijoz: ${customer||'—'}`,`Telefon: ${phone||'—'}`,`Jami: ${money(analysis.totals.total)}`,`Bosqich: ${stage}`,`Muddat: ${due||'kelishiladi'}`,note].filter(Boolean).join('\n')
+    const body=[`MEBELLA3D · ${project.name}`,`Mijoz: ${customer||'—'}`,`Telefon: ${phone||'—'}`,`Kelishilgan: ${money(Number(price))}`,`Bosqich: ${stage}`,`Muddat: ${due||'kelishiladi'}`,note].filter(Boolean).join('\n')
     void navigator.clipboard?.writeText(body).then(()=>setNotice('Taklif matni nusxalandi.')).catch(()=>setNotice('Nusxalashga ruxsat berilmadi.'))
   }
   function saveRoom(){
@@ -85,7 +102,8 @@ export function BusinessCenter({project,projectKey,analysis,close,updateProject,
     try{await doc.commit({...doc.value,parts:{...doc.value.parts,[part.id]:{fingerprint:partFingerprint(part),status:value}}});setNotice('Sex bosqichi bulutga saqlandi.')}
     catch(e:any){setNotice(e.message||'Sex bosqichi saqlanmadi.')}
   }
-  function partFingerprint(part:any){return JSON.stringify([part.w,part.h,part.t,part.material,part.front,part.body,part.moduleName])}
+  function legacyFingerprint(part:any){return JSON.stringify([part.w,part.h,part.t,part.material,part.front,part.body,part.moduleName])}
+  function partFingerprint(part:any){return JSON.stringify(manifests.get(part.code)||[part.w,part.h,part.t,part.material,part.moduleName])}
   function addObstacle(){
     if(obstacles.length>=100){setNotice('Bir loyihada 100 tagacha to‘siq kiritish mumkin.');return}
     setObstacles(rows=>[...rows,{id:crypto.randomUUID(),name:'Deraza / quvur',x:0,y:0,z:0,w:600,h:700,d:100}])
@@ -101,7 +119,7 @@ export function BusinessCenter({project,projectKey,analysis,close,updateProject,
     recognition.onresult=(event:any)=>setVoiceText(event.results?.[0]?.[0]?.transcript||'')
     recognition.start()
   }
-  const tabs=[['voice','Ovozli konstruktor',Mic],['order','Buyurtma',ClipboardCheck],['room','Xona o‘lchovi',Ruler],['prices','Yetkazib beruvchilar',Store],['floor','Sex oqimi',PackageCheck]] as const
+  const tabs=[['voice','Ovozli konstruktor',Mic],['order','Buyurtma',ClipboardCheck],['room','Xona o‘lchovi',Ruler],['prices','Yetkazib beruvchilar',Store],['floor','Sex oqimi',PackageCheck],['versions','Versiyalar',Cloud]] as const
   return <div className="scrim" onMouseDown={event=>{if(event.target===event.currentTarget)close()}}><section className="dialog wide business-center" role="dialog" aria-modal="true" aria-labelledby="business-title">
     <header><div><h2 id="business-title">Loyiha ish markazi</h2><p className="business-subtitle">{project.name} · loyiha ma’lumotlari hisobingizga saqlanadi</p></div><button type="button" onClick={close}>Yopish</button></header>
     <div className="business-status" role="status">{online?<Wifi size={15}/>:<WifiOff size={15}/>} {online?(doc.error||(!doc.ready?'Bulutdan yuklanmoqda…':doc.busy?'Bulutga saqlanmoqda…':doc.revision?'Hisob bilan sinxronlandi':'Mahalliy zaxira · Saqlash bulutga yozadi')):'Internet uzilgan · bulutga yozilmaydi'}</div>
@@ -118,9 +136,13 @@ export function BusinessCenter({project,projectKey,analysis,close,updateProject,
       {tab==='order'&&doc.ready&&<>
         <div className="business-summary"><span>Joriy smeta<strong>{money(analysis.totals.total)}</strong></span><span>Holat<strong>{currentOrder?.stage||stage}</strong></span><span>Detallar<strong>{parts.length}</strong></span></div>
         <div className="three-fields"><label className="form-row">Mijoz nomi<input value={customer} maxLength={120} onChange={e=>setCustomer(e.target.value)} placeholder="Masalan, Aliyevlar oilasi"/></label><label className="form-row">Telefon<input type="tel" value={phone} maxLength={40} onChange={e=>setPhone(e.target.value)} placeholder="+998 …"/></label><label className="form-row">Topshirish sanasi<input type="date" value={due} onChange={e=>setDue(e.target.value)}/></label></div>
+        <label className="form-row">Kelishilgan narx (so‘m)<input type="number" min="0" step="1" value={price} onChange={e=>setPrice(e.target.value)}/></label>
+        <button type="button" className="rp-btn" onClick={()=>setPrice(String(Math.round(analysis.totals.total||0)))}>Joriy smeta narxini olish</button>
+        {due&&stage!=='Yetkazildi'&&due<new Date().toLocaleDateString('sv-SE')&&<p role="status">Buyurtma muddati o‘tgan.</p>}
         <label className="form-row">Buyurtma bosqichi<select value={stage} onChange={e=>setStage(e.target.value)}>{stages.map(value=><option key={value}>{value}</option>)}</select></label>
         <label className="form-row">Izoh<textarea rows={3} maxLength={600} value={note} onChange={e=>setNote(e.target.value)} placeholder="Rang, yetkazish yoki montaj bo‘yicha kelishuvlar"/></label>
-        <div className="rp-actions"><button type="button" className="rp-btn rp-primary" disabled={doc.busy||!online} onClick={saveOrder}>Buyurtmani saqlash</button><button type="button" className="rp-btn" onClick={saveQuote}><Cloud size={14}/> Taklif matnini nusxalash</button></div>
+        <div className="rp-actions"><button type="button" className="rp-btn rp-primary" disabled={doc.busy||!online} onClick={saveOrder}>Buyurtmani saqlash</button><button type="button" className="rp-btn" disabled={doc.busy||!online} onClick={refreshBusiness}>Bulutdan yangilash</button><button type="button" className="rp-btn" onClick={saveQuote}><Cloud size={14}/> Taklif matnini nusxalash</button></div>
+        {currentOrder?.stageHistory?.length>0&&<details><summary>Buyurtma bosqichlari tarixi</summary>{currentOrder.stageHistory.map((row:any,i:number)=><p key={i}>{row.stage} · {new Date(row.at).toLocaleString('uz-UZ')}</p>)}</details>}
         {orders.length>0&&<section className="property-set"><h3>So‘nggi buyurtmalar ({orders.length})</h3>{orders.slice(0,8).map(row=><div className="business-order-row" key={row.jobId}><span><b>{row.project}</b><small>{row.customer||'Mijoz belgilanmagan'} · {row.updatedAt?new Date(row.updatedAt).toLocaleDateString('uz-UZ'):''}</small></span><strong>{row.stage}</strong></div>)}</section>}
       </>}
       {tab==='room'&&<>
@@ -145,8 +167,15 @@ export function BusinessCenter({project,projectKey,analysis,close,updateProject,
             <td><input aria-label={material.name+' narxi'} type="number" min="0" value={materialPrices[material.id]??material.price??0} onChange={e=>setMaterialPrices({...materialPrices,[material.id]:e.target.valueAsNumber})}/></td></tr>)}
         </tbody></table></div><button type="button" className="rp-btn rp-primary" disabled={doc.busy||!online} onClick={savePrices}>Yetkazib beruvchi va narxlarni saqlash</button>
       </>}
+      {tab==='versions'&&<ProjectVersions key={identity} project={project} analysis={analysis}/>}
       {tab==='floor'&&doc.ready&&<>
-        <p className="rp-note">Har bir detalni sexdagi bosqich bilan belgilang. QR yorliqlar alohida PDF sifatida mavjud; bu panel holatlarni hisobingizga bulutda saqlaydi.</p>
+        <h3>Tasdiqlangan versiyaning QR nazorati</h3>
+        <p className="rp-note">Sex uchun yangi QR etiketkasi tasdiqlangan ZIP bilan birga beriladi. Ustalar telefon kamerasi bilan havolani ochib, egasining hisobida holatni belgilashi mumkin. Qoralama holati alohida saqlanadi.</p>
+        {releaseError&&<p role="status">{releaseError}</p>}
+        {releases.length>0?<><label className="form-row">Tasdiqlangan versiya<select value={activeRelease} onChange={e=>setActiveRelease(e.target.value)}>{releases.map(v=><option key={v.id} value={v.id}>v{v.number} · {new Date(v.at).toLocaleString('uz-UZ')}</option>)}</select></label><a className="rp-btn" href={workshopLink(location.origin,activeRelease,releases.find(v=>v.id===activeRelease)?.parts[0]?.code||'choose')} target="_blank" rel="noreferrer">Versiya sex holatlarini ochish</a></>:<p>Bulutda tasdiqlangan ZIP topilmadi. Ishlab chiqarish versiyalari bo‘limida tasdiqlang yoki zaxiralang.</p>}
+        <h3>Joriy qoralama detallar holati</h3>
+        <button type="button" className="rp-btn" disabled={doc.busy||!online} onClick={refreshBusiness}>Qoralama holatini bulutdan yangilash</button>
+        <p className="rp-note">Har bir detalni sexdagi bosqich bilan belgilang; qoralama holatlari QR tasdiqlangan versiyasidan alohida.</p>
         <div className="rp-scroll"><table className="rp-table"><thead><tr><th>Kod / detal</th><th>O‘lcham</th><th>Holat</th></tr></thead><tbody>{parts.map((part:any)=><tr key={part.id}><td><b>{part.code}</b><small className="business-inline">{part.moduleName} / {part.name}</small></td><td>{part.w} × {part.h} × {part.t} mm</td><td><select aria-label={part.code+' ishlab chiqarish holati'} disabled={doc.busy||!online} value={partStates[part.id]||'Kutilmoqda'} onChange={e=>setPartStage(part.code,e.target.value)}>{['Kutilmoqda','Kesildi','Qirralandi','Preslandi','Yig‘ildi','Tekshirildi'].map(value=><option key={value}>{value}</option>)}</select></td></tr>)}</tbody></table></div>
       </>}
       {notice&&<p className="share-message" role="status">{notice}</p>}

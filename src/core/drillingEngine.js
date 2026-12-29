@@ -119,8 +119,9 @@ export function drillModule(m, parts, settings={}) {
     const rim=side==='right' ? p.w-22.5 : 22.5;
     // Fixing patterns: Blum CLIP top BLUMOTION 45 x 9.5; Hettich Sensys TH 52 x 5.5.
     // A model must be selected before these coordinates are used for production.
-    const hinge=settings.hingePattern==='hettich-sensys' ? {name:'Hettich Sensys TH',pitch:52,offset:5.5} :
-      settings.hingePattern==='blum-clip' ? {name:'Blum CLIP top BLUMOTION',pitch:45,offset:9.5} : null;
+    const pattern=m.personalTemplateSettings ? m.personalTemplateSettings.hingePattern : settings.hingePattern;
+    const hinge=pattern==='hettich-sensys' ? {name:'Hettich Sensys TH',pitch:52,offset:5.5} :
+      pattern==='blum-clip' ? {name:'Blum CLIP top BLUMOTION',pitch:45,offset:9.5} : null;
     const host=top ? parts.find(q=>q.role==='top' && q.plane==='xz') :
       (p.plane==='xy' ? [...sides].sort((a,b)=>Math.abs(a.x-(p.x+(side==='right'?p.sx:0)))-Math.abs(b.x-(p.x+(side==='right'?p.sx:0))))[0] :
       parts.find(q=>['left','right'].includes(q.role) && q.plane==='xy'));

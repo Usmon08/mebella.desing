@@ -5,6 +5,9 @@ import {defaultRoom} from '../scene/placement.js'
 import {isWallRowCabinet,wallLayout,productionManifest,productionChanges,
   readProductionReleases,readReleasePackage,backupProductionRelease,readHardwareStock,saveHardwareStock,hardwareShortages} from '../core/productionWorkflow.js'
 import {csvText} from '../views/exports.js'
+import {workshopLabelsDocument} from '../views/productionPrint.js'
+import {workshopLink} from '../core/projectVersions.js'
+import {ProjectVersions} from './ProjectVersions'
 
 const titles:Record<string,string>={
   wall:'Modullarni devorga moslash',releases:'Ishlab chiqarish versiyalari',
@@ -61,7 +64,7 @@ const workStages=[['survey','O‘lchash'],['design','Loyiha'],['cutting','Raspil
 function Releases({project,analysis,approve,saveFile,edit}:any){
   const [versions,V]=useState<any[]>([]),[active,A]=useState(''),[note,N]=useState(''),
     [customer,C]=useState(''),[consent,Consent]=useState(false),
-    [busy,B]=useState(false),[loading,L]=useState(true),[message,M]=useState('')
+    [busy,B]=useState(false),[loading,L]=useState(true),[message,M]=useState(''),[drafts,Drafts]=useState(false)
   useEffect(()=>{
     let open=true
     readProductionReleases(project.jobId).then(rows=>{
@@ -90,6 +93,8 @@ function Releases({project,analysis,approve,saveFile,edit}:any){
   }
   const backup=async()=>{if(!selected)return;B(true);M('');try{const bytes=await readReleasePackage(selected.id);if(!bytes)throw Error('Mahalliy ZIP topilmadi.');const saved=await backupProductionRelease(selected,bytes);V(rows=>rows.map(v=>v.id===saved.id?saved:v));M('Versiya xususiy bulutga saqlandi.')}catch(e:any){M(e.message||'Bulutga yozilmadi.')}finally{B(false)}}
   return <>
+    <div className="rp-actions"><button className="rp-btn" aria-expanded={drafts} onClick={()=>Drafts(v=>!v)}>{drafts?'Qoralama tarixini yopish':'Qoralama loyiha va smeta versiyalari'}</button></div>
+    {drafts&&<ProjectVersions key={project.jobId} project={project} analysis={analysis}/>}
     <h3>Mijoz tasdig‘i</h3>
     <p className="rp-note">Mijoz loyihani ko‘rib, ismini kiritadi va joriy chizmani tasdiqlaydi. Keyingi tahrirlar farqlar ro‘yxatida ko‘rinadi.</p>
     <label className="form-row">Mijoz ismi<input value={customer} maxLength={100} onChange={e=>C(e.target.value)} placeholder="Tasdiqlagan mijoz"/></label>
@@ -105,6 +110,11 @@ function Releases({project,analysis,approve,saveFile,edit}:any){
         {versions.map(v=><option key={v.id} value={v.id}>v{v.number} · {new Date(v.at).toLocaleString('uz-UZ')} {v.note}</option>)}
       </select></label>
       <button className="rp-btn" disabled={busy} onClick={download}>Tasdiqlangan ZIPni yuklash</button> {selected.cloudBacked?<small> Bulutda saqlangan</small>:<button className="rp-btn" disabled={busy} onClick={backup}>Eski ZIPni bulutga zaxiralash</button>}
+      {selected.cloudBacked&&selected.parts?.length>0&&<div className="rp-actions">
+        <button className="rp-btn" disabled={busy} onClick={async()=>{B(true);try{await saveFile('sex-qr-v'+selected.number+'.html',workshopLabelsDocument(selected,location.origin))}catch(e:any){M(e.message||'Etiketkalar tayyorlanmadi.')}finally{B(false)}}}>Sex QR etiketkalarini yuklash</button>
+        <a className="rp-btn" href={workshopLink(location.origin,selected.id,selected.parts[0].code)} target="_blank" rel="noreferrer">Sex holatlari</a>
+      </div>}
+      <p className="rp-note">Sex QR yorlig‘i faqat shu tasdiqlangan bulut versiyasi uchun; eski/offline ish etiketkalarini almashtirmaydi.</p>
       <p>{selected.customer?.name?`Tasdiqlagan: ${selected.customer.name} · ${new Date(selected.customer.approvedAt).toLocaleString('uz-UZ')}`:'Eski versiyada mijoz tasdig‘i qayd etilmagan.'}</p>
       <h3>Joriy loyiha bilan farqlar ({changes.length})</h3>
       {changes.length?<div className="production-picker">{changes.map(p=><p key={p.code}>

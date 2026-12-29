@@ -51,12 +51,13 @@ export function wallLayout(project,analysis,ids,start,length,withFiller) {
 
 export function productionManifest(analysis) {
   const holesById=new Map();
+  const materialNames=new Map((analysis.materials||[]).map(m=>[m.id,m.name]));
   for(const h of analysis.holes){
     if(!holesById.has(h.partId))holesById.set(h.partId,[]);
     holesById.get(h.partId).push([h.type,h.face,h.x,h.y,h.diameter,h.depth]);
   }
   return analysis.parts.map(p=>({code:p.code,name:p.name,module:p.moduleName,
-    dimensions:[p.w,p.h,p.t],material:p.material,
+    dimensions:[p.w,p.h,p.t],material:p.material,materialName:materialNames.get(p.material)||p.material,
     edges:Object.keys(edgeCodes).map(side=>edgeThicknessAt(p,side)),
     grain:[p.grain,p.grainAxis],outline:p.outline||null,cutouts:p.cutouts||[],machining:p.machining||[],
     holes:(holesById.get(p.id)||[]).map(h=>JSON.stringify(h)).sort()}));

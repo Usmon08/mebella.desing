@@ -5,6 +5,7 @@ import {AccessWall} from './AccessWall'
 import {account,cloud,restoreAccount} from './cloud'
 import {rememberDeviceLink} from './portfolio'
 import {refreshWarehouse,startWarehouseRefresh} from './warehouse'
+import {validWorkflowId} from '../src/core/projectVersions.js'
 
 rememberDeviceLink()
 
@@ -43,6 +44,11 @@ async function start(){
     script.onerror=()=>{document.getElementById('root')!.textContent='Mijoz havolasi yuklanmadi. Sahifani qayta oching.'}
     document.body.append(script);return
   }
+  // Private workshop QR: preserve a valid scan only in this browser tab through OAuth.
+  const explicitWorkshop=query.get('workshop'),explicitPart=query.get('part')||''
+  if(explicitWorkshop&&validWorkflowId(explicitWorkshop)&&explicitPart.length<=120){
+    try{sessionStorage.setItem('mebella.pendingWorkshop',JSON.stringify({releaseId:explicitWorkshop,partCode:explicitPart}))}catch{}
+  }
   await restoreAccount()
   if(!account){
     createRoot(document.getElementById('root')!).render(createElement(CloudDialog,{
@@ -57,6 +63,20 @@ async function start(){
   if(!access){showWall('unavailable');return}
   if(!access.active){showWall('expired');return}
 
+  let pending:any
+  try{pending=JSON.parse(sessionStorage.getItem('mebella.pendingWorkshop')||'null');sessionStorage.removeItem('mebella.pendingWorkshop')}catch{}
+  const releaseId=explicitWorkshop||pending?.releaseId
+  if(releaseId){
+    const partCode=explicitWorkshop?explicitPart:pending?.partCode||''
+    if(!validWorkflowId(releaseId)||typeof partCode!=='string'||partCode.length>120){
+      document.getElementById('root')!.textContent='Etiketka havolasi noto‘g‘ri.'
+      return
+    }
+    document.title='MEBELLA3D · Sex QR nazorati'
+    const {WorkshopScan}=await import('./WorkshopScan')
+    createRoot(document.getElementById('root')!).render(createElement(WorkshopScan,{releaseId,partCode}))
+    return
+  }
   await refreshWarehouse().catch(()=>{})
   startWarehouseRefresh()
   await import('../src/store/project').then(m=>m.restoreCloudRailDefaults()).catch(()=>{})
