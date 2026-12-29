@@ -57,6 +57,6 @@ export function analyze(project,offcuts=[]) {
   const {sheets,unplaced}=nestParts(parts,stock,settings,pieces);
   const consumables=orderConsumables(modules.length);
   const {totals,worktopCosts,glassCosts,cuttingRows,edgeRows,drillingRows}=priceProject(modules,parts,finalHoles,hardware,sheets,settings,stock,consumables);
-  return {parts,holes:finalHoles,hardware,consumables,sheets,unplaced,totals,worktopCosts,glassCosts,cuttingRows,edgeRows,drillingRows,settings,materials:[...stock.values()],hardwareCatalog:[...fixtures.values()],moduleHardware};
+  return {availableOffcuts:pieces,parts,holes:finalHoles,hardware,consumables,sheets,unplaced,totals,worktopCosts,glassCosts,cuttingRows,edgeRows,drillingRows,settings,materials:[...stock.values()],hardwareCatalog:[...fixtures.values()],moduleHardware};
 }
 

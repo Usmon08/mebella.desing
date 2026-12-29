@@ -1,5 +1,6 @@
 import {readWarehouse,saveWarehouse} from '../../web/warehouse'
 import {analyze} from './index.js';
+import {panelSawOptions,usableRemnant} from './panelSawEngine.js';
 import {sheetSize} from './nestingEngine.js';
 export function readStock(){
   return readWarehouse('offcuts');
@@ -18,7 +19,8 @@ export function analyzeWithStock(project,state){
       return [id,material?sheetSize(material,settings):null];
     });
     signature=JSON.stringify([settings.kerf,settings.margin,settings.algorithm,settings.allowRotation,sizes,
-      parts.map(p=>[p.id,p.material,p.w,p.h,p.t,p.grain,p.grainAxis,p.role==='worktop'])]);
+      parts.map(p=>[p.id,p.material,p.w,p.h,p.t,p.grain,p.grainAxis,p.role==='worktop']),
+      ...(settings.algorithm==='panelSaw'?['panelSaw-v1',panelSawOptions(settings),panelSawOptions(settings,true)]:[])]);
     cut=findCut(state,project,signature);
     return cut?cut.used:state.pieces;
   });
@@ -29,6 +31,11 @@ export function findCut(state,project,signature){
 }
 // Subtract occupied rectangles into disjoint strips, including the saw kerf.
 export function reusablePieces(sheet,settings){
+  if(sheet.panelSaw){
+    const o=panelSawOptions(settings,Boolean(sheet.offcutId));
+    return (sheet.remnants||[]).filter(r=>r.reusable).map(r=>({w:Math.floor(r.w+1e-7),h:Math.floor(r.h+1e-7)})).filter(r=>usableRemnant(r,o))
+      .map(r=>({id:crypto.randomUUID(),material:sheet.material,t:sheet.thickness,w:r.w,h:r.h,location:sheet.location||'Sex'}));
+  }
   const margin=Math.max(0,+settings.margin||0),kerf=Math.max(0,+settings.kerf||0);
   let free=[{x:margin,y:margin,w:sheet.w-2*margin,h:sheet.h-2*margin}];
   for(const part of sheet.items){
@@ -46,6 +53,8 @@ export function reusablePieces(sheet,settings){
 }
 export function confirmCut(state,project,signature,analysis){
   if(findCut(state,project,signature))throw Error('Bu kesim avval tasdiqlangan.');
+  if(state.cuts.some(c=>c.job===project.jobId&&c.signature!==signature&&(analysis.settings.algorithm==='panelSaw'||String(c.signature).includes('panelSaw-v1'))))
+    throw Error('Shu buyurtmaning oldingi kesimi tasdiqlangan. Yangi kesim uchun alohida buyurtma loyihasini oching; ombor qayta yechilmadi.');
   if(!analysis.sheets.length||analysis.unplaced.length)throw Error('Barcha detallarni avval joylashtiring.');
   const ids=new Set(analysis.sheets.map(s=>s.offcutId).filter(Boolean));
   const used=state.pieces.filter(r=>ids.has(r.id));

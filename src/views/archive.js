@@ -3,6 +3,7 @@ import {labelsDocument} from './productionPrint.js';
 import { costRows, worktopHeaders, worktopCostRows, glassHeaders, glassCostRows, consumableHeaders, consumableCostRows } from './tables.js';
 import { materialMap, matName } from './common.js';
 import { gibRows, gibCSV, csvText, partDXF, worktopDXF, lDXF } from './exports.js';
+import {panelSawCutRows,panelSawRemnantRows} from './exports.js';
 import { sheetDrawing, svgText, worktopDrawing, lDrawing } from './drawings.js';
 import { computeCountertopCutouts, calculateLShapedCountertop } from '../core/index.js';
 import { edgeCodes, edgeThicknessAt } from '../core/edgebandEngine.js';
@@ -100,6 +101,7 @@ export function productionZip(project,a,extraFiles=[]) {
     {name:'raskroy/koordinatalar.csv',data:csvText([['List','№','Kod','Modul','Detal','X (mm)','Y (mm)','Eni (mm)','Bo‘yi (mm)','Burilish'],
       ...a.sheets.flatMap(s=>s.items.map((item,i)=>[s.number,i+1,item.code,item.moduleName,item.partName,item.x,item.y,item.w,item.h,item.rotated?90:0]))])},
     {name:'raskroy/sigmagan.csv',data:csvText([['Kod','Modul','Detal','Sabab'],...a.unplaced.map(p=>[p.code,p.moduleName,p.name,p.reason])])}];
+  if(a.sheets.some(s=>s.panelSaw))files.push({name:'raskroy/kesish-ketma-ketligi.csv',data:csvText(panelSawCutRows(a.sheets))},{name:'raskroy/haqiqiy-qoldiqlar.csv',data:csvText(panelSawRemnantRows(a.sheets))});
   for (const s of a.sheets) files.push({name:'raskroy/list-'+s.number+'.svg',data:svgText(sheetDrawing(s,a.settings?.margin))});
   const byPart=new Map();
   for (const h of a.holes) { if (!byPart.has(h.partId)) byPart.set(h.partId,[]); byPart.get(h.partId).push(h); }

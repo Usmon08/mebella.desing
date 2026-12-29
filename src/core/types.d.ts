@@ -42,6 +42,10 @@ export interface DrillHole {
 export interface Sheet {
   id:string;number:number;material:string;materialName:string;thickness:number;w:number;h:number;
   price:number;pricedByArea:boolean;usedArea:number;wastePct:number;
+  panelSaw?:boolean;offcutId?:string;location?:string;remnantArea?:number;kerfArea?:number;trimArea?:number;scrapArea?:number;
+  cutLength?:number;cutCount?:number;turnCount?:number;stackId?:number;stackSize?:number;stackIndex?:number;
+  usable?:{x:number;y:number;w:number;h:number};remnants?:{x:number;y:number;w:number;h:number;reusable:boolean}[];
+  cuts?:{axis:string;position:number;x1:number;y1:number;x2:number;y2:number;step?:number;length?:number;kerf?:number;kind?:string;turns?:number}[];
   items:{partId:string;code:string;partName:string;moduleId:string;moduleName:string;x:number;y:number;w:number;h:number;rotated:boolean}[];
 }
 export interface Estimate {
@@ -60,7 +64,11 @@ export interface Settings {
     bottomJoint:'under'|'between';facadeStyle:'handles'|'gola'|'facadeless'};
   kitchenStyle?:'handles'|'gola';
   useDowels?:boolean;
-  kerf:number;margin:number;algorithm:'maxrects'|'guillotine';allowRotation:boolean;gap:number;edgePrice:number;
+  kerf:number;margin:number;algorithm:'maxrects'|'guillotine'|'panelSaw';allowRotation:boolean;gap:number;edgePrice:number;
+  sawTrimLeft?:number;sawTrimRight?:number;sawTrimTop?:number;sawTrimBottom?:number;sawTrimOffcuts?:boolean;
+  sawFirstCut?:'auto'|'length'|'width';sawMaxTurns?:number;sawMinStrip?:number;sawMaxCutLength?:number;sawMinPruning?:number;
+  sawRespectGrain?:boolean;sawRemnantLong?:number;sawRemnantShort?:number;sawRemnantArea?:number;sawPackageHeight?:number;sawPackageFill?:number;sawEstimatedFill?:number;
+  sawMaterialBilling?:'sheet'|'netArea';sawCutBilling?:'sheet'|'length'|'perimeter'|'netArea'|'partArea';sawCutUnitPrice?:number;
   edgeWaste:number;labor:number;laborBasis:'module'|'area';laborPerM2:number;delivery:number;extra:number;markup:number;sheetW?:number;sheetH?:number;
   materialPrices?:Record<string,number>;worktopPrices?:Record<string,number>;glassPrices?:Record<string,number>;hardwarePrices?:Record<string,number>;worktop?:StraightWorktop;
   cuttingPrices?:Record<string,number>;edgeServicePrices?:Record<string,number>;drillingPrices?:Record<string,number>;
@@ -73,7 +81,7 @@ export interface Analysis {
   parts:Part[];holes:DrillHole[];hardware:HardwareRow[];consumables:HardwareRow[];sheets:Sheet[];unplaced:(Part&{reason:string})[];
   totals:Estimate;worktopCosts:{material:string;area:number;price:number;total:number}[];
   glassCosts:Analysis['worktopCosts'];
-  cuttingRows:{material:string;number:number;rate:number}[];
+  cuttingRows:{material:string;number:number;rate:number;basis?:string;quantity?:number;unitRate?:number}[];
   edgeRows:{key:string;label:string;meters:number;rate:number;total:number}[];
   drillingRows:{key:string;label:string;qty:number;rate:number;total:number}[];
   settings:Settings;materials:Material[];hardwareCatalog:Hardware[];moduleHardware:Record<string,HardwareRow[]>;

@@ -146,7 +146,7 @@ function gibPanel(project,a,api,state) {
     const download=saveButton('GibLab .project yuklash',api,()=>safeName(project.name)+'_giblab.project',()=>gibProject(project,a,picker.value),true);
     download.disabled=!parts.length;
     content.replaceChildren(el('div','rp-actions',download,el('span','rp-caption',parts.length+' detal · XML .project')),
-      note('GibLab loyiha fayli: detallar, materiallar, list o‘lchamlari, tola yo‘nalishi, arra izi va kromka operatsiyalari. GibLab ichida raskroyni hisoblash mumkin.'),
+      note('GibLab loyiha fayli: detallar, materiallar, list va Stanok rejimidagi mavjud qoldiqlar, trim, tola, arra izi va kromka. GibLab o‘z optimizatorida qayta hisoblaydi; MEBELLA xaritasining aynan o‘zi emas.'),
       ...(parts.some(p=>p.outlineEdgeKeys)?[note('L-shaklli detallar tashqi to‘rtburchak zagotovka bilan eksport qilinadi. Kontur va ichki ishlovlar ishlab chiqarish ZIPidagi DXFda saqlanadi.')]:[]),
       parts.length?table(gibHeaders,rows):empty('Eksport uchun detallar yo‘q.'));
   };

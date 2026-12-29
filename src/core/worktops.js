@@ -1,4 +1,5 @@
 import {partCode} from './partCode.js';
+import {usableSheet} from './panelSawEngine.js';
 import {edgeLengthM,edgeThicknessAt} from './edgebandEngine.js';
 
 // Cutout clearances from gemini-code-1796064064530.html. Both positions
@@ -65,7 +66,7 @@ export const MAX_PLINTH_LENGTH=2500;
 function usableLength(part,stock,settings) {
   const mat=stock.get(part.material);
   const boardW=(mat?.type==='Stoleshnitsa'?mat?.w:(+settings.sheetW||mat?.w))||2750;
-  const length=Math.max(1,boardW-2*(+settings.margin||0));
+  const length=Math.max(1,settings.algorithm==='panelSaw'?usableSheet(boardW,mat?.h||2070,settings).w:boardW-2*(+settings.margin||0));
   return part.role==='plinth'?Math.min(length,MAX_PLINTH_LENGTH):length;
 }
 
