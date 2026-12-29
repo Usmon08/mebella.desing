@@ -1,6 +1,6 @@
 import {createClient} from '@supabase/supabase-js'
 
-const MODEL='gpt-6-luna'
+const MODEL='gpt-6.2-sol'
 const COLORS=['white','cream','oak','walnut','gray','graphite','green','blue']
 const BASE_KINDS=['base','drawer','sink','oven','fridge','tall']
 const MODULE_SCHEMA={
@@ -91,7 +91,7 @@ export function createPhotoProjectHandler({clientFactory=createClient,aiFetch=fe
         }),signal:AbortSignal.timeout(45000)
       })
       if(response.status===429)return res.status(429).json({error:'OpenAI API limiti yoki krediti tugagan. Billing va limitni tekshiring.'})
-      if(response.status===401||response.status===403)return res.status(502).json({error:'OpenAI kaliti yaroqsiz yoki GPT‑6 Luna modeli uchun ruxsat yo‘q.'})
+      if(response.status===401||response.status===403)return res.status(502).json({error:'OpenAI kaliti yaroqsiz yoki GPT‑6.2 Sol modeli uchun ruxsat yo‘q.'})
       if(!response.ok)return res.status(502).json({error:'OpenAI surat tahlilini hozir bajara olmadi. Keyinroq qayta urinib ko‘ring.'})
       const payload=await response.json()
       const content=payload?.choices?.[0]?.message?.content
