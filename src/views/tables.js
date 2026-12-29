@@ -1,5 +1,8 @@
 import { el, n, money, formatArea, dimensions, section, summary, table, field, select, numeric, check, note, empty, button, materialMap, matName } from './common.js';
 import { sheetDrawing } from './drawings.js';
+import {panelSawOptions} from '../core/panelSawEngine.js';
+import {compareGibLabResult} from './gibCompare.js';
+import {csvText,panelSawCutRows,panelSawRemnantRows} from './exports.js';
 import {edgeCodes,edgeThicknessAt} from '../core/edgebandEngine.js';
 
 export function partsTable(parts, materials, openModule, editPart) {
@@ -47,7 +50,8 @@ export function sheetCard(sheet, materials, partsById, settings, print = false) 
     note([dimensions(sheet.w, sheet.h) + ' mm', sheet.items.length + ' detal',
       ...(sheet.offcutId ? ['Ombor qoldig‘i · '+(sheet.location||'Sex')] : []),
       mat?.grain ? 'Tola list uzunligi bo‘ylab' : 'Tolasiz material',
-      ...(sheet.pricedByArea ? ['Smetada m² bo‘yicha'] : [])].join(' · ')));
+      ...(sheet.pricedByArea ? ['Smetada m² bo‘yicha'] : []),
+      ...(sheet.panelSaw?[sheet.cutCount+' rez · '+n(sheet.cutLength)+' m','Qayta ishlatiladigan qoldiq '+n(sheet.remnantArea)+' m²','Chiqindi '+n(sheet.scrapArea)+' m²',...(sheet.stackSize?['Bir xil xarita paketi '+sheet.stackId+' · '+sheet.stackSize+' list']:[])]:[])].join(' · ')));
   const rows = sheet.items.map((item, i) => {
     const p = partsById.get(item.partId);
     return [i + 1,item.code || p?.code || '',el('span', 'rp-stacked', el('strong', '', item.partName || p?.name), el('small', '', p?.moduleName || '')),
@@ -56,6 +60,11 @@ export function sheetCard(sheet, materials, partsById, settings, print = false) 
   const grid = table(['№','Detal kodi', 'Detal', 'X', 'Y', 'W × H, mm', 'Burilish'], rows);
   if (print) card.append(grid);
   else card.append(el('details', 'rp-details', el('summary', '', 'Joylashuv koordinatalari (' + rows.length + ')'), grid));
+  if(sheet.panelSaw){
+    const cutGrid=table(['Qadam','Tur','Yo‘nalish','Chegara, mm','Rez, mm','Arra egallagan eni'],sheet.cuts.map(c=>[c.step,c.kind==='trim'?'Chet tozalash':'Detal',c.axis==='X'?'Ko‘ndalang':'Uzunasiga',n(c.position),n(c.length),n(c.kerf)]));
+    const leftovers=table(['Qoldiq №','O‘lcham, mm','Maydon m²','Holat'],sheet.remnants.map((r,i)=>[i+1,dimensions(r.w,r.h),n(r.w*r.h/1e6),r.reusable?'Omborga':'Chiqindi']));
+    card.append(el('details','rp-details',el('summary','','Kesish ketma-ketligi ('+sheet.cutCount+')'),note('X/Y koordinatasi listning chap-tepa burchagidan. Chegara arraning detal tomonidagi qirrasi; stanok postprotsessori emas.'),cutGrid),el('details','rp-details',el('summary','','Haqiqiy ajralgan qoldiqlar ('+sheet.remnants.length+')'),leftovers));
+  }
   return card;
 }
 export function unplacedBlock(a, materials) {
@@ -67,21 +76,49 @@ export function nestingPanel(project, a, api, state={}) {
   const settings = a.settings || project.settings;
   const mats = materialMap(a), partLookup = new Map(a.parts.map(p => [p.id, p]));
   const kerf = numeric(settings.kerf, 0, 20), margin = numeric(settings.margin, 0, 100);
-  const alg = select([['maxrects','MaxRects'], ['guillotine','Guillotine']], settings.algorithm);
+  const alg = select([['panelSaw','Stanok · GibLab uslubida'],['maxrects','MaxRects (avvalgi)'], ['guillotine','Guillotine (avvalgi)']], settings.algorithm);
   const rotate = check('Tolasiz detalni 90° burish', settings.allowRotation);
   const width = numeric(settings.sheetW ?? '', 1, 20000), height = numeric(settings.sheetH ?? '', 1, 20000);
   for (const input of [width,height]) {input.required = false; input.placeholder = 'Katalog';}
-  const form = el('form', 'rp-controls', field('Algoritm', alg), field('Arra izi, mm', kerf), field('Chet zaxirasi, mm', margin),
-    field('List uzunligi, mm', width), field('List kengligi, mm', height), rotate);
+  const o=panelSawOptions(settings);
+  const sawInputs=[
+    ['sawTrimLeft','Chap chet (arrasiz, mm)',o.left,0,100],
+    ['sawTrimRight','O‘ng chet (arrasiz, mm)',o.right,0,100],
+    ['sawTrimTop','Tepa chet (arrasiz, mm)',o.top,0,100],
+    ['sawTrimBottom','Past chet (arrasiz, mm)',o.bottom,0,100],
+    ['sawMaxTurns','Yo‘nalish almashuvi, ko‘pi bilan',o.maxTurns,0,20],
+    ['sawMinStrip','Qisqich uchun minimal dastlabki tasma, mm',o.minStrip,0,20000],
+    ['sawMaxCutLength','Maksimal rez uzunligi (0 = cheksiz), mm',o.maxLength,0,20000],
+    ['sawMinPruning','Minimal kesib tashlanadigan qirra, mm',o.minPruning,0,100],
+    ['sawRemnantLong','Qoldiq uzun tomoni min., mm',o.minLong,1,20000],
+    ['sawRemnantShort','Qoldiq qisqa tomoni min., mm',o.minShort,1,20000],
+    ['sawRemnantArea','Qoldiq maydoni min., m²',o.minArea,0,400],
+    ['sawPackageHeight','Paket balandligi (0 = bitta list), mm',o.stackHeight,0,500],
+    ['sawPackageFill','Paket uchun bandlik min., %',o.stackFill,0,100],
+    ['sawEstimatedFill','Oldindan bandlik hisob foizi',settings.sawEstimatedFill??90,0,100],
+    ['sawCutUnitPrice','Raspil birlik narxi, so‘m',settings.sawCutUnitPrice??0,0,1000000000]
+  ].map(([key,label,v,min,max])=>[key,label,numeric(v,min,max,key==='sawMaxTurns'?1:'any')]);
+  const direction=select([['auto','Avtomatik'],['length','Uzunasiga'],['width','Ko‘ndalang']],o.first);
+  const texture=check('Tola yo‘nalishini saqlash',o.grain),trimOffcuts=check('Qoldiq chetini ham tozalash',settings.sawTrimOffcuts!==false);
+  const cutBilling=select([['sheet','List bo‘yicha (amaldagi tarif)'],['length','Haqiqiy rez metri'],['perimeter','Detal perimetri'],['netArea','Sof material m²'],['partArea','Detal m²']],settings.sawCutBilling||'sheet');
+  const matBilling=select([['sheet','Butun list narxi'],['netArea','Foydali qoldiqni chegirib m²']],settings.sawMaterialBilling||'sheet');
+  const advanced=el('div','rp-controls rp-panel-saw-settings',field('Birinchi rez yo‘nalishi',direction),texture,trimOffcuts,
+    ...sawInputs.map(([,label,input])=>field(label,input)),field('Raspil narxlash',cutBilling),field('Material narxlash',matBilling),
+    note('Stanok parametrlari sexdagi haqiqiy arra va qisqichga mos kiritilsin. 0 chet — o‘sha tomonda trim kesilmaydi. Paket faqat aynan bir xil xaritalar uchun tavsiya.'));
+  const form = el('form', 'rp-controls', field('Algoritm', alg), field('Arra izi, mm', kerf), field('Avvalgi algoritm chet zaxirasi, mm', margin),
+    field('List uzunligi, mm', width), field('List kengligi, mm', height), rotate,advanced);
+  const toggle=()=>{const enabled=alg.value==='panelSaw';advanced.hidden=!enabled;advanced.querySelectorAll('input,select').forEach(i=>i.disabled=!enabled);kerf.min=enabled?'0.1':'0'};
+  alg.onchange=toggle;toggle();
   const apply = el('button', 'rp-btn', 'Qo‘llash');
   apply.type = 'submit';
   form.append(apply);
   form.onsubmit = event => {
     event.preventDefault();
     if (!form.reportValidity()) return;
-    api.changeSettings({ kerf: kerf.valueAsNumber, margin: margin.valueAsNumber, algorithm: alg.value,
-      allowRotation: rotate.querySelector('input').checked, sheetW: width.value === '' ? null : width.valueAsNumber,
-      sheetH: height.value === '' ? null : height.valueAsNumber });
+    const params={kerf:kerf.valueAsNumber,margin:margin.valueAsNumber,algorithm:alg.value,
+      allowRotation:rotate.querySelector('input').checked,sheetW:width.value===''?null:width.valueAsNumber,sheetH:height.value===''?null:height.valueAsNumber};
+    if(alg.value==='panelSaw')Object.assign(params,Object.fromEntries(sawInputs.map(([k,,input])=>[k,input.valueAsNumber])),{sawFirstCut:direction.value,sawRespectGrain:texture.querySelector('input').checked,sawTrimOffcuts:trimOffcuts.querySelector('input').checked,sawCutBilling:cutBilling.value,sawMaterialBilling:matBilling.value});
+    api.changeSettings(params);
   };
   const main=el('div','rp-cut-main'),rail=el('div','rp-cut-rail'),buttons=[];
   const draw=index=>{
@@ -96,9 +133,25 @@ export function nestingPanel(project, a, api, state={}) {
     buttons.push(thumb);rail.append(thumb);
   });
   draw(Math.max(0,a.sheets.findIndex(s=>s.id===state.sheetId)));
-  return [summary([['Listlar', a.sheets.length], ['Joylangan', a.sheets.reduce((s,b) => s + b.items.length, 0)], ['Qoldiq', n(a.totals.wastePct) + '%']]),
-    el('div','rp-actions',button('Qoldiq plitalar ombori',api.inventory),button('Guillotine · rasmga mos kesish',()=>api.changeSettings({algorithm:'guillotine'}))),
-    el('details', 'rp-details rp-formbox', el('summary', '', 'Kesish sozlamalari'), form),
+  const saw=settings.algorithm==='panelSaw';
+  const comparison=el('div','rp-note');
+  const compareFile=el('input','rp-input');Object.assign(compareFile,{type:'file',accept:'.project,.xml,application/xml,text/xml'});
+  compareFile.setAttribute('aria-label','Hisoblangan GibLab loyiha fayli');
+  compareFile.onchange=async()=>{const file=compareFile.files?.[0];if(!file)return;comparison.replaceChildren(note('GibLab natijasi o‘qilmoqda…'));try{
+    if(file.size>20*1024*1024)throw Error('Fayl 20 MB dan oshdi.');
+    const result=compareGibLabResult(await file.text(),a);
+    const value=v=>v==null?'—':n(v);
+    comparison.replaceChildren(note(result.calculated?'Bir xil boshlang‘ich detallar va asosiy sozlamalar tekshiriladi. Sonlar teng bo‘lsa ham, kesish xaritasi aynan teng degani emas. GibLab rez birligini dasturda tekshiring.':'GibLab dasturida Raskroit tugmasini bosib, hisoblangan .project faylini saqlang.'),
+      table(['Material','Kirish mosmi','Mebella list','GibLab list','Mebella detal','GibLab detal','Mebella band %','GibLab band %','Mebella rez m','GibLab rez (fayl qiymati)'],result.rows.map(r=>[r.name+' '+r.thick+' mm',r.sameInput?'Mos':'Farqli',r.localSheets,value(r.gibSheets),r.localParts,value(r.gibParts),value(r.localFill),value(r.gibFill),value(r.localLength),value(r.gibLengthRaw)])),
+      ...result.issues.map(s=>note(s)));
+  }catch(e){comparison.replaceChildren(note(e.message||'Fayl o‘qilmadi.'))}};
+  const comparePanel=el('details','rp-details rp-formbox',el('summary','','GibLab natijasini solishtirish'),note('MEBELLA .project faylini GibLab’da oching, raskroyni hisoblang, saqlang va shu yerga yuklang. Fayl tashqi serverga yuborilmaydi.'),compareFile,comparison);
+  return [summary([['Yangi to‘liq list',a.sheets.filter(s=>!s.offcutId&&!s.pricedByArea).length],['m² material listlari',a.sheets.filter(s=>s.pricedByArea).length],['Ombor qoldig‘i',a.sheets.filter(s=>s.offcutId).length],['Joylangan',a.sheets.reduce((s,b)=>s+b.items.length,0)],['Jami band emas',n(a.totals.wastePct)+'%'],
+    ...(saw?[['Rez uzunligi',n(a.sheets.reduce((v,s)=>v+(s.cutLength||0),0))+' m'],['Foydali qoldiq',n(a.sheets.reduce((v,s)=>v+(s.remnantArea||0),0))+' m²'],['Chiqindi',n(a.sheets.reduce((v,s)=>v+(s.scrapArea||0),0))+' m²']]:[])]),
+    el('div','rp-actions',button('Qoldiq plitalar ombori',api.inventory),...(!saw?[button('Stanok uchun optimallashtirish',()=>api.changeSettings({algorithm:'panelSaw'}))]:[button('Kesish ketma-ketligi CSV',()=>api.saveFile('kesish-ketma-ketligi.csv',csvText(panelSawCutRows(a.sheets)))),button('Qoldiqlar CSV',()=>api.saveFile('qoldiqlar.csv',csvText(panelSawRemnantRows(a.sheets))))])),
+    saw?note('Oldindan taxminiy material sarfi: '+n(a.totals.area*(2-(Math.max(0,Math.min(100,settings.sawEstimatedFill??90)))/100))+' m² (detal maydoni × (2 − bandlik/100)). Haqiqiy xarita va smeta bu taxmindan alohida hisoblanadi.'):null,
+    saw?note('Chet zaxirasi arradan tashqari hisoblanadi. Masalan, 1200×1000 listda 20 mm tozalash va 10 mm arra: ishchi maydon 1140×940 mm. Mustaqil optimizator, GibLabning ichki natijasi bilan aynan tengligi tasdiqlanmagan. Egri/L shakllar to‘rtburchak zagotovka bo‘yicha; yakuniy kontur alohida ishlanadi.'):null,
+    el('details', 'rp-details rp-formbox', el('summary', '', 'Kesish sozlamalari'), form),saw?comparePanel:null,
     unplacedBlock(a, mats), a.sheets.length ? el('div','rp-cut-workspace',main,rail) : empty('Joylangan listlar yo‘q.')];
 }
 export function costRows(a) {
@@ -180,7 +233,7 @@ export function estimatePanel(project, a, api) {
     settingsForm('Furnitura narxlari · so‘m / birlik',a.hardware.map(h => [h.id,h.name,h.price]),
       v => api.changeSettings({hardwarePrices:{...settings.hardwarePrices,...v}})),
     section('Xarajatlar',table(['Xarajat','Qiymat'],costRows(a).map(([k,v]) => [k,money(v)]))),
-    a.cuttingRows.length ? section('Raspil',table(['Material','List №','Narx'],a.cuttingRows.map(row=>[matName(mats,row.material),row.number,money(row.rate)]))) : null,
+    a.cuttingRows.length ? section('Raspil',table(['Material','List №','Birlik','Miqdor','Birlik narxi','Jami'],a.cuttingRows.map(row=>[matName(mats,row.material),row.number,({sheet:'list',length:'m rez',perimeter:'m perimetr',netArea:'sof m²',partArea:'detal m²'})[row.basis||'sheet'],n(row.quantity??1),money(row.unitRate??row.rate),money(row.rate)]))) : null,
     a.edgeRows.length ? section('Kromka xizmati',table(['Turi','Metr (zaxira bilan)','1 m narxi','Jami'],a.edgeRows.map(row=>[row.label,n(row.meters),money(row.rate),money(row.total)]))) : null,
     a.drillingRows.length ? section('Presadka',table(['Turi','Teshiklar','1 dona narxi','Jami'],a.drillingRows.map(row=>[row.label,row.qty,money(row.rate),money(row.total)]))) : null,
     note('MIROS Wood Works praysi · 08.09.2026. Standart raspil, tekis Huali kromka va teshik narxlari qo‘llandi. Murakkab kesimlar va shoshilinch tariflar uchun narxlarni qo‘lda moslang.'),

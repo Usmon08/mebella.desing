@@ -84,7 +84,14 @@ const sheetColors = ['#dec6a4', '#e9d7b9', '#c2d0c1', '#d6bfad', '#b9cdd1', '#d6
 export function sheetDrawing(sheet, margin) {
   const { svg, unit } = canvas(sheet.material + ' · ' + sheet.number, sheet.w, sheet.h);
   svg.append(svgEl('rect', { x: 0, y: 0, width: sheet.w, height: sheet.h, fill: '#fffdfa', stroke: ink, 'stroke-width': unit }));
-  if (margin > 0 && Math.min(sheet.w, sheet.h) > 2 * margin) svg.append(svgEl('rect', {
+  if(sheet.panelSaw&&sheet.usable){
+    const r=sheet.usable;
+    svg.append(svgEl('rect',{x:r.x,y:r.y,width:r.w,height:r.h,fill:'#fffdfa',stroke:muted,'stroke-dasharray':[3*unit,2*unit].join(' '),'stroke-width':unit*.75}));
+    for(const rem of sheet.remnants||[]){
+      svg.append(svgEl('rect',{x:rem.x,y:rem.y,width:rem.w,height:rem.h,fill:rem.reusable?'#c5e4ca':'#e8e5df',stroke:'#798a7c','stroke-width':unit*.45}));
+      if(rem.reusable&&rem.w>unit*22&&rem.h>unit*14)svg.append(label(rem.x+rem.w/2,rem.y+rem.h/2,dimensions(Math.floor(rem.w),Math.floor(rem.h)),Math.min(unit*10,rem.w/16,rem.h/4)));
+    }
+  }else if (margin > 0 && Math.min(sheet.w, sheet.h) > 2 * margin) svg.append(svgEl('rect', {
     x: margin, y: margin, width: sheet.w - 2 * margin, height: sheet.h - 2 * margin,
     fill: 'none', stroke: muted, 'stroke-dasharray': [3 * unit, 2 * unit].join(' '), 'stroke-width': unit * .65
   }));
@@ -103,6 +110,7 @@ export function sheetDrawing(sheet, margin) {
       }
     svg.append(group);
   });
+  if(sheet.panelSaw)for(const c of sheet.cuts||[])svg.append(line(c.x1,c.y1,c.x2,c.y2,c.kind==='trim'?'#9b5140':'#68615b',Math.max(unit*.35,c.kerf*.5),{'stroke-dasharray':[unit*2,unit*1.5].join(' ')}));
   measures(svg, sheet.w, sheet.h, unit);
   return svg;
 }

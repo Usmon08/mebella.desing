@@ -20,7 +20,14 @@ function priceAreaMaterials(parts, stock, prices, role) {
 }
 
 export function priceProject(modules, parts, holes, hardware, sheets, settings, stock, consumables) {
-  const sheetMaterial=sheets.reduce((value,sheet)=>value+(sheet.pricedByArea ? 0 : sheet.price),0);
+  const sheetMaterial=sheets.reduce((value,sheet)=>{
+    if(sheet.pricedByArea)return value;
+    if(sheet.panelSaw&&settings.sawMaterialBilling==='netArea'&&!sheet.offcutId){
+      const gross=sheet.w*sheet.h/1e6;
+      return value+Math.round(sheet.price*Math.max(0,gross-sheet.remnantArea)/gross);
+    }
+    return value+sheet.price;
+  },0);
   const worktopCosts=priceAreaMaterials(parts,stock,settings.worktopPrices,'worktop');
   const glassCosts=priceAreaMaterials(parts,stock,settings.glassPrices,'glass');
   const glass=glassCosts.reduce((value,row)=>value+row.total,0);
@@ -34,8 +41,13 @@ export function priceProject(modules, parts, holes, hardware, sheets, settings, 
     meters:row.meters*(1+cost(settings.edgeWaste)/100),
     total:Math.round(row.meters*(1+cost(settings.edgeWaste)/100)*row.rate)}));
   const edge=edgeRows.reduce((sum,row)=>sum+row.total,0);
-  const cuttingRows=sheets.filter(sheet=>!sheet.pricedByArea&&!sheet.offcutId).map(sheet=>({
-    material:sheet.material,number:sheet.number,rate:cost(settings.cuttingPrices?.[sheet.material]??cuttingRate(stock.get(sheet.material)))}));
+  const basis=settings.algorithm==='panelSaw'&&['length','perimeter','netArea','partArea'].includes(settings.sawCutBilling)?settings.sawCutBilling:'sheet';
+  const cuttingRows=sheets.filter(sheet=>!sheet.pricedByArea&&(basis!=='sheet'||!sheet.offcutId)).map(sheet=>{
+    const unitRate=basis==='sheet'?cost(settings.cuttingPrices?.[sheet.material]??cuttingRate(stock.get(sheet.material))):cost(settings.sawCutUnitPrice);
+    const quantity=basis==='length'?(sheet.cutLength||0):basis==='perimeter'?sheet.items.reduce((v,p)=>v+2*(p.w+p.h)/1000,0):
+      basis==='netArea'?Math.max(0,sheet.w*sheet.h/1e6-(sheet.remnantArea||0)):basis==='partArea'?sheet.usedArea:1;
+    return {material:sheet.material,number:sheet.number,rate:basis==='sheet'?unitRate:Math.round(quantity*unitRate),basis,quantity,unitRate};
+  });
   const cutting=cuttingRows.reduce((sum,row)=>sum+row.rate,0);
   const drillingRows=drillingServiceRows(holes,settings.drillingPrices);
   const drilling=drillingRows.reduce((sum,row)=>sum+row.total,0);

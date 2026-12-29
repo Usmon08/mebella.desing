@@ -49,7 +49,7 @@ export function makeProject(name:string,modules:any[]=[],useRememberedRails=true
   return {
     format:'Mebel3D',version:2,jobId:uuid(),name,
     modules:rails?modules.map(module=>isLowerCabinet(module)?{...module,...rails}:module):modules,
-    settings:{...defaultSettings,lowerCabinetLayout:1,sinkFrontWorktopLayout:1,...(rails ? {lowerCabinetRailDepths:rails} : {})},
+    settings:{...defaultSettings,algorithm:'panelSaw',lowerCabinetLayout:1,sinkFrontWorktopLayout:1,...(rails ? {lowerCabinetRailDepths:rails} : {})},
     customCatalog:[],
   }
 }
@@ -70,7 +70,7 @@ export function createProjectModule(def:any,project:any){
 function stock(id:string){const d=catalog.find((d:any)=>d.id===id);if(!d)throw Error('Andoza topilmadi: '+id);return createModule(d)}
 export function example(name='Oshxona loyihasi'){
   const reference=referenceKitchen(name)
-  if(reference)return reference
+  if(reference)return {...reference,settings:{...reference.settings,algorithm:'panelSaw'}}
   const layouts:Record<string,[string,number,number][]> = {
     'Oshxona loyihasi':[['mod19',0,0],['mod10',800,0],['mod18',1400,0],['mod5',2000,0],['mod16',0,1450],['mod69',800,1450],['mod15',1400,1450],['mod15',2000,1450]],
     'Shkaf-kupe':[['mod22',0,0],['mod30',600,0],['mod23',2200,0]],

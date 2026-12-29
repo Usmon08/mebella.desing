@@ -1,3 +1,4 @@
+import {panelSawNest} from './panelSawEngine.js';
 // Best-short-side-fit and split/prune from gemini-code-1796064344629.html.
 // The guillotine path keeps two disjoint remnants after each through cut.
 const contains = (a,b) => a.x<=b.x && a.y<=b.y && a.x+a.w>=b.x+b.w && a.y+a.h>=b.y+b.h;
@@ -96,6 +97,7 @@ function nestOnce(parts,stock,settings,offcuts,compare) {
 }
 
 export function nestParts(parts,stock,settings,offcuts=[]) {
+  if(settings.algorithm==='panelSaw')return panelSawNest(parts,stock,settings,offcuts,sheetSize);
   // Deterministic multi-start: a single longest-side order often wastes an extra sheet.
   const longest=(a,b)=>Math.max(b.w,b.h)-Math.max(a.w,a.h)||b.w*b.h-a.w*a.h;
   const sorts=[longest,(a,b)=>b.w*b.h-a.w*a.h||longest(a,b),

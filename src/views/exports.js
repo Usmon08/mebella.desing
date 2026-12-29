@@ -96,3 +96,12 @@ export function lDXF(config, result) {
   }
   return makeDXF(entities);
 }
+
+export function panelSawCutRows(sheets){
+ return [['List','Qadam','Tur','O‘q','Detal tomoni chegarasi (mm)','X1','Y1','X2','Y2','Rez uzunligi (mm)','Arra egallagan eni (mm)','Bo‘lak X','Bo‘lak Y','Bo‘lak W','Bo‘lak H'],
+ ...sheets.filter(s=>s.panelSaw).flatMap(s=>s.cuts.map(c=>[s.number,c.step,c.kind==='trim'?'Chet tozalash':'Kesish',c.axis,c.position,c.x1,c.y1,c.x2,c.y2,c.length,c.kerf,c.parent.x,c.parent.y,c.parent.w,c.parent.h]))];
+}
+export function panelSawRemnantRows(sheets){
+ return [['List','Material','Qalinlik','X','Y','En','Bo‘y','Omborga qaytarish'],
+ ...sheets.filter(s=>s.panelSaw).flatMap(s=>s.remnants.map(r=>[s.number,s.materialName,s.thickness,r.x,r.y,r.w,r.h,r.reusable?'Ha':'Yo‘q']))];
+}
