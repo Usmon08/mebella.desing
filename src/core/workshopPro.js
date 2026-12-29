@@ -4,6 +4,7 @@ import {usageClearance} from './innovation.js';
 import {edgeSegments,edgeThicknessAt} from './edgebandEngine.js';
 import {drillError} from './drillEditing.js';
 import {edgeDrill} from './drillGeometry.js';
+import {productionDrillError} from './productionChecks.js';
 
 export const selectedFeatures=[1,2,3,4,5,6,10,13,14,19,23,27,28,30,31,33,34,38,40,41,42,45,48,49,51,55,57,58,61,62,63,64,76,79,80,82,83,84,97,98,99,100];
 export function finite(value,min,max,label='Qiymat'){
@@ -99,7 +100,7 @@ export function toolsForJob(analysis){
   return [...tools.values()].map(r=>({...r,depths:[...r.depths].sort((a,b)=>a-b)}));
 }
 export function readiness(project,analysis){
-  const issues=productionReview(project,analysis).map(i=>({...i,severity:'warning'}));
+  const issues=productionReview(project,analysis).map(i=>({...i,severity:['Joylashuv','Modul o‘lchami'].includes(i.type)?'error':'warning'}));
   issues.push(...usageClearance(project,analysis).filter(i=>i.type==='Tortma').map(i=>({...i,severity:'warning'})));
   const parts=new Map(analysis.parts.map(p=>[p.id,p]));
   const add=(p,type,message,severity='warning')=>issues.push({moduleId:p.moduleId,moduleName:p.moduleName,partId:p.id,code:p.code,type,message,severity});
@@ -110,13 +111,34 @@ export function readiness(project,analysis){
     for(const op of p.machining||[]){const error=machiningError(p,op);if(error)add(p,'Frezalash',error,'error');}
   }
   for(const h of analysis.holes){
-    const p=parts.get(h.partId);if(!p)continue;
-    const error=drillError(p,h);if(error)add(p,'Presadka',`${h.label}: ${error}`,'error');
+    const p=parts.get(h.partId);if(!p){issues.push({moduleId:h.moduleId,moduleName:h.moduleName,type:'Presadka',message:'Teshik tegishli detalga biriktirilmagan.',severity:'error'});continue;}
+    const error=productionDrillError(p,h);if(error)add(p,'Presadka',`${h.label}: ${error}`,'error');
     else if(!edgeDrill(h)&&h.depth===p.t&&!/confirmat|through/.test(h.type||''))add(p,'Chuqurlik',`${h.label}: teshik detalni teshib o‘tadi.`);
   }
-  for(const m of project.modules)for(const h of m.holes||[]){
-    const p=parts.get(h.partId)||analysis.parts.find(p=>p.moduleId===m.id&&(p.name===h.part||p.legacyName===h.part));
-    if(p){const error=drillError(p,h);if(error)add(p,'Qo‘lda presadka',error,'error');}
+  for(const m of project.modules){
+    const installed=analysis.holes.filter(h=>h.moduleId===m.id);
+    const addModule=(type,message)=>issues.push({moduleId:m.id,moduleName:m.name,type,message,severity:'error'});
+    for(const h of m.holes||[]){
+      if((m.drillOverrides||[]).some(r=>r.key==='manual:'+h.id&&r.removed))continue;
+      const p=parts.get(h.partId)||analysis.parts.find(p=>p.moduleId===m.id&&(p.name===h.part||p.legacyName===h.part));
+      if(!p){addModule('Qo‘lda presadka','Qo‘lda kiritilgan teshikning detali topilmadi.');continue;}
+      const actual=h.id&&installed.find(v=>v.manualId===h.id&&v.partId===p.id);
+      const mirror=m.mirrorX&&p.plane!=='zy';
+      const original={...h,x:mirror?p.w-Number(h.x):Number(h.x),y:Number(h.y),diameter:Number(h.diameter),depth:Number(h.depth),
+        face:mirror?({'Chap qirra':'O‘ng qirra','O‘ng qirra':'Chap qirra'}[h.face]||h.face):h.face};
+      const error=productionDrillError(p,actual?.edited?actual:original);
+      if(error)add(p,'Qo‘lda presadka',error,'error');
+      else if(h.id&&!actual)add(p,'Qo‘lda presadka','Qo‘lda kiritilgan teshik ishlab chiqarish chizmasiga tushmagan.','error');
+    }
+    for(const rule of m.drillOverrides||[]){
+      if(rule.removed)continue;
+      const actual=installed.find(h=>h.editKey===rule.key);
+      if(actual?.edited)continue;
+      if(actual&&['face','x','y','diameter','depth','label'].every(k=>rule[k]===undefined||rule[k]===actual[k]))continue;
+      const p=actual&&parts.get(actual.partId);
+      const message='Saqlangan presadka tahriri joriy o‘lchamga mos kelmadi; ishlab chiqarish chizmasida original yoki boshqa koordinata qolgan.';
+      if(p)add(p,'Presadka tahriri',message,'error');else addModule('Presadka tahriri',message);
+    }
   }
   for(const p of analysis.unplaced)add(p,'Raskroy',p.reason,'error');
   for(const h of analysis.hardware)if(!Number.isFinite(h.price)||h.price<=0)issues.push({type:'Narx',message:`${h.name}: narx kiritilmagan.`,severity:'warning'});

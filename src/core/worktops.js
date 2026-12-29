@@ -48,7 +48,7 @@ function localCutouts(c,p) {
 }
 export function attachCutouts(part,m,settings) {
   if(part.role!=='worktop')return;
-  const c=settings?.worktop;
+  const c=m.personalTemplateSettings?.worktop||settings?.worktop;
   if(m.kind==='countertop' && matchesPanel(c,part)){
     part.cutouts=localCutouts(c,part);return;
   }

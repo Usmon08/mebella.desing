@@ -2,6 +2,7 @@ import React,{useEffect,useRef,useState} from 'react'
 import {Box,ChevronDown,SlidersHorizontal,DoorOpen,ArrowRight,PanelLeftOpen,Layers3,Ruler,Minus} from 'lucide-react'
 import {antresolDoorOpening,singleDoorCandidate,storedSingleDoorHingeSide} from '../core/doorOpening.js'
 import {money} from '../store/project'
+import {hardwareRecommendations} from '../core/hardwareRecommendations.js'
 export function IconBtn({icon:Icon,label,active=false,children,...props}:any){return <button type="button" title={label} aria-label={label} className={'icon-btn '+(active?'active':'')} {...props}><Icon size={17} strokeWidth={1.75}/>{children}</button>}
 export function Tile({m}:any){return <span className={'swatch-chip '+(m.grain?'wood ':m.id==='marble'?'marble ':'')} style={{backgroundColor:m.color||'#bd976c'}}/>}
 export function Field({label,value,onCommit,min,max,step=1,unit='mm',type='number'}:any){
@@ -19,7 +20,7 @@ export function Field({label,value,onCommit,min,max,step=1,unit='mm',type='numbe
      if(step===1)next=Math.round(next)
    }
    S(String(next))
-   if(next!==value)onCommit(next)
+   if(next!==value&&onCommit(next)===false)S(String(value))
  }
  return <label className="field"><span>{label}</span><span className="input-box"><input type={type} value={text} aria-label={label} min={min} max={max} step={step} onChange={e=>S(e.target.value)} onBlur={commit} onKeyDown={e=>{
    if(e.key==='Enter')e.currentTarget.blur()
@@ -74,7 +75,7 @@ export function Inspector({p,m,a,scene,update,applyRailsToLowerCabinets,mode,mat
  {fronts.length>0 && <div className="property-set"><h3><DoorOpen size={15}/>Ochilish</h3><div className="front-list">{fronts.map((f:any)=><button key={f.key} className={'front '+(f.open?'on':'')} data-front={f.key} onClick={()=>scene.toggleFront(m.id,f.key)}><span>{f.label}</span><b>{f.open?'Yopish':'Ochish'}</b></button>)}</div></div>}
  <div className="property-set"><h3><Layers3 size={14}/>{singlePanel?'Material':'Materiallar'}</h3>{(singlePanel?['front']:['body','front']).map(k=>{const mat=a.materials.find((v:any)=>v.id===m[k]);return <button key={k} className="mat-line" onClick={()=>materialDialog(k)}><Tile m={mat||{}}/><span>{!singlePanel&&<small>{k==='front'?'Fasad':'Korpus'}</small>}{mat?.name||m[k]}</span><ChevronDown size={13}/></button>})}</div>
  <details className="property-set"><summary>{singlePanel?'Detal nomi':'Konstruksiya'}</summary><Field label={singlePanel?'Nomi':'Modul nomi'} value={m.name} type="text" unit="" onCommit={(name:string)=>update(m.id,{name})}/>{!singlePanel&&fields([['doors','Eshik',0,12,'ta'],['drawers','Tortma',0,12,'ta'],['shelves','Tokcha',0,20,'ta'],['leg','Oyoq',0,400]])}</details>
- </>:active==='Joylashuv'?<div className="property-set"><h3>Koordinatalar</h3>{fields([['x','X',-50000,50000],['y','Y',-5000,15000],['z','Z',-50000,50000],['rotation','Burilish',-360,360,'°']])}</div>:<div className="property-set"><h3>Modul furniturasi</h3>{hardware.map((h:any)=><div className="cost-row" key={h.id}><span>{h.name||h.id}</span><b>{h.qty} {h.unit}</b>{m.extraHardware?.[h.id]>0&&<button title="Qo‘shimcha furniturani kamaytirish" onClick={()=>removeExtra(h.id)}><Minus size={12}/></button>}</div>)}{!hardware.length&&<small>Furnitura belgilanmagan.</small>}</div>}
+ </>:active==='Joylashuv'?<div className="property-set"><h3>Koordinatalar</h3>{fields([['x','X',-50000,50000],['y','Y',-5000,15000],['z','Z',-50000,50000],['rotation','Burilish',-360,360,'°']])}</div>:<div className="property-set"><h3>Modul furniturasi</h3>{hardware.map((h:any)=><div className="cost-row" key={h.id}><span>{h.name||h.id}</span><b>{h.qty} {h.unit}</b>{m.extraHardware?.[h.id]>0&&<button title="Qo‘shimcha furniturani kamaytirish" onClick={()=>removeExtra(h.id)}><Minus size={12}/></button>}</div>)}{!hardware.length&&<small>Furnitura belgilanmagan.</small>}<h3>Furnitura tavsiyalari</h3>{hardwareRecommendations(m,a).map((r:any)=><div className="property-set" key={r.kind}><strong>{r.status==='blocked'?'⛔ ':''}{r.title}</strong><p>{r.detail}</p>{r.items.length>0&&<small>Katalog nomzodlari: {r.items.map((v:any)=>v.name).join(' · ')}</small>}</div>)}<small>Joriy o‘lcham va presadka bo‘yicha tavsiya; artikul, yuk va o‘rnatish andozasini usta tekshiradi.</small></div>}
  </div><button className="ins-foot" onClick={()=>mode('parts')}>Modul detallari <ArrowRight size={15}/></button></>}</aside>
 }
 export function Palette({a,m,target,setTarget,apply,expand,all,setAll}:any){

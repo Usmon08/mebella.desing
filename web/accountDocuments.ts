@@ -13,7 +13,7 @@ export function legacyValue<T>(key:string,fallback:T,tail=''):T{
  }
  return fallback
 }
-export async function loadAccountDocument<T>(key:string,legacy:T):Promise<AccountDocument<T>>{
+export async function loadAccountDocument<T>(key:string,legacy:T,seedLegacy=true):Promise<AccountDocument<T>>{
  const {client,owner}=active()
  const result=await client.from(table).select('owner_id,document_key,revision,document').eq('owner_id',owner).eq('document_key',key).maybeSingle()
  if(result.error)throw result.error
@@ -22,7 +22,7 @@ export async function loadAccountDocument<T>(key:string,legacy:T):Promise<Accoun
  // Legacy remains on device. Do not overwrite or automatically seed a remote row.
  const fresh={owner_id:owner,document_key:key,revision:0,document:legacy}
  const populated=(v:any):boolean=>Array.isArray(v)?v.some(populated):v&&typeof v==='object'?Object.values(v).some(populated):v!==null&&v!==undefined&&v!==''&&v!==false
- if(populated(legacy)){
+ if(seedLegacy&&populated(legacy)){
   try{return await saveAccountDocument(fresh,legacy)}
   catch(error){const current=await client.from(table).select('owner_id,document_key,revision,document').eq('owner_id',owner).eq('document_key',key).maybeSingle();if(current.data)return current.data as AccountDocument<T>;throw error}
  }
@@ -41,11 +41,11 @@ export async function saveAccountDocument<T>(row:AccountDocument<T>,next:T):Prom
  if(account?.id!==owner)throw Error('Hisob o‘zgardi.')
  return data as AccountDocument<T>
 }
-export function useAccountDocument<T>(key:string,initial:()=>T){
+export function useAccountDocument<T>(key:string,initial:()=>T,options:{seedLegacy?:boolean}={}){
  const [legacyValueOnce]=useState<T>(initial),legacy=useRef(legacyValueOnce),[row,Row]=useState<AccountDocument<T>|null>(null),[busy,Busy]=useState(false),[error,ErrorText]=useState('')
  const live=useRef(true),saving=useRef(false)
  useEffect(()=>{live.current=true;Row(null);ErrorText('');let current=true
-  loadAccountDocument(key,legacy.current).then(v=>{if(current)Row(v)}).catch(e=>{if(current)ErrorText(e?.message||'Bulut yuklanmadi.')})
+  loadAccountDocument(key,legacy.current,options.seedLegacy!==false).then(v=>{if(current)Row(v)}).catch(e=>{if(current)ErrorText(e?.message||'Bulut yuklanmadi.')})
   return()=>{current=false;live.current=false}
  },[key])
  async function commit(next:T){
@@ -55,5 +55,12 @@ export function useAccountDocument<T>(key:string,initial:()=>T){
   catch(e:any){if(live.current)ErrorText(e?.message||'Bulutga saqlanmadi.');throw e}
   finally{saving.current=false;if(live.current)Busy(false)}
  }
- return {value:row?.document??legacy.current,ready:!!row&&row.document_key===key,busy,error,revision:row?.revision??0,commit}
+ async function reload(){
+  if(saving.current)throw Error('Saqlash tugashini kuting.')
+  saving.current=true;Busy(true);ErrorText('')
+  try{const result=await loadAccountDocument(key,legacy.current,options.seedLegacy!==false);if(live.current)Row(result);return result.document}
+  catch(e:any){if(live.current)ErrorText(e?.message||'Bulutdan yangilanmadi.');throw e}
+  finally{saving.current=false;if(live.current)Busy(false)}
+ }
+ return {reload,value:row?.document??legacy.current,ready:!!row&&row.document_key===key,busy,error,revision:row?.revision??0,commit}
 }

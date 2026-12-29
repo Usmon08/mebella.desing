@@ -2,10 +2,12 @@ import React,{useEffect,useState} from 'react'
 import {assistantCatalog,assistantProject,assistantContext} from '../store/assistantProject'
 import {UstaRobot,moods,type RobotMood} from './UstaRobot'
 import {assistantHeaders} from '../../web/cloud'
+import {previewAssistantAction} from '../core/assistantActions.js'
+import {createProjectModule,nextPosition} from '../store/project'
 
-type Mode='design'|'variants'|'advice'|'search'
+type Mode='design'|'variants'|'advice'|'search'|'actions'
 type Source={url:string,title:string}
-const modes:Record<Mode,string>={design:'Loyiha yaratish',variants:'3 xil loyiha',advice:'Mebel maslahati',search:'Narx va do‘konlar'}
+const modes:Record<Mode,string>={design:'Loyiha yaratish',variants:'3 xil loyiha',advice:'Mebel maslahati',search:'Narx va do‘konlar',actions:'Loyihada amal bajarish'}
 const variantBriefs=[
   ['Tejamkor','Oddiy materiallar va kamroq murakkab furnitura bilan ishlab chiqarish oson bo‘lgan tejamkor variant yarat.'],
   ['Qulay','Saqlash joyi, ish maydoni va kundalik foydalanish qulayligini ustun qo‘ygan variant yarat.'],
@@ -26,10 +28,11 @@ async function imageData(file:File){
     return canvas.toDataURL('image/jpeg',0.85)
   }finally{bitmap.close()}
 }
-export function AssistantDialog({close,onCreate,project,initialMode='design',initialPrompt='',robotMood='help',onRobotMood}:{robotMood?:RobotMood;onRobotMood?:(mood:RobotMood)=>void;close:()=>void,onCreate:(p:any,keepOpen?:boolean)=>void,project:any,initialMode?:Mode,initialPrompt?:string}){
+export function AssistantDialog({close,onCreate,project,initialMode='design',initialPrompt='',robotMood='help',onRobotMood,selectedId,onApplyAction}:{selectedId?:string,onApplyAction:(preview:any)=>boolean,robotMood?:RobotMood;onRobotMood?:(mood:RobotMood)=>void;close:()=>void,onCreate:(p:any,keepOpen?:boolean)=>void,project:any,initialMode?:Mode,initialPrompt?:string}){
   const [mode,Mode]=useState<Mode>(initialMode),[prompt,Prompt]=useState(initialPrompt),[picture,Picture]=useState<File>()
   const [key,Key]=useState(''),[configured,Configured]=useState(Boolean(webKey)),[busy,Busy]=useState(false)
   const [error,ErrorText]=useState(''),[answer,Answer]=useState(''),[sources,Sources]=useState<Source[]>([])
+  const [actionPreview,ActionPreview]=useState<any>(null)
   const [draft,Draft]=useState<ReturnType<typeof assistantProject>>()
   const [variantDrafts,VariantDrafts]=useState<{label:string;draft:ReturnType<typeof assistantProject>}[]>([])
   useEffect(()=>{
@@ -40,7 +43,7 @@ export function AssistantDialog({close,onCreate,project,initialMode='design',ini
     })
     check.then(Configured).catch(e=>ErrorText(String(e.message||e)))
   },[])
-  function clear(){ErrorText('');Answer('');Sources([]);Draft(undefined);VariantDrafts([])}
+  function clear(){ActionPreview(null);ErrorText('');Answer('');Sources([]);Draft(undefined);VariantDrafts([])}
   async function saveKey(remove=false){
     ErrorText('')
     const next=remove?'':key.trim()
@@ -55,7 +58,8 @@ export function AssistantDialog({close,onCreate,project,initialMode='design',ini
   }
   async function run(event:React.FormEvent){
     event.preventDefault()
-    clear();Busy(true);onRobotMood?.(mode==='design'||mode==='variants'?'design':mode==='search'?'measure':'help')
+    clear();if(mode==='actions'){const result=previewAssistantAction(prompt,project,selectedId,createProjectModule,nextPosition);if(result.error)ErrorText(result.error);else{ActionPreview(result);onRobotMood?.('measure')}return}
+    Busy(true);onRobotMood?.(mode==='design'||mode==='variants'?'design':mode==='search'?'measure':'help')
     try{
       const input:any={mode:mode==='variants'?'design':mode,prompt:prompt.trim(),context:assistantContext(project)}
       if(mode==='design'||mode==='variants'){
@@ -113,12 +117,18 @@ export function AssistantDialog({close,onCreate,project,initialMode='design',ini
       </details>:<p>{configured?'Veb saytdagi AI xizmati tayyor.':'Sayt AI kaliti sozlanmagan. Administrator OpenAI kalitini Vercel’da OPENAI_API_KEY nomi bilan ulashi kerak.'}</p>}
       <div className="seg" role="group" aria-label="AI vazifasi">{Object.entries(modes).map(([id,label])=><button key={id} type="button" aria-pressed={mode===id} disabled={busy} onClick={()=>{Mode(id as Mode);Picture(undefined);clear();onRobotMood?.(id==='design'||id==='variants'?'design':id==='search'?'measure':'help')}}>{label}</button>)}</div>
       <form onSubmit={run}>
-        <label htmlFor="assistant-prompt">{mode==='design'||mode==='variants'?'Xona o‘lchami, oshxona shakli va istaklaringiz':mode==='search'?'Mahsulot, shahar va o‘lcham':'Mebel bo‘yicha savolingiz'}</label>
-        <textarea id="assistant-prompt" rows={4} maxLength={3000} value={prompt} onChange={e=>Prompt(e.target.value)} disabled={busy} placeholder={mode==='design'?'Masalan: 3,6 × 2,8 m oshxona, L shakl, rakovina chapda, pech va 4 tortma, oq fasad, eman korpus. Shift 2,7 m.':'Savolingizni yozing...'}/>
+        <label htmlFor="assistant-prompt">{mode==='design'||mode==='variants'?'Xona o‘lchami, oshxona shakli va istaklaringiz':mode==='search'?'Mahsulot, shahar va o‘lcham':mode==='actions'?'Bitta buyruq yozing':'Mebel bo‘yicha savolingiz'}</label>
+        <textarea id="assistant-prompt" rows={4} maxLength={3000} value={prompt} onChange={e=>{Prompt(e.target.value);if(mode==='actions')clear()}} disabled={busy} placeholder={mode==='design'?'Masalan: 3,6 × 2,8 m oshxona, L shakl, rakovina chapda, pech va 4 tortma, oq fasad, eman korpus. Shift 2,7 m.':mode==='actions'?'Masalan: enini 700 mm qil':'Savolingizni yozing...'}/>
         {(mode==='design'||mode==='variants')&&<label>Surat (ixtiyoriy) <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={e=>{Picture(e.target.files?.[0]);clear()}}/></label>}
-        <button type="submit" className="primary" disabled={busy||!configured||(!prompt.trim()&&!(mode==='design'&&picture))}>{busy?'Bajarilmoqda…':mode==='variants'?'3 variant yaratish':mode==='design'?'3D loyihani yaratish':mode==='search'?'Internetdan qidirish':'So‘rash'}</button>
+        <button type="submit" className="primary" disabled={busy||(mode!=='actions'&&!configured)||(!prompt.trim()&&!(mode==='design'&&picture))}>{busy?'Bajarilmoqda…':mode==='variants'?'3 variant yaratish':mode==='design'?'3D loyihani yaratish':mode==='search'?'Internetdan qidirish':mode==='actions'?'Natijani ko‘rish':'So‘rash'}</button>
       </form>
+      {mode==='actions'&&<small>Bu rejim bepul va lokal ishlaydi. Bir vaqtning o‘zida bitta tahrir: oldindan ko‘rish, so‘ng tasdiqlash. AI API'ga so‘rov yuborilmaydi.</small>}
       {error&&<p role="alert">{error}</p>}
+      {mode==='actions'&&actionPreview&&<section className="property-set" aria-label="Amalni oldindan ko‘rish"><h3>Taklif qilinadigan amal</h3>
+        <p>{actionPreview.label}</p><p>Loyiha hali o‘zgarmagan. O‘lcham, raskroy va presadkani keyin tekshiring.</p>
+        <button type="button" className="primary" onClick={()=>{if(onApplyAction(actionPreview)){ActionPreview(null);Prompt('');onRobotMood?.('ready')}}}>Tasdiqlash va bajarish</button>
+        <button type="button" onClick={()=>ActionPreview(null)}>Bekor qilish</button>
+      </section>}
       {answer&&<div style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{answer}</div>}
       {!!sources.length&&<ul>{sources.map(s=><li key={s.url}>{desktop()?<button type="button" onClick={()=>desktop().openSource(s.url).catch(()=>ErrorText('Manbani ochib bo‘lmadi.'))}>{s.title}</button>:<a href={s.url} target="_blank" rel="noopener noreferrer">{s.title}</a>}</li>)}</ul>}
       {draft&&<section>

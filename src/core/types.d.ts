@@ -13,6 +13,7 @@ export interface Module extends ModuleTemplate {
   frontRailDepth?:number; rearRailDepth?:number; rearWallGap?:number;
   bottomJoint?:'under'|'between'; facadeStyle?:'handles'|'gola'|'facadeless';
   hardwareOverride?:{id:string;qty:number}[]; extraHardware?:Record<string,number>;
+  personalTemplateSettings?:{hingePattern?:string|null;useDowels?:boolean;worktop?:StraightWorktop};
   partOffsets?:Record<string,{x:number;y:number;z:number}>;
   partEdgeBands?:Record<string,Partial<Record<EdgeSide,number>>>;
   overrides?:{key?:string;partId?:string;removed?:boolean;w?:number;h?:number;material?:string;edge?:number}[];

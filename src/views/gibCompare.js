@@ -31,6 +31,9 @@ export function compareGibLabResult(xml,analysis){
   const refs=child(op,'part').map(p=>attr(p,'id')),actual=refs.map(id=>products.get(id)).filter(Boolean).map(({p,total})=>[num(p,'l'),num(p,'w'),total,truth(attr(p,'txt'))]);
   const expectedRows=parts.map(p=>{const row=gibRows([opts.grain?p:{...p,grain:false}],mats)[0];return [row[2],row[3],1,!!row[5]||!opts.rotation]});
   let sameInput=actual.every(r=>r[0]>0&&r[1]>0)&&multiset(actual)===multiset(expectedRows)&&num(op,'cSizeMode',0)===0;
+  const allowanceOk=nearly(num(op,'cAllowanceWorkpiece',0),0);
+  if(!allowanceOk)issues.push(name+': GibLab zagotovka ustamasi 0 mm emas; arralash o‘lchamlari teng emas.');
+  if(opts.maxLength>0)issues.push(name+': maksimal rez uzunligi GibLab eksportiga kirmaydi; stanok cheklovini qo‘lda tekshiring.');
   const size=sheetSize(material,analysis.settings),tool=goods.get(attr(op,'tool1'));
   const left=num(op,'cTrimW',10),top=num(op,'cTrimL',10),right=num(op,'cTrimEW',-1),bottom=num(op,'cTrimEL',-1);
   const stockSizeOk=nearly(size.w,num(good,'l'))&&nearly(size.h,num(good,'w'));
@@ -52,13 +55,16 @@ export function compareGibLabResult(xml,analysis){
   if(!sameInput)issues.push(name+': detal o‘lchami/soni/tolasi mos emas.');
   if(!configOk)issues.push(name+': list yoki arra/trim/yo‘nalish sozlamalari farq qiladi.');
   if(!offcutsOk)issues.push(name+': boshlang‘ich qoldiqlar bir xil emas.');
-  sameInput=sameInput&&configOk&&offcutsOk&&truth(attr(op,'csTexture'),true);
+  sameInput=sameInput&&configOk&&offcutsOk&&allowanceOk&&truth(attr(op,'csTexture'),true);
   const local=analysis.sheets.filter(s=>s.material===material.id&&s.thickness===thick),actualSheets=num(op,'cMaterialCount'),actualParts=num(op,'cPartCount');
   const fill=num(op,'cFilling'),rawLength=num(op,'cTrimLength');
   const placed=local.reduce((n,s)=>n+s.items.length,0),gross=local.reduce((n,s)=>n+s.w*s.h/1e6,0);
-  rows.push({name:material.name,thick,sameInput,localSheets:local.length,gibSheets:actualSheets,localParts:placed,gibParts:actualParts,
+  const requested=parts.length,complete=placed===requested&&actualParts===requested;
+  if(placed!==requested)issues.push(name+': MEBELLA '+placed+'/'+requested+' detal joyladi.');
+  if(actualParts!==null&&actualParts!==requested)issues.push(name+': GibLab '+actualParts+'/'+requested+' detal joyladi.');
+  rows.push({name:material.name,thick,sameInput,localSheets:local.length,gibSheets:actualSheets,localParts:placed,gibParts:actualParts,requested,complete,
    localFill:gross?100*local.reduce((n,s)=>n+s.usedArea,0)/gross:0,gibFill:fill==null?null:fill<=1?100*fill:fill,
-   localLength:local.reduce((n,s)=>n+(s.cutLength||0),0),gibLengthRaw:rawLength,matchCounts:sameInput&&actualSheets===local.length&&actualParts===placed});
+   localLength:local.reduce((n,s)=>n+(s.cutLength||0),0),gibLengthRaw:rawLength,matchCounts:sameInput&&complete&&actualSheets===local.length});
  }
  for(const k of expected.keys())if(!matched.has(k))issues.push(k+': GibLab faylida shu operatsiya topilmadi.');
  return {rows,issues,calculated:rows.some(r=>(r.gibSheets||0)>0&&(r.gibParts||0)>0)};

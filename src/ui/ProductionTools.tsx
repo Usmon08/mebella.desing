@@ -2,21 +2,22 @@ import React,{useMemo,useState} from 'react'
 import {useAccountDocument} from '../../web/accountDocuments'
 import {cabinetPreset,readCabinetPresets,saveCabinetPresets} from '../core/cabinetPresets.js'
 import {isLowerCabinet} from '../core/lowerCabinet.js'
-import {productionReview} from '../core/productionReview.js'
+import {readiness} from '../core/workshopPro.js'
+import {hardwareRecommendations} from '../core/hardwareRecommendations.js'
 
 const titles:Record<string,string>={
   presets:'Korpus andozalari',batch:'Guruhlab tahrirlash',
   review:'Ishlab chiqarish tekshiruvi',assembly:'Yig‘ish kartasi',
 }
 
-export function ProductionTools({type,project,module,analysis,close,applyPreset,applyBatch,focus,saveCard}:any){
+export function ProductionTools({type,project,module,analysis,close,applyPreset,applyBatch,focus,openReport,saveCard}:any){
   return <div className="scrim" onMouseDown={e=>{if(e.target===e.currentTarget)close()}}>
     <section className="dialog wide" role="dialog" aria-modal="true" aria-label={titles[type]}>
       <header><h2>{titles[type]}</h2><button onClick={close}>Yopish</button></header>
       <div className="dialog-body">
         {type==='presets'?<Presets module={module} project={project} apply={applyPreset}/>:null}
         {type==='batch'?<Batch project={project} module={module} analysis={analysis} apply={applyBatch}/>:null}
-        {type==='review'?<Review project={project} analysis={analysis} focus={focus}/>:null}
+        {type==='review'?<Review project={project} analysis={analysis} focus={focus} openReport={openReport}/>:null}
         {type==='assembly'?<Assembly project={project} module={module} save={saveCard}/>:null}
       </div>
     </section>
@@ -96,16 +97,33 @@ function Batch({project,module,analysis,apply}:any){
   </form>
 }
 
-function Review({project,analysis,focus}:any){
-  const issues=useMemo(()=>productionReview(project,analysis),[project,analysis])
+function Review({project,analysis,focus,openReport}:any){
+  const issues=useMemo(()=>readiness(project,analysis).sort((a,b)=>Number(b.severity==='error')-Number(a.severity==='error')),[project,analysis])
+  const [filter,F]=useState('all')
+  const [hardware,H]=useState(false)
+  const errors=issues.filter(i=>i.severity==='error').length
+  const suggestions=useMemo(()=>hardware?project.modules.map((m:any)=>({module:m,rows:hardwareRecommendations(m,analysis)})).filter((v:any)=>v.rows.length):[],[hardware,project,analysis])
   if(!project.modules.length)return <p>Loyihada tekshiriladigan modul yo‘q.</p>
   return <>
-    <p>{issues.length?issues.length+' ta ogohlantirish topildi.':'Tekshirilgan joylarda muammo topilmadi.'}</p>
-    <p className="rp-note">Joylashuv, tortma relsi, stoleshnitsa kesimi va yon tomonga ochiladigan eshiklar tekshiriladi.</p>
-    {issues.map((issue,i)=><section className="property-set" key={i}>
-      <h3>{issue.type} · {issue.moduleName}</h3><p>{issue.message}</p>
-      <button className="rp-btn" onClick={()=>focus(issue.moduleId)}>3D sahnada ko‘rsatish</button>
+    <p role="status"><strong>{errors} ta xato · {issues.length-errors} ta ogohlantirish</strong></p>
+    <p className="rp-note">Joylashuv, eshik va tortma harakati, sig‘magan detallar, presadka (kontur, oyna kesimi, saqlangan tahrir), kromka va ishlovlar. Geometrik tekshiruv; haqiqiy furnitura, stanok va montaj sinovini almashtirmaydi.</p>
+    <div className="rp-actions">{[['all','Barchasi'],['error','Xatolar'],['warning','Ogohlantirish']].map(([id,label])=><button className="rp-btn" key={id} aria-pressed={filter===id} onClick={()=>F(id)}>{label}</button>)}</div>
+    {issues.filter(i=>filter==='all'||i.severity===filter).map((issue,i)=><section className="property-set" key={i}>
+      <h3>{issue.severity==='error'?'⛔':'⚠'} {issue.type} · {issue.code||issue.moduleName||''}</h3><p>{issue.message}</p>
+      <div className="rp-actions">
+        {issue.moduleId&&<button className="rp-btn" onClick={()=>focus(issue.moduleId)}>3D sahnada ko‘rsatish</button>}
+        {issue.type==='Raskroy'&&openReport&&<button className="rp-btn" onClick={()=>openReport('nesting')}>Raskroy xaritasini ochish</button>}
+        {['Presadka','Qo‘lda presadka','Presadka tahriri','Chuqurlik'].includes(issue.type)&&openReport&&<button className="rp-btn" onClick={()=>openReport('drilling',issue.partId)}>Presadkani ochish</button>}
+      </div>
     </section>)}
+    {!issues.length&&<p>Tekshirilgan qoidalar bo‘yicha muammo topilmadi.</p>}
+    <h3>Furnitura tavsiyalari</h3>
+    <button className="rp-btn" aria-expanded={hardware} onClick={()=>H(!hardware)}>{hardware?'Tavsiyalarni yopish':'Modullar uchun tavsiyalarni ko‘rish'}</button>
+    {hardware&&<><p className="rp-note">Tavsiyalar joriy detal o‘lchami va presadka asosida. Aniq artikul, yuk va mahkamlash chizmasi ustada tasdiqlanadi. Hech narsa avtomatik almashtirilmaydi.</p>
+      {suggestions.map(({module,rows}:any)=><section className="property-set" key={module.id}><h3>{module.name}</h3>
+        {rows.map((r:any)=><div key={r.kind}><strong>{r.status==='blocked'?'⛔ ':''}{r.title}</strong><p>{r.detail}</p>{r.items.length>0&&<p>Katalogdagi nomzodlar: {r.items.map((v:any)=>v.name).join(' · ')}</p>}</div>)}
+        <button className="rp-btn" onClick={()=>focus(module.id)}>Modulni ochish</button></section>)}
+      {!suggestions.length&&<p>Joriy modullarda maxsus tavsiya yo‘q.</p>}</>}
   </>
 }
 

@@ -1,6 +1,7 @@
 import { el, n, money, formatArea, dimensions, section, summary, table, field, select, numeric, check, note, empty, button, materialMap, matName } from './common.js';
 import { sheetDrawing } from './drawings.js';
 import {panelSawOptions} from '../core/panelSawEngine.js';
+import {offcutSavings} from '../core/offcutSavings.js';
 import {compareGibLabResult} from './gibCompare.js';
 import {csvText,panelSawCutRows,panelSawRemnantRows} from './exports.js';
 import {edgeCodes,edgeThicknessAt} from '../core/edgebandEngine.js';
@@ -133,6 +134,18 @@ export function nestingPanel(project, a, api, state={}) {
     buttons.push(thumb);rail.append(thumb);
   });
   draw(Math.max(0,a.sheets.findIndex(s=>s.id===state.sheetId)));
+  const savings=offcutSavings(a);
+  const savingsPanel=section('Ombor qoldig‘idan avtomatik raskroy · tejamkorlik',
+    note('Ombordagi material turi, qalinligi, o‘lchami va tola yo‘nalishiga mos qoldiqlar avtomatik tanlanadi. Ombor kesim tasdiqlanmaguncha o‘zgarmaydi.'),
+    summary([['Ishlatilgan qoldiq',savings.offcuts],['Qoldiqdan kesilgan detal maydoni',formatArea(savings.reusedArea)+' m²'],
+      ['Yangi list · qoldiq bilan',savings.newWith],['Yangi list · qoldiqsiz',savings.newWithout]]),
+    savings.complete?summary([['Yangi list xaridi farqi',money(savings.stockWithout-savings.stockWith)],
+      ['Smetadagi list-material farqi',money(savings.chargeWithout-savings.chargeWith)]])
+      :note('Ikkala variantda ham barcha detallar sig‘ishi zarur. Hozir joylangan: '+savings.placed+'/'+savings.requested+' (qoldiq bilan), '+savings.baselinePlaced+'/'+savings.requested+' (qoldiqsiz). Shuning uchun pul tejalishi tasdiqlanmaydi.'),
+    savings.complete?el('details','rp-details',el('summary','','Material va qalinlik bo‘yicha'),
+      table(['Material','Qoldiq soni','Qoldiqdan detal, m²','Qoldiqsiz → qoldiqli yangi list','List xaridi farqi','Smeta material farqi'],
+        savings.rows.map(r=>[matName(mats,r.material)+' · '+n(r.thickness)+' mm',r.offcuts,formatArea(r.reusedArea),r.newWithout+' → '+r.newWith,money(r.stockWithout-r.stockWith),money(r.chargeWithout-r.chargeWith)]))):null,
+    note('Farq bir xil kesim sozlamalari va katalog narxida hisoblangan: qoldiqsiz reja minus joriy reja. Manfiy farq qo‘shimcha xarajatni bildiradi. Qoldiqdan detal maydoni sof geometrik qiymat. List xaridi qiymati va smeta material hisobi alohida; xizmat, ustama yoki haqiqiy to‘lov emas.'));
   const saw=settings.algorithm==='panelSaw';
   const comparison=el('div','rp-note');
   const compareFile=el('input','rp-input');Object.assign(compareFile,{type:'file',accept:'.project,.xml,application/xml,text/xml'});
@@ -141,8 +154,8 @@ export function nestingPanel(project, a, api, state={}) {
     if(file.size>20*1024*1024)throw Error('Fayl 20 MB dan oshdi.');
     const result=compareGibLabResult(await file.text(),a);
     const value=v=>v==null?'—':n(v);
-    comparison.replaceChildren(note(result.calculated?'Bir xil boshlang‘ich detallar va asosiy sozlamalar tekshiriladi. Sonlar teng bo‘lsa ham, kesish xaritasi aynan teng degani emas. GibLab rez birligini dasturda tekshiring.':'GibLab dasturida Raskroit tugmasini bosib, hisoblangan .project faylini saqlang.'),
-      table(['Material','Kirish mosmi','Mebella list','GibLab list','Mebella detal','GibLab detal','Mebella band %','GibLab band %','Mebella rez m','GibLab rez (fayl qiymati)'],result.rows.map(r=>[r.name+' '+r.thick+' mm',r.sameInput?'Mos':'Farqli',r.localSheets,value(r.gibSheets),r.localParts,value(r.gibParts),value(r.localFill),value(r.gibFill),value(r.localLength),value(r.gibLengthRaw)])),
+    comparison.replaceChildren(note(result.calculated?'Kirish parametrlarining bir qismi va barcha detallar joylashgani tekshiriladi. Sonlar teng bo‘lsa ham, kesish xaritasi aynan teng degani emas. GibLab rez birligini dasturda tekshiring.':'GibLab dasturida Raskroit tugmasini bosib, hisoblangan .project faylini saqlang.'),
+      table(['Material','Kirish mosmi','Barcha detallar','Mebella list','GibLab list','Mebella detal','GibLab detal','Mebella band %','GibLab band %','Mebella rez m','GibLab rez (fayl qiymati)'],result.rows.map(r=>[r.name+' '+r.thick+' mm',r.sameInput?'Mos (qisman)':'Farqli',r.complete?'Ha':'Yo‘q / noma’lum',r.localSheets,value(r.gibSheets),r.localParts+'/'+r.requested,value(r.gibParts)+'/'+r.requested,value(r.localFill),value(r.gibFill),value(r.localLength),value(r.gibLengthRaw)])),
       ...result.issues.map(s=>note(s)));
   }catch(e){comparison.replaceChildren(note(e.message||'Fayl o‘qilmadi.'))}};
   const comparePanel=el('details','rp-details rp-formbox',el('summary','','GibLab natijasini solishtirish'),note('MEBELLA .project faylini GibLab’da oching, raskroyni hisoblang, saqlang va shu yerga yuklang. Fayl tashqi serverga yuborilmaydi.'),compareFile,comparison);
@@ -151,7 +164,7 @@ export function nestingPanel(project, a, api, state={}) {
     el('div','rp-actions',button('Qoldiq plitalar ombori',api.inventory),...(!saw?[button('Stanok uchun optimallashtirish',()=>api.changeSettings({algorithm:'panelSaw'}))]:[button('Kesish ketma-ketligi CSV',()=>api.saveFile('kesish-ketma-ketligi.csv',csvText(panelSawCutRows(a.sheets)))),button('Qoldiqlar CSV',()=>api.saveFile('qoldiqlar.csv',csvText(panelSawRemnantRows(a.sheets))))])),
     saw?note('Oldindan taxminiy material sarfi: '+n(a.totals.area*(2-(Math.max(0,Math.min(100,settings.sawEstimatedFill??90)))/100))+' m² (detal maydoni × (2 − bandlik/100)). Haqiqiy xarita va smeta bu taxmindan alohida hisoblanadi.'):null,
     saw?note('Chet zaxirasi arradan tashqari hisoblanadi. Masalan, 1200×1000 listda 20 mm tozalash va 10 mm arra: ishchi maydon 1140×940 mm. Mustaqil optimizator, GibLabning ichki natijasi bilan aynan tengligi tasdiqlanmagan. Egri/L shakllar to‘rtburchak zagotovka bo‘yicha; yakuniy kontur alohida ishlanadi.'):null,
-    el('details', 'rp-details rp-formbox', el('summary', '', 'Kesish sozlamalari'), form),saw?comparePanel:null,
+    savingsPanel,el('details', 'rp-details rp-formbox', el('summary', '', 'Kesish sozlamalari'), form),saw?comparePanel:null,
     unplacedBlock(a, mats), a.sheets.length ? el('div','rp-cut-workspace',main,rail) : empty('Joylangan listlar yo‘q.')];
 }
 export function costRows(a) {

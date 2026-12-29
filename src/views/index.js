@@ -152,6 +152,13 @@ function gibPanel(project,a,api,state) {
   };
   picker.onchange=update;update();return [el('div','rp-controls',field('Material',picker)),content];
 }
+export function focusReportPart(container,partId){
+  if(!container||!partId)return;
+  const state=stateByContainer.get(container)||{};
+  state.part=partId;state.drillEditing=null;
+  stateByContainer.set(container,state);
+}
+
 export function renderReport(container,mode,project,analysis,api) {
   const a = analysis;
   const state = stateByContainer.get(container) || {};

@@ -7,7 +7,7 @@ import { buildModule, applyMotion } from './module.js';
 import { Room } from './room.js';
 import { Dimensions } from './dimensions.js';
 import { PartEditor } from './partEditor.js';
-import {placementIssue} from './placement.js';
+import {placementIssue,magneticPosition,sweepPosition} from './placement.js';
 
 const radians=T.MathUtils.degToRad;
 const clamp=T.MathUtils.clamp;
@@ -67,7 +67,7 @@ export class FurnitureScene {
     surface.setAttribute('aria-label','Mebel loyihasining interaktiv 3D ko‘rinishi');
     Object.assign(surface.style,{display:'block',width:'100%',height:'100%',touchAction:'none',outline:'none'});
     this.container.append(surface);
-    this.dims=new Dimensions(container);
+    this.dims=new Dimensions(container,(id,axis)=>this.callbacks.onDimensionEdit?.(id,axis));
     this.room=new Room(this.scene);
     this.scene.add(new T.HemisphereLight('#f8ebd7','#a69e96',1.06));
     this.scene.add(new T.AmbientLight('#f3eadd',.29));
@@ -122,11 +122,13 @@ export class FurnitureScene {
 
   update(project,selectedId=null) {
     const mods=Array.isArray(project.modules)?project.modules:[];
+    this.roomConfig=project.room||project.settings?.room||{};
     const materialToken=JSON.stringify(project.materials||[]);
     const partSettings=JSON.stringify([project.settings?.gap,project.settings?.worktop,project.settings?.cutouts,project.settings?.kitchenStyle||'handles',project.settings?.proTransparent]);
     const rebuildAll=this.materialToken!==materialToken || this.partSettings!==partSettings;
     if(this.materialToken!==materialToken) {
-      this.surfaces.setRecords([...effectiveCatalog(materials,project.materials).values()]);
+      this.stockCatalog=effectiveCatalog(materials,project.materials);
+      this.surfaces.setRecords([...this.stockCatalog.values()]);
     }
     this.materialToken=materialToken; this.partSettings=partSettings;
     const topToken=JSON.stringify([mods.filter(m=>m.worktop||m.kind==='countertop'||m.leg>0),materialToken,partSettings,project.settings?.margin,project.settings?.sheetW]);
@@ -200,7 +202,7 @@ export class FurnitureScene {
     if(this.proOverlay)freeTree(this.proOverlay);
     this.proOverlay=new T.Group();this.scene.add(this.proOverlay);
     if(project.settings?.proCollisions)for(const mod of mods){
-      if(!placementIssue(mod,mods,project.room||project.settings?.room))continue;
+      if(!placementIssue(mod,mods,this.roomConfig,this.stockCatalog))continue;
       const box=new T.Box3Helper(moduleBounds(mod),0xff3b30);
       box.userData.ownGeometry=true;box.userData.ownMaterial=true;this.proOverlay.add(box);
     }
@@ -465,23 +467,34 @@ export class FurnitureScene {
   }
   snapPosition(item,pos) {
     if(!this.options.snap)return pos;
-    const limit=Number(this.options.snapThreshold??25);
-    const moving=moduleBounds({...item.mod,x:pos.x,y:pos.y,z:pos.z});
     const allowed=this.view==='front'?['x','y']:this.view==='side'?['y','z']:['x','z'];
-    for(const axis of allowed){
-      let best=limit+.001,delta=0;
-      const consider=value=>{if(Math.abs(value)<best){best=Math.abs(value);delta=value;}};
-      consider(-moving.min[axis]);
-      for(const other of this.entries.values()){
-        if(other===item)continue;
-        const fixed=moduleBounds(other.mod);
-        const related=axes.filter(a=>a!==axis).every(a=>moving.min[a]<=fixed.max[a]+limit && moving.max[a]>=fixed.min[a]-limit);
-        if(!related)continue;
-        for(const a of ['min','max'])for(const b of ['min','max'])consider(fixed[a][axis]-moving[b][axis]);
-      }
-      if(best<=limit)pos[axis]+=delta;else pos[axis]=Math.round(pos[axis]/10)*10;
+    const result=magneticPosition(item.mod,[...this.entries.values()].map(e=>e.mod),this.roomConfig,this.stockCatalog,pos,allowed,this.options.snapThreshold??25);
+    return pos.set(result.x,result.y,result.z);
+  }
+  // Use the actual animated board meshes of open facades as additional
+  // collision solids, not an arbitrary door-clearance zone in front.
+  openFrontSolids(entry) {
+    const solids=[],seen=new Set();
+    for(const front of entry.fronts?.values()||[]){
+      if((front.value||front.foldLeader?.value||0)<.001)continue;
+      front.content.updateWorldMatrix(true,true);
+      front.content.traverseVisible(mesh=>{
+        if(!mesh.isMesh||!mesh.userData.partId||seen.has(mesh))return;
+        seen.add(mesh);
+        if(!mesh.geometry.boundingBox)mesh.geometry.computeBoundingBox();
+        const b=mesh.geometry.boundingBox;
+        if(!b||b.isEmpty())return;
+        const world=vertices(b).map(v=>v.applyMatrix4(mesh.matrixWorld));
+        const direction=v3(1,0,0).transformDirection(mesh.matrixWorld);
+        const yaw=Math.atan2(-direction.z,direction.x),c=Math.cos(yaw),s=Math.sin(yaw);
+        const xs=world.map(p=>p.x*c-p.z*s),zs=world.map(p=>p.x*s+p.z*c),ys=world.map(p=>p.y);
+        const x=Math.min(...xs),z=Math.min(...zs);
+        solids.push({id:entry.mod.id+':open:'+solids.length,name:entry.mod.name+' ochilgan fasadi',kind:'panel',
+          x:x*c+z*s,z:-x*s+z*c,y:Math.min(...ys),rotation:T.MathUtils.radToDeg(yaw),
+          w:Math.max(...xs)-x,d:Math.max(...zs)-z,h:Math.max(...ys)-Math.min(...ys)});
+      });
     }
-    return pos;
+    return solids;
   }
   pointerMove(e) {
     const g=this.gesture;
@@ -504,7 +517,13 @@ export class FurnitureScene {
       if(!item)return;
       this.setRay(e);
       const point=this.ray.ray.intersectPlane(g.plane,v3(0,0,0));
-      if(point) item.root.position.copy(this.snapPosition(item,point.sub(g.anchor).add(g.original)));
+      if(point){
+        const target=this.snapPosition(item,point.sub(g.anchor).add(g.original));
+        const obstacles=[...this.entries.values()].flatMap(entry=>entry===item?[entry.mod]:[entry.mod,...this.openFrontSolids(entry)]);
+        const next=sweepPosition(item.mod,obstacles,this.roomConfig,this.stockCatalog,item.root.position,target,this.openFrontSolids(item));
+        item.root.position.set(next.position.x,next.position.y,next.position.z);
+        if(next.issue && !g.blockedNotice){g.blockedNotice=true;this.callbacks.onNotice?.(next.issue.message);}
+      }
     }else if(g.mode==='orbit'){
       this.manualView=true;
       this.yaw-=dx*.007;
@@ -541,7 +560,7 @@ export class FurnitureScene {
       if(cancelled){item.root.position.copy(g.original);this.invalidate();return;}
       const pos=item.root.position;
       const patch=Object.fromEntries(axes.map(a=>[a,Math.round(pos[a]*10)/10]));
-      if(axes.some(a=>patch[a]!==g.original[a]))this.callbacks.onTransform?.(g.hit.id,patch);
+      if(axes.some(a=>patch[a]!==g.original[a])&&this.callbacks.onTransform?.(g.hit.id,patch)===false){item.root.position.copy(g.original);this.invalidate();}
     }else if(!cancelled && !g.moved && g.primary && !this.partEditor) {
       if(g.mode!=='move')this.callbacks.onSelect?.(g.hit?.id??null);
       if(this.tool==='open' && g.hit?.key)this.toggleFront(g.hit.id,g.hit.key);
