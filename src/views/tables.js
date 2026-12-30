@@ -5,6 +5,7 @@ import {offcutSavings} from '../core/offcutSavings.js';
 import {compareGibLabResult} from './gibCompare.js';
 import {csvText,panelSawCutRows,panelSawRemnantRows} from './exports.js';
 import {edgeCodes,edgeThicknessAt} from '../core/edgebandEngine.js';
+import {drillingServiceRows} from '../core/mirosServices.js';
 
 export function partsTable(parts, materials, openModule, editPart) {
   return table(['Detal kodi','Modul / detal', 'Material', 'Uzunlik × kenglik', 'Qalinlik', 'Kromkali tomon', 'Kromka, m'],
@@ -170,7 +171,7 @@ export function nestingPanel(project, a, api, state={}) {
 export function costRows(a) {
   const t = a.totals;
   return [['List materiallari', t.sheetMaterial], ['Stoleshnitsa (m²)', t.worktop], ['Oyna (m²)', t.glass], ['Furnitura', t.hardware],
-    ['Buyurtma sarf materiallari', t.consumables], ['Kromka xizmati', t.edge], ['Raspil xizmati', t.cutting], ['Presadka xizmati', t.drilling], ['Ish haqi', t.labor],
+    ['Buyurtma sarf materiallari', t.consumables], ['Kromka xizmati', t.edge], ['Raspil xizmati', t.cutting], ['Ish haqi', t.labor],
     ['Yetkazib berish', t.delivery], ['Qo‘shimcha xarajat', t.extra], ['Ustama', t.markup], ['Jami', t.total]];
 }
 export const worktopHeaders = ['Stoleshnitsa materiali','Maydon (m²)','1 m² narxi (UZS)','Jami (UZS)'];
@@ -211,6 +212,38 @@ function settingsForm(title, rows, onApply, extraFields=[]) {
   };
   return el('details','rp-details rp-formbox',el('summary','',title),form);
 }
+export const drillingCostHeaders=['Xizmat turi','Teshiklar soni','1 dona narxi (UZS)','Jami (UZS)'];
+export function drillingCostRows(holes,rates) {
+  return drillingServiceRows(holes,rates,true).map(row=>[row.label,row.qty,row.rate,row.total]);
+}
+export function drillingCostExport(holes,rates){
+  const rows=drillingCostRows(holes,rates);
+  return [drillingCostHeaders,...rows,['Jami (buyurtma narxiga kirmaydi)',rows.reduce((sum,row)=>sum+row[1],0),'',rows.reduce((sum,row)=>sum+row[3],0)]];
+}
+export const drillingPartHeaders=['Detal kodi','Modul','Detal','Oddiy teshik','Petlya kosachasi','Teshiklar jami','Xizmat haqi (UZS)'];
+export function drillingPartCostRows(a,rates) {
+  const byPart=new Map();
+  for(const h of a.holes){if(!byPart.has(h.partId))byPart.set(h.partId,[]);byPart.get(h.partId).push(h);}
+  return a.parts.flatMap(part=>{
+    const holes=byPart.get(part.id)||[];
+    if(!holes.length)return [];
+    const rows=drillingServiceRows(holes,rates,true);
+    return [[part.code,part.moduleName,part.name,rows.find(r=>r.key==='standard').qty,rows.find(r=>r.key==='hinge').qty,holes.length,rows.reduce((sum,r)=>sum+r.total,0)]];
+  });
+}
+export function drillingCostReport(holes,rates,title='Presadka · alohida hisob-kitob') {
+  const rows=drillingCostExport(holes,rates);
+  return section(title,summary([['Teshiklar',holes.length],['Presadka xizmati jami',money(rows.at(-1)[3])]]),
+    note('Alohida xizmat: buyurtma narxi, smeta jami va ustamaga qo‘shilmaydi. Furnitura materiallari smetada qoladi.'),
+    table(drillingCostHeaders,rows.slice(1).map(([label,qty,rate,total])=>[label,qty,rate===''?'—':money(rate),money(total)])));
+}
+export function drillingCostSettings(a,project,api){
+  const settings=a.settings||project.settings;
+  const rows=drillingServiceRows(a.holes,settings.drillingPrices,true);
+  if(!api.changeSettings)return null;
+  return settingsForm('Presadka tariflari · so‘m / teshik',rows.map(row=>[row.key,row.label,row.rate]),
+    v=>api.changeSettings({drillingPrices:{...settings.drillingPrices,...v}}));
+}
 export function estimatePanel(project, a, api) {
   const t = a.totals, settings = a.settings || project.settings, mats = materialMap(a);
   const used = new Map();
@@ -237,8 +270,6 @@ export function estimatePanel(project, a, api) {
       v => api.changeSettings({cuttingPrices:{...settings.cuttingPrices,...v}})),
     settingsForm('MIROS kromka · so‘m / metr',a.edgeRows.map(row=>[row.key,row.label,row.rate]),
       v => api.changeSettings({edgeServicePrices:{...settings.edgeServicePrices,...v}})),
-    settingsForm('MIROS presadka · so‘m / teshik',a.drillingRows.map(row=>[row.key,row.label,row.rate]),
-      v => api.changeSettings({drillingPrices:{...settings.drillingPrices,...v}})),
     settingsForm('Stoleshnitsa narxlari · so‘m / m²',a.worktopCosts.map(row => [row.material,matName(mats,row.material),row.price]),
       v => api.changeSettings({worktopPrices:{...settings.worktopPrices,...v}})),
     settingsForm('Oyna narxlari · so‘m / m²',a.glassCosts.map(row => [row.material,matName(mats,row.material),row.price]),
@@ -248,8 +279,8 @@ export function estimatePanel(project, a, api) {
     section('Xarajatlar',table(['Xarajat','Qiymat'],costRows(a).map(([k,v]) => [k,money(v)]))),
     a.cuttingRows.length ? section('Raspil',table(['Material','List №','Birlik','Miqdor','Birlik narxi','Jami'],a.cuttingRows.map(row=>[matName(mats,row.material),row.number,({sheet:'list',length:'m rez',perimeter:'m perimetr',netArea:'sof m²',partArea:'detal m²'})[row.basis||'sheet'],n(row.quantity??1),money(row.unitRate??row.rate),money(row.rate)]))) : null,
     a.edgeRows.length ? section('Kromka xizmati',table(['Turi','Metr (zaxira bilan)','1 m narxi','Jami'],a.edgeRows.map(row=>[row.label,n(row.meters),money(row.rate),money(row.total)]))) : null,
-    a.drillingRows.length ? section('Presadka',table(['Turi','Teshiklar','1 dona narxi','Jami'],a.drillingRows.map(row=>[row.label,row.qty,money(row.rate),money(row.total)]))) : null,
-    note('MIROS Wood Works praysi · 08.09.2026. Standart raspil, tekis Huali kromka va teshik narxlari qo‘llandi. Murakkab kesimlar va shoshilinch tariflar uchun narxlarni qo‘lda moslang.'),
+    note('Presadka xizmatining hisob-kitobi Presadka bo‘limida alohida. Buyurtma narxi va ustamaga kiritilmagan.'),
+    note('MIROS Wood Works praysi · 08.09.2026. Standart raspil va tekis Huali kromka narxlari qo‘llandi. Murakkab kesimlar va shoshilinch tariflar uchun narxlarni qo‘lda moslang.'),
     a.worktopCosts.length ? section('Stoleshnitsa',worktopCostTable(a),
       note('Maydon zagotovkaning uzunligi × chuqurligi bo‘yicha hisoblanadi. Moyka va plita kesimlari uchun ajratilgan joy ham material sarfiga kiradi.')) : null,
     a.glassCosts.length ? section('Oyna',glassCostTable(a),

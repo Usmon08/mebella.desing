@@ -1,5 +1,5 @@
 /** Immutable draft version data (separate from customer-approved production ZIPs). */
-export const versionCostKeys={sheetMaterial:'List materiallari',worktop:'Stoleshnitsa',glass:'Oyna',hardware:'Furnitura',consumables:'Sarf materiallari',edge:'Kromka',cutting:'Raspil',drilling:'Presadka',labor:'Ish haqi',delivery:'Yetkazish',extra:'Qo‘shimcha',markup:'Ustama',total:'Jami'};
+export const versionCostKeys={sheetMaterial:'List materiallari',worktop:'Stoleshnitsa',glass:'Oyna',hardware:'Furnitura',consumables:'Sarf materiallari',edge:'Kromka',cutting:'Raspil',drilling:'Presadka xizmati (alohida)',labor:'Ish haqi',delivery:'Yetkazish',extra:'Qo‘shimcha',markup:'Ustama',total:'Jami'};
 const copy=v=>JSON.parse(JSON.stringify(v));
 function canonical(v){
  if(Array.isArray(v))return v.map(canonical);
@@ -12,7 +12,7 @@ export function versionEstimate(analysis){
 }
 export function makeProjectVersion(project,analysis,parts,note,id,at=Date.now()){
  return copy({format:1,id,at,job:project.jobId,note:String(note||'').trim().slice(0,150),
-  project,estimate:versionEstimate(analysis),parts});
+  project,estimate:versionEstimate(analysis),pricingPolicy:'drillingSeparate',parts});
 }
 export function versionDifferences(previous,current){
  const rows=[],before=new Map((previous.project.modules||[]).map(m=>[m.id,m]));

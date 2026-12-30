@@ -1,6 +1,6 @@
 import {gibProject} from './gibProject.js';
 import {labelsDocument} from './productionPrint.js';
-import { costRows, worktopHeaders, worktopCostRows, glassHeaders, glassCostRows, consumableHeaders, consumableCostRows } from './tables.js';
+import { costRows, worktopHeaders, worktopCostRows, glassHeaders, glassCostRows, consumableHeaders, consumableCostRows, drillingCostExport, drillingPartHeaders, drillingPartCostRows } from './tables.js';
 import { materialMap, matName } from './common.js';
 import { gibRows, gibCSV, csvText, partDXF, worktopDXF, lDXF } from './exports.js';
 import {panelSawCutRows,panelSawRemnantRows} from './exports.js';
@@ -80,6 +80,13 @@ export function estimateXlsx(project,a) {
   if(a.glassCosts.length)tabs.push(['Oyna',[glassHeaders,...glassCostRows(a)]]);
   if(a.worktopCosts.length)tabs.push(['Stoleshnitsa',[worktopHeaders,...worktopCostRows(a)]]);
   if(a.consumables.length)tabs.push(['Sarf materiallari',[consumableHeaders,...consumableCostRows(a)]]);
+  return workbookXlsx(tabs);
+}
+export function drillingCostXlsx(project,a){
+  const rates=(a.settings||project.settings)?.drillingPrices;
+  return workbookXlsx([['Presadka hisobi',drillingCostExport(a.holes,rates)],['Detal bo‘yicha',[drillingPartHeaders,...drillingPartCostRows(a,rates)]]]);
+}
+function workbookXlsx(tabs){
   const sheetTypes=tabs.map((t,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('');
   const workbook=tabs.map(([name],i)=>'<sheet name="'+xml(name)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('');
   const links=tabs.map((t,i)=>'<Relationship Id="rId'+(i+1)+'" Type="'+docRel+'/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>').join('');
@@ -94,6 +101,8 @@ export function estimateXlsx(project,a) {
 export function productionZip(project,a,extraFiles=[]) {
   const files=[{name:'loyiha.m3d',data:JSON.stringify(project,null,2)},
     {name:'smeta.xlsx',data:estimateXlsx(project,a)},
+    {name:'presadka-hisob.xlsx',data:drillingCostXlsx(project,a)},
+    {name:'presadka-hisob.csv',data:csvText(drillingCostExport(a.holes,(a.settings||project.settings)?.drillingPrices))},
     {name:'etiketkalar.html',data:labelsDocument(project,a)},
     {name:'giblab.project',data:gibProject(project,a)},
     {name:'presadka.csv',data:csvText([['Kod','Modul','Detal','Teshik','Yuza','X (mm)','Y (mm)','Diametr (mm)','Chuqurlik (mm)'],

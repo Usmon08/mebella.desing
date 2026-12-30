@@ -33,6 +33,7 @@ export function ProjectVersions({project,analysis}:any){
    <label className="form-row">Eski versiya<select value={selected} onChange={e=>S(e.target.value)}>{rows.map(v=><option key={v.id} value={v.id}>{label(v)}</option>)}</select></label>
    <label className="form-row">Solishtirish<select value={target} onChange={e=>T(e.target.value)}><option value="current">Joriy loyiha</option>{rows.map(v=><option key={v.id} value={v.id}>{label(v)}</option>)}</select></label>
    <button className="rp-btn" onClick={()=>downloadProject(before)}>Eski .m3d nusxasini yuklash</button>
+   {(!before.pricingPolicy||!after?.pricingPolicy)&&<p className="rp-note">Eski nusxa avvalgi tarif qoidasi bilan saqlangan bo‘lishi mumkin. Joriy hisobda presadka xizmati buyurtma narxiga kirmaydi; saqlangan narxlar o‘zgarmaydi.</p>}
    <h3>Smeta farqi: {money(diff.cost.find(c=>c.key==='total')?.delta)}</h3>
    <div className="rp-scroll"><table className="rp-table"><thead><tr><th>Xarajat</th><th>Oldin</th><th>Keyin</th><th>Farq</th></tr></thead><tbody>{diff.cost.map(c=><tr key={c.key}><td>{c.label}</td><td>{money(c.before)}</td><td>{money(c.after)}</td><td>{money(c.delta)}</td></tr>)}</tbody></table></div>
    <h3>Modul farqlari ({diff.modules.length})</h3>

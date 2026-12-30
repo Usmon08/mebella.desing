@@ -50,7 +50,7 @@ export interface Sheet {
   items:{partId:string;code:string;partName:string;moduleId:string;moduleName:string;x:number;y:number;w:number;h:number;rotated:boolean}[];
 }
 export interface Estimate {
-  material:number;hardware:number;consumables:number;edge:number;cutting:number;drilling:number;labor:number;delivery:number;extra:number;markup:number;
+  material:number;hardware:number;consumables:number;edge:number;cutting:number;/** Separate service, excluded from subtotal and total. */drilling:number;labor:number;delivery:number;extra:number;markup:number;
   sheetMaterial:number;worktop:number;worktopArea:number;glass:number;
   subtotal:number;total:number;area:number;edgeM:number;wastePct:number;partCount:number;sheetCount:number;moduleCount:number;
 }

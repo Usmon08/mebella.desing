@@ -35,11 +35,13 @@ export function edgeServiceRows(parts,rates={}){
   return [...groups.values()].map(row=>({...row,total:Math.round(row.meters*row.rate)}));
 }
 
-export function drillingServiceRows(holes,rates={}){
-  const groups=new Map();
+export const drillRateLabels={standard:'Presadka teshigi',hinge:'Petlya kosachasi (35 mm)'};
+export function drillingServiceRows(holes,rates={},includeEmpty=false){
+  const newRow=key=>({key,label:drillRateLabels[key],qty:0,rate:Math.max(0,Number(rates?.[key]??mirosDrillRates[key])||0)});
+  const groups=new Map(includeEmpty?Object.keys(mirosDrillRates).map(key=>[key,newRow(key)]):[]);
   for(const hole of holes){
     const key=hole.type==='hinge'&&hole.diameter>=30?'hinge':'standard';
-    const row=groups.get(key)||{key,label:key==='hinge'?'Petlya kosachasi (35 mm)':'Presadka teshigi',qty:0,rate:Math.max(0,Number(rates[key]??mirosDrillRates[key])||0)};
+    const row=groups.get(key)||newRow(key);
     row.qty++;
     groups.set(key,row);
   }
