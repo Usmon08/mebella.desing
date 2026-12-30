@@ -174,10 +174,14 @@ export function costing(analysis,finance={}){
   const actual=finance.actual||{};
   const keys=['material','hardware','consumables','edge','cutting','drilling','labor','delivery','extra'];
   const rows=keys.map(key=>({key,estimate:analysis.totals[key]||0,actual:actual[key]===undefined?null:finite(actual[key],0,1e12)}));
-  const cost=rows.reduce((s,r)=>s+(r.actual??r.estimate),0);
+  // Actual presadka can still be an internal workshop expense, not a quoted charge.
+  const drill=rows.find(r=>r.key==='drilling');
+  const drillingCost=drill.actual??drill.estimate;
+  const orderCost=rows.filter(r=>r.key!=='drilling').reduce((s,r)=>s+(r.actual??r.estimate),0);
+  const cost=orderCost+drillingCost;
   const paid=(finance.payments||[]).reduce((s,p)=>s+finite(p.amount,0,1e12),0);
   const sale=finite(finance.sale??analysis.totals.total,0,1e12);
-  return {rows,cost,paid,sale,balance:sale-paid,profit:sale-cost,complete:rows.every(r=>r.actual!==null)};
+  return {rows,cost,orderCost,drillingCost,paid,sale,balance:sale-paid,profit:sale-cost,complete:rows.every(r=>r.actual!==null)};
 }
 export function editCommand(text,project,selected){
   const input=text.trim().toLowerCase().replace(/[‘’`]/g,"'");

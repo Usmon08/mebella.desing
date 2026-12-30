@@ -3,12 +3,12 @@ import {holesByPart} from '../core/partQr.js';
 import {partLabel,replacementCard} from './productionPrint.js';
 import {assemblyCard} from './assemblyCard.js';
 import { el, n, money, dimensions, section, summary, table, field, select, empty, note, button, materialMap, matName, safeName, saveButton } from './common.js';
-import { partsTable, partsPanel, sheetCard, unplacedBlock, nestingPanel, estimatePanel, costRows, worktopHeaders, worktopCostRows, worktopCostTable, glassCostTable, consumableHeaders, consumableCostRows, consumableCostTable } from './tables.js';
+import { partsTable, partsPanel, sheetCard, unplacedBlock, nestingPanel, estimatePanel, costRows, worktopHeaders, worktopCostRows, worktopCostTable, glassCostTable, consumableHeaders, consumableCostRows, consumableCostTable, drillingCostReport, drillingCostSettings, drillingCostExport } from './tables.js';
 import { drillingDrawing, svgText } from './drawings.js';
 import {drillEditor,deleteDrill,resetDrills} from './drillEditor.js';
 import { gibRows, compactRows, gibHeaders, compactHeaders, gibCSV, csvText, partDXF } from './exports.js';
 import { worktopPanel } from './worktop.js';
-import { estimateXlsx, productionZip } from './archive.js';
+import { estimateXlsx, productionZip, drillingCostXlsx } from './archive.js';
 
 const titles = {parts:'Detallar va kromka',drilling:'Presadka chizmalari',nesting:'Raskroy xaritalari',estimate:'Buyurtma smetasi',giblab:'GibLab eksporti',worktop:'Stoleshnitsa'};
 const stateByContainer = new WeakMap();
@@ -62,7 +62,7 @@ export function stageReplacementCard(project,analysis,part) {
 export function stageProjectPrint(project, a) {
   const mats = materialMap(a), partLookup = new Map(a.parts.map(p => [p.id,p]));
   const content = [summary([['Modullar',project.modules.length],['Detallar',a.parts.length],['Listlar',a.sheets.length],['Jami',money(a.totals.total)]]),
-    section('Smeta',table(['Xarajat','Qiymat'],costRows(a).map(([label,v]) => [label,money(v)])))];
+    section('Smeta',table(['Xarajat','Qiymat'],costRows(a).map(([label,v]) => [label,money(v)]))),note('Presadka xizmati alohida hisoblanadi, buyurtma narxiga kirmaydi.')];
   const warnings = unplacedBlock(a,mats);
   if (a.worktopCosts.length) content.push(section('Stoleshnitsa',worktopCostTable(a)));
   if (a.glassCosts.length) content.push(section('Oyna',glassCostTable(a)));
@@ -84,6 +84,7 @@ function printButton(label, project, api, content) {
 }
 function drillingPanel(project,a,api,state) {
   if (!a.parts.length) return [empty('Presadka chizmasi uchun loyihaga modul qo‘shing.')];
+  const rates=(a.settings||project.settings)?.drillingPrices;
   const withDowels=a.settings?.useDowels!==false;
   const hingePattern=select([['generic','Umumiy andoza'],['blum-clip','Blum CLIP top BLUMOTION · 45 × 9,5'],['hettich-sensys','Hettich Sensys TH · 52 × 5,5']],a.settings?.hingePattern||'generic',v=>api.changeSettings({hingePattern:v}));
   const dowelButtons=[[true,'Shkant bilan'],[false,'Shkantsiz']].map(([enabled,label])=>{
@@ -129,12 +130,21 @@ function drillingPanel(project,a,api,state) {
     if (api.select) tools.append(button('Modulni 3D sahnada ochish',() => api.select(part.moduleId)));
     if(api.updateModule)tools.append(button('Teshik qo‘shish',()=>openEditor('new'),true),button('Avtomatik presadkaga qaytarish',()=>{resetDrills(mod,part,api);state.drillEditing=null;}));
     const editing=holes.find(h=>h.id===state.drillEditing);
-    area.replaceChildren(summary([['Zagotovka',dimensions(part.w,part.h,part.t)+' mm'],['Teshiklar',holes.length]]),tools,
+    area.replaceChildren(summary([['Zagotovka',dimensions(part.w,part.h,part.t)+' mm'],['Teshiklar',holes.length],['Detal presadkasi · alohida',money(drillingCostExport(holes,rates).at(-1)[3])]]),tools,
       ...(api.updateModule&&(editing||state.drillEditing==='new')?[drillEditor(part,editing,mod,api,finish)]:[]),figure,schedule);
   };
   picker.onchange = ()=>{state.drillEditing=null;draw();};
   draw();
-  return [el('div','rp-controls',field('Detal',picker),field('Petlya presadka andozasi',hingePattern),field('SVG masshtabi',scale),
+  const costPanel=el('details','rp-details rp-formbox',el('summary','','Presadka hisob-kitobi · '+money(a.totals.drilling)+' (alohida)'),
+    drillingCostReport(a.holes,rates,'Butun loyiha · presadka hisobi'),
+    drillingCostSettings(a,project,api),el('div','rp-actions',
+      saveButton('Presadka hisobi Excel',api,()=>safeName(project.name)+'_presadka-hisob.xlsx',()=>drillingCostXlsx(project,a),true),
+      saveButton('Presadka hisobi CSV',api,()=>safeName(project.name)+'_presadka-hisob.csv',()=>csvText(drillingCostExport(a.holes,rates))),
+      printButton('Presadka hisobini A4 bosish',project,api,()=>stage(project,'Presadka · alohida hisob-kitob',[drillingCostReport(a.holes,rates)]))));
+  costPanel.open=Boolean(state.drillingCostOpen);
+  costPanel.ontoggle=()=>{state.drillingCostOpen=costPanel.open;};
+  return [costPanel,
+    el('div','rp-controls',field('Detal',picker),field('Petlya presadka andozasi',hingePattern),field('SVG masshtabi',scale),
     el('div','rp-dowel-toggle',el('span','','Shkant'),el('div','rp-actions',dowelButtons))),area];
 }
 function gibPanel(project,a,api,state) {

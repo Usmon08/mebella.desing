@@ -57,7 +57,9 @@ export function priceProject(modules, parts, holes, hardware, sheets, settings, 
   const labor=Math.round(settings.laborBasis==='area' ? area*cost(settings.laborPerM2) :
     modules.filter(m=>!isAppliance(m)&&m.kind!=='panel').length*cost(settings.labor));
   const delivery=modules.length ? cost(settings.delivery) : 0, extra=modules.length ? cost(settings.extra) : 0;
-  const subtotal=material+hw+consumablesCost+edge+cutting+drilling+labor+delivery+extra;
+  // Presadka is a separately quoted workshop service. Never include it in
+  // the order subtotal, markup, customer link or default agreed price.
+  const subtotal=material+hw+consumablesCost+edge+cutting+labor+delivery+extra;
   const markup=Math.round(subtotal*cost(settings.markup)/100);
   const used=sheets.reduce((v,s)=>v+s.usedArea,0);
   const purchased=sheets.reduce((v,s)=>v+s.w*s.h/1e6,0);
