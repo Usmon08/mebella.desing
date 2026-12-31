@@ -74,6 +74,11 @@ export function example(name='Oshxona loyihasi'){
   if(reference)return {...reference,settings:{...reference.settings,algorithm:'panelSaw'}}
   const layouts:Record<string,[string,number,number][]> = {
     'Oshxona loyihasi':[['mod19',0,0],['mod10',800,0],['mod18',1400,0],['mod5',2000,0],['mod16',0,1450],['mod69',800,1450],['mod15',1400,1450],['mod15',2000,1450]],
+    'Modulli garderob':[
+      ['garderob-shoes-450',0,0],['garderob-shelves-450',0,600],['garderob-top-450',0,1800],
+      ['garderob-drawers-600',450,0],['garderob-open-rod-600',450,600],['garderob-top-600',450,1800],
+      ['garderob-shoes-600',1050,0],['garderob-door-rod-600',1050,600],['garderob-top-600',1050,1800],
+    ],
     'Shkaf-kupe':[['mod22',0,0],['mod30',600,0],['mod23',2200,0]],
     'TV zona':catalog.filter((d:any)=>d.category==='TV zona').slice(0,2).map((d:any,i:number)=>[d.id,i*1650,0])
   }
