@@ -22,7 +22,7 @@ import {placementIssue,placementChangeIssue,placementSetIssue,freeModulePosition
 import {resizeWardrobeNeighbors,seatWardrobeSection} from './scene/wardrobePlacement.js'
 import {SceneQuickDimensions} from './ui/SceneQuickDimensions'
 import {focusReportPart,renderReport,stageProjectPrint,stageAssemblyCards,stagePartLabels,stageReplacementCard} from './views/index.js'
-import {makeProject,example,session,restore,editSession,history,changed,nextPosition,parseProject,money,uuid,createProjectModule,rememberRailDepths,saveCloudRailDefaults} from './store/project'
+import {makeProject,example,session,restore,editSession,history,changed,nextPosition,parseProject,money,uuid,createProjectModule,rememberRailDepths,saveCloudRailDefaults,rememberCarcassThickness,withRememberedCarcassThickness} from './store/project'
 import {Inspector,Palette,IconBtn} from './ui/Panels'
 import {Catalog,initialLibraryView} from './ui/Catalog'
 import {PartInspector} from './ui/PartInspector'
@@ -97,7 +97,8 @@ function App(){
    const tooSmall=thickness&&p.modules.find((module:any)=>!fitsCarcass(module,thickness))
    if(tooSmall){toast(tooSmall.name+': korpus uchun '+thickness+' mm plita sig‘maydi.');return false}
    edit(project=>{if(thickness)project.settings.carcassThickness=thickness;else delete project.settings.carcassThickness})
-   toast(thickness?'Loyiha korpus plitalari '+thickness+' mm.':'Har modulning o‘z qalinligi qo‘llanadi.')
+   if(thickness)rememberCarcassThickness(thickness)
+   toast(thickness?'Loyiha korpusi '+thickness+' mm. Yangi loyihalar uchun ham eslab qolindi.':'Har modulning o‘z qalinligi qo‘llanadi.')
    return true
  }
  function update(id:string,patch:any,checkedPath=false){
@@ -615,8 +616,8 @@ function App(){
    saveCard={saveAssemblyCard}/>:['stockfit','usage','market','voice'].includes(dialog)?<InnovationHub type={dialog} project={p} selected={m} analysis={a}
     stock={stock} scene={sc.current} close={()=>D('')} apply={applyInnovation}
     onClone={(copy:any)=>{newTab(parseProject(copy.content),false,copy.token);toast('Shablon nusxasi bulutga saqlandi.')}}
-    onPhotoCreate={(draft:any)=>{newTab(parseProject(JSON.stringify(draft)),true,null);D('');toast('Suratdan qoralama ochildi. O‘lchamlarni tekshiring.')}}/>
-    :dialog==='stock'?<div className="scrim"><section className="dialog workshop-stock"><header><h2>Qoldiq plitalar ombori</h2><button onClick={()=>D('')}>Yopish</button></header><div className="dialog-body workshop-form"><StockPanel project={p} state={stock} signature={signature} cut={cut} analysis={a}/></div></section></div>:dialog==='assistant'?<AssistantDialog selectedId={m?.id} onApplyAction={applyAssistantAction} robotMood={robotMood} onRobotMood={chooseRobot} close={()=>{D('');reactRobot(robotMood)}} project={p} initialMode='advice' initialPrompt={assistantPrompt} onCreate={(project:any,keepOpen?:boolean)=>{newTab(parseProject(JSON.stringify(project)));if(!keepOpen)D('');reactRobot('ready');toast('AI qoralamasi ochildi')}}/>:dialog==='portfolio'?<PortfolioDialog project={p} close={()=>D('')} api={portfolio} connectionCode={portfolioDevice} onConnected={()=>{clearDeviceLink();setPortfolioDevice(undefined)}}/>:dialog==='share'?<ShareDialog project={p} projectKey={active.token?.id||p.jobId} price={a.totals.total} close={()=>D('')}/>:dialog&&dialog!=='cloud'&&<Dialog key={dialog} type={dialog} quit={()=>D('')} ok={accept} p={dialog==='close'?tabs.find(s=>s.id===closing.current)?.project||p:p} m={m} a={a} target={!allMaterials&&m?.kind==='panel'?'front':target} allMaterials={allMaterials} setAllMaterials={AllMaterials} setMaterialTarget={Target}/> }
+    onPhotoCreate={(draft:any)=>{newTab(withRememberedCarcassThickness(parseProject(JSON.stringify(draft))),true,null);D('');toast('Suratdan qoralama ochildi. O‘lchamlarni tekshiring.')}}/>
+    :dialog==='stock'?<div className="scrim"><section className="dialog workshop-stock"><header><h2>Qoldiq plitalar ombori</h2><button onClick={()=>D('')}>Yopish</button></header><div className="dialog-body workshop-form"><StockPanel project={p} state={stock} signature={signature} cut={cut} analysis={a}/></div></section></div>:dialog==='assistant'?<AssistantDialog selectedId={m?.id} onApplyAction={applyAssistantAction} robotMood={robotMood} onRobotMood={chooseRobot} close={()=>{D('');reactRobot(robotMood)}} project={p} initialMode='advice' initialPrompt={assistantPrompt} onCreate={(project:any,keepOpen?:boolean)=>{newTab(withRememberedCarcassThickness(parseProject(JSON.stringify(project))));if(!keepOpen)D('');reactRobot('ready');toast('AI qoralamasi ochildi')}}/>:dialog==='portfolio'?<PortfolioDialog project={p} close={()=>D('')} api={portfolio} connectionCode={portfolioDevice} onConnected={()=>{clearDeviceLink();setPortfolioDevice(undefined)}}/>:dialog==='share'?<ShareDialog project={p} projectKey={active.token?.id||p.jobId} price={a.totals.total} close={()=>D('')}/>:dialog&&dialog!=='cloud'&&<Dialog key={dialog} type={dialog} quit={()=>D('')} ok={accept} p={dialog==='close'?tabs.find(s=>s.id===closing.current)?.project||p:p} m={m} a={a} target={!allMaterials&&m?.kind==='panel'?'front':target} allMaterials={allMaterials} setAllMaterials={AllMaterials} setMaterialTarget={Target}/> }
  {error&&<div className="scrim"><section className="dialog"><header><h2>Amalni bajarib bo‘lmadi</h2></header><div className="dialog-body"><p>{error}</p><button className="primary" onClick={()=>E('')}>Yopish</button></div></section></div>}
  </div>
 }

@@ -1,3 +1,4 @@
+import {projectCarcassThickness} from '../core/projectCarcass.js'
 import {wardrobeSetByName} from '../core/wardrobeCollection.js'
 import {assemblyTemplate,normalizeManualParts,normalizeDetailDimensions,normalizeDetailMaterials} from '../core/manualAssembly.js';
 import {storageKey as accountStorageKey,account,cloud} from '../../web/cloud'
@@ -46,14 +47,42 @@ export async function saveCloudRailDefaults(rails:RailDepths){
   railDocument=await saveAccountDocument(railDocument,rails)
 }
 
-export function makeProject(name:string,modules:any[]=[],useRememberedRails=true){
-  const rails=useRememberedRails?rememberedRailDepths():undefined
-  return {
+type StandardCarcassThickness=16|18
+const carcassPreferenceKey='mebel3d.carcassThickness'
+const recentCarcassThicknesses=new Map<string,StandardCarcassThickness>()
+function rememberedCarcassThickness():StandardCarcassThickness|null{
+  const key=accountStorageKey(carcassPreferenceKey)
+  const temporary=recentCarcassThicknesses.get(key)
+  if(temporary)return temporary
+  try{
+    const value=localStorage.getItem(key)
+    if(value==='16'||value==='18')return Number(value) as StandardCarcassThickness
+  }catch{}
+  return null
+}
+export function rememberCarcassThickness(thickness:StandardCarcassThickness){
+  if(thickness!==16&&thickness!==18)return
+  const key=accountStorageKey(carcassPreferenceKey)
+  try{
+    localStorage.setItem(key,String(thickness))
+    recentCarcassThicknesses.delete(key)
+  }catch{recentCarcassThicknesses.set(key,thickness)}
+}
+export function withRememberedCarcassThickness<T extends {settings?:any}>(project:T):T{
+  const thickness=rememberedCarcassThickness()
+  if(!thickness||projectCarcassThickness(project.settings))return project
+  return {...project,settings:{...project.settings,carcassThickness:thickness}}
+}
+
+export function makeProject(name:string,modules:any[]=[],useRememberedDefaults=true){
+  const rails=useRememberedDefaults?rememberedRailDepths():undefined
+  const project={
     format:'Mebel3D',version:2,jobId:uuid(),name,
     modules:rails?modules.map(module=>isLowerCabinet(module)?{...module,...rails}:module):modules,
     settings:{...defaultSettings,algorithm:'panelSaw',lowerCabinetLayout:1,sinkFrontWorktopLayout:1,...(rails ? {lowerCabinetRailDepths:rails} : {})},
     customCatalog:[],
   }
+  return useRememberedDefaults?withRememberedCarcassThickness(project):project
 }
 function projectRailDefaults(project:any){
   const saved=project.settings?.lowerCabinetRailDepths
@@ -82,7 +111,7 @@ export function example(name='Oshxona loyihasi'){
     return makeProject(name,modules)
   }
   const reference=referenceKitchen(name)
-  if(reference)return {...reference,settings:{...reference.settings,algorithm:'panelSaw'}}
+  if(reference)return withRememberedCarcassThickness({...reference,settings:{...reference.settings,algorithm:'panelSaw'}})
   const layouts:Record<string,[string,number,number][]> = {
     'Oshxona loyihasi':[['mod19',0,0],['mod10',800,0],['mod18',1400,0],['mod5',2000,0],['mod16',0,1450],['mod69',800,1450],['mod15',1400,1450],['mod15',2000,1450]],
     'Modulli garderob':[
@@ -189,6 +218,10 @@ export function restore(){
      if(!rememberedRailDepths()){
        const rails=projectRailDefaults(tabs[index].project)
        if(rails)rememberRailDepths(rails)
+     }
+     if(!rememberedCarcassThickness()){
+       const thickness=projectCarcassThickness(tabs[index].project.settings)
+       if(thickness)rememberCarcassThickness(thickness)
      }
      return {tabs,index}
    }
