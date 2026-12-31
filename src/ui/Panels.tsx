@@ -2,6 +2,7 @@ import React,{useEffect,useRef,useState} from 'react'
 import {Box,ChevronDown,SlidersHorizontal,DoorOpen,ArrowRight,PanelLeftOpen,Layers3,Ruler,Minus} from 'lucide-react'
 import {antresolDoorOpening,singleDoorCandidate,storedSingleDoorHingeSide} from '../core/doorOpening.js'
 import {money} from '../store/project'
+import {boardThicknesses,detailSizeAxes,DETAIL_MIN,DETAIL_MAX} from '../core/manualAssembly.js'
 import {hardwareRecommendations} from '../core/hardwareRecommendations.js'
 export function IconBtn({icon:Icon,label,active=false,children,...props}:any){return <button type="button" title={label} aria-label={label} className={'icon-btn '+(active?'active':'')} {...props}><Icon size={17} strokeWidth={1.75}/>{children}</button>}
 export function Tile({m}:any){return <span className={'swatch-chip '+(m.grain?'wood ':m.id==='marble'?'marble ':'')} style={{backgroundColor:m.color||'#bd976c'}}/>}
@@ -29,11 +30,28 @@ export function Field({label,value,onCommit,min,max,step=1,unit='mm',type='numbe
    }
  }}/>{unit&&<small>{unit}</small>}</span></label>
 }
-export function Inspector({p,m,a,scene,update,applyRailsToLowerCabinets,mode,materialDialog,removeExtra}:any){
+export function BoardSizeFields({part,resize}:any){
+ const [width,height,thickness]=detailSizeAxes(part.plane)
+ const oldThickness=!boardThicknesses.includes(part.t)
+ return <>
+   <Field label="Eni" value={part.w} min={DETAIL_MIN} max={DETAIL_MAX} step={.01} onCommit={(value:number)=>resize({[width]:value})}/>
+   <Field label="Uzunligi" value={part.h} min={DETAIL_MIN} max={DETAIL_MAX} step={.01} onCommit={(value:number)=>resize({[height]:value})}/>
+   <label className="field"><span>Qalinligi</span>
+     <select aria-label="Detal qalinligi" value={part.t} onChange={e=>{
+       if(resize({[thickness]:Number(e.target.value)})===false)e.currentTarget.value=String(part.t)
+     }}>
+       {oldThickness&&<option value={part.t} disabled>{part.t} mm · eski qiymat</option>}
+       {boardThicknesses.map(value=><option key={value} value={value}>{value} mm</option>)}
+     </select>
+   </label>
+ </>
+}
+export function Inspector({p,m,a,scene,update,resizePanel,applyRailsToLowerCabinets,mode,materialDialog,removeExtra}:any){
  const [active,A]=useState('Modul')
  const fields=(rows:any[])=>rows.map(([k,label,min,max,unit])=><Field key={k} label={label} value={m[k]??0} min={min} max={max} unit={unit??'mm'} onCommit={(v:any)=>update(m.id,{[k]:v})}/>)
  const fronts=m?scene?.getFronts(m.id)||[]:[], hardware=m?a.moduleHardware[m.id]||[]:[]
  const singlePanel=m?.kind==='panel'
+ const panel=singlePanel?(a.parts||[]).find((part:any)=>part.id===m.id+'/panel1'):null
  const cabinetRails=m ? (a.parts||[]).filter((part:any)=>part.moduleId===m.id && part.cabinetRail)
    .sort((first:any,second:any)=>first.cabinetRail.key.localeCompare(second.cabinetRail.key)) : []
  const singleDoor=m?singleDoorCandidate(m,(a.parts||[]).filter((p:any)=>p.moduleId===m.id)):undefined
@@ -43,9 +61,8 @@ export function Inspector({p,m,a,scene,update,applyRailsToLowerCabinets,mode,mat
  <div className="inspect-intro"><div className="selected-icon"><Box size={22}/></div><div><small>{m.category}</small><strong>{m.name}</strong></div></div>
  <div className="seg inspect-seg">{['Modul','Joylashuv','Furnitura'].map(k=><button className={active===k?'on':''} key={k} onClick={()=>A(k)}>{k}</button>)}</div>
  <div className="inspect-scroll">{active==='Modul'?<>
- <div className="property-set"><h3><Ruler size={14}/>O‘lchamlar</h3>{m.kind==='custom'?<p>Yig‘ilgan modul: {m.w} × {m.h} × {m.d} mm. Detallar orqali o‘zgartiring.</p>:fields([
-   ['w','Eni',singlePanel?1:50,singlePanel?15000:10000],['h','Balandligi',singlePanel?1:10,singlePanel?15000:10000],
-   ...(singlePanel?[['d','Qalinligi',1,15000]]:[['d','Chuqurligi',5,6000],['thickness','Plita qalinligi',3,80]])
+ <div className="property-set"><h3><Ruler size={14}/>O‘lchamlar</h3>{m.kind==='custom'?<p>Yig‘ilgan modul: {m.w} × {m.h} × {m.d} mm. Detallar orqali o‘zgartiring.</p>:singlePanel?(panel&&<BoardSizeFields part={panel} resize={(patch:any)=>resizePanel(m.id,panel.id,patch)}/>):fields([
+   ['w','Eni',50,10000],['h','Balandligi',10,10000],['d','Chuqurligi',5,6000],['thickness','Plita qalinligi',3,80]
  ])}</div>
  {cabinetRails.length>0 && <div className="property-set"><h3><Ruler size={14}/>Plankalar</h3>{cabinetRails.map(({cabinetRail:rail}:any)=><Field key={m.id+rail.key} label={rail.key==='frontRailDepth'?'Old planka chuqurligi':'Orqa planka chuqurligi'} value={rail.depth} min={rail.min} max={rail.max} step={0.01} onCommit={(v:number)=>update(m.id,{[rail.key]:Math.round(v*100)/100})}/>)}
  {frontRail && rearRail && <div className="front-list"><button type="button" className="front" onClick={()=>applyRailsToLowerCabinets(frontRail.depth,rearRail.depth)}>Barcha pastki shkaflarga qo‘llash</button></div>}</div>}

@@ -584,7 +584,7 @@ function App(){
  {installation?<Room2DPanel project={p} scene={sc.current} edit={edit} close={()=>{Installation(false);PhonePanel('scene')}}/>:partMode
    ? <PartInspector module={m} parts={editableParts} part={selectedPart} exploded={exploded} setExploded={setExploded}
        select={setPartId} move={delta=>selectedPart&&updatePart(m.id,selectedPart.id,delta)} resize={resizeDetail} append={addDetail} removeManual={removeDetail} startVoice={()=>D('voice-workshop')} materials={a.materials} changeMaterial={changeDetailMaterial} changeEdges={changePartEdges} close={exitPartEditor}/>
-   : <Inspector p={p} m={m} a={a} scene={sc.current} update={update} applyRailsToLowerCabinets={applyRailsToLowerCabinets} mode={switchMode} removeExtra={(id:string)=>extra({id},-1)} materialDialog={(k:string)=>{Target(k);D('materials')}}/>}
+   : <Inspector p={p} m={m} a={a} scene={sc.current} update={update} resizePanel={(id:string,partId:string,patch:any)=>mutateDetail(id,{kind:'resize',partId,patch})} applyRailsToLowerCabinets={applyRailsToLowerCabinets} mode={switchMode} removeExtra={(id:string)=>extra({id},-1)} materialDialog={(k:string)=>{Target(k);D('materials')}}/>}
  </div>
  {mode==='catalog'&&<div className="catalog-page"><Catalog {...catProps} navigate={()=>switchMode('design')} isFull/></div>}
  {mode!=='catalog'&&mode!=='design'&&<main className="report-page" ref={report}/>}</div>

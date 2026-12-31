@@ -15,7 +15,7 @@ export interface Module extends ModuleTemplate {
   hardwareOverride?:{id:string;qty:number}[]; extraHardware?:Record<string,number>;
   personalTemplateSettings?:{hingePattern?:string|null;useDowels?:boolean;worktop?:StraightWorktop};
   partMaterials?:Record<string,string>;
-  partDimensions?:Record<string,Partial<Record<'sx'|'sy'|'sz',number>>>;
+  partDimensions?:Record<string,Partial<Record<'sx'|'sy'|'sz',number>> & {plane?:'xy'|'xz'|'zy'}>;
   manualParts?:{key:string;name:string;plane:'xy'|'xz'|'zy';material:string;x:number;y:number;z:number;sx:number;sy:number;sz:number}[];
   manualPartSequence?:number;
   partOffsets?:Record<string,{x:number;y:number;z:number}>;

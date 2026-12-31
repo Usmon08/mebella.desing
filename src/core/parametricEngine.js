@@ -9,7 +9,7 @@ import { effectiveCatalog, materials } from './catalog.js';
 import { edgeBand, edgeLengthM, edgeSegments, partEdgeBands } from './edgebandEngine.js';
 import { attachCutouts } from './worktops.js';
 import { partAxes, partOffset } from './partPositions.js';
-import {applyDetailDimensions,applyDetailMaterial,buildManualParts} from './manualAssembly.js';
+import {applyDetailDimensions,applyDetailMaterial,buildManualParts,restoreBoardPlane} from './manualAssembly.js';
 
 import { applyKitchenStyle, kitchenStyle } from './kitchenStyle.js';
 
@@ -46,7 +46,7 @@ export function partsForModule(m, project = {}, materialMap = null) {
       else p.edgeM=edgeLengthM(p);
       p.overridden=true;
     }
-    applyDetailDimensions(p,m);
+    if(!applyDetailDimensions(p,m))restoreBoardPlane(p);
     applyDetailMaterial(p,m,stock);
     const offset=partOffset(m,p.id);
     if (partAxes.some(axis=>offset[axis]!==0)) {

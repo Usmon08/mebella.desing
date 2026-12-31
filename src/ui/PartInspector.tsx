@@ -3,7 +3,7 @@ import {ArrowLeft,Layers3,RotateCcw} from 'lucide-react'
 import type {EdgeSide,Module,Part} from '../core/types'
 import {partAxes,partOffset,PART_MOVEMENT_LIMIT} from '../core/partPositions.js'
 import {edgeCodes,edgeSegments,edgeThicknessAt,partEdgeBands} from '../core/edgebandEngine.js'
-import {Field} from './Panels'
+import {BoardSizeFields,Field} from './Panels'
 import {detailDimensions,DETAIL_MIN,DETAIL_MAX} from '../core/manualAssembly.js'
 
 type Axis='x'|'y'|'z'
@@ -89,7 +89,7 @@ export function PartInspector({module,parts,part,exploded,setExploded,select,mov
         </div>
         <div className="property-set" key={part.id+'-sizes'} aria-label="Detal o‘lchamlari">
           <h3>Erkin o‘lchamlar</h3>
-          {([['sx','Eni (X)'],['sy','Bo‘yi (Y)'],['sz','Chuqurligi (Z)']] as const).map(([axis,label])=><Field key={axis} label={label} value={part[axis]} min={DETAIL_MIN} max={DETAIL_MAX} step={.01} onCommit={(value:number)=>resize({[axis]:value})}/>)}
+          {part.role==='panel'?<BoardSizeFields part={part} resize={resize}/>:([['sx','Eni (X)'],['sy','Bo‘yi (Y)'],['sz','Chuqurligi (Z)']] as const).map(([axis,label])=><Field key={axis} label={label} value={part[axis]} min={DETAIL_MIN} max={DETAIL_MAX} step={.01} onCommit={(value:number)=>resize({[axis]:value})}/>)} 
           <label className="part-choice">Detal materiali<select aria-label="Detal materiali" value={part.material} onChange={e=>changeMaterial(e.target.value)}>{materials.map(mat=><option key={mat.id} value={mat.id}>{mat.name} · {mat.thickness} mm</option>)}</select></label>
           <small>Kesim: {part.w} × {part.h} × {part.t} mm. Boshqa detallar o‘zgarmaydi.</small>
           <button type="button" className="outline part-reset" disabled={!Object.keys(detailDimensions(module,part.id)).length} onClick={()=>resize(null)}><RotateCcw size={14}/>Andoza o‘lchamlariga qaytish</button>
