@@ -37,3 +37,13 @@
 .voice-workshop .voice-readout{min-height:54px;white-space:pre-wrap;overflow-wrap:anywhere}
 .voice-workshop ul{padding-left:20px;line-height:1.65}
 .voice-workshop .voice-target{font-weight:600}
+
+/* Voice agent stays beside the scene rather than covering it with a modal. */
+.live-voice{position:fixed;z-index:45;left:50%;bottom:84px;transform:translateX(-50%);width:min(370px,calc(100vw - 24px));max-height:min(54vh,480px);border:1px solid #68a6ab;background:#19272c;color:#f3fbfc;box-shadow:0 12px 40px #0006;border-radius:14px;display:flex;flex-direction:column;font-size:13px;overflow:hidden}
+.live-voice header{display:flex;align-items:center;gap:6px;padding:9px 12px;background:#24373c;border-bottom:1px solid #ffffff20}
+.live-voice header button{display:grid;place-items:center;border:0;background:none;color:inherit;padding:5px;border-radius:6px;cursor:pointer}
+.live-voice header button:hover{background:#ffffff22}.live-voice-brand{display:flex;align-items:center;gap:8px;flex:1}
+.live-voice-dot{width:8px;height:8px;border-radius:50%;background:#81969c}.live-voice-dot.on{background:#4de6b6;box-shadow:0 0 0 5px #4de6b620}
+.live-voice-content{overflow:auto;padding:12px;display:grid;gap:8px}.live-voice-content p{margin:0;overflow-wrap:anywhere}.live-voice-content small{color:#c3d3d7;line-height:1.4}.live-voice-controls{display:flex;gap:8px;align-items:center}.live-voice-controls button{display:flex;align-items:center;gap:6px;min-height:36px;padding:7px 11px}.live-voice-controls span{color:#a5cec9;font-size:12px}.live-voice .live-stop{background:#b34141;color:white}.live-voice-status{font-weight:600;color:#b6f2db}.live-voice-heard{padding:8px;background:#122026;border-radius:8px}.live-voice-history,.live-voice-plan ol{padding-left:23px;margin:0;line-height:1.55;max-height:100px;overflow:auto}.live-voice-plan{padding:8px;border:1px solid #d6a752;border-radius:9px}.live-voice-example{background:#ffffff0c;border-radius:8px;padding:8px;line-height:1.6}.live-voice-settings{display:grid;gap:8px;padding:8px;background:#122026;border-radius:8px}.live-voice-settings label{display:grid;gap:4px;color:#d6e6e7}.live-voice-settings input,.live-voice-settings select{width:100%;min-height:32px;color:#fff;background:#263b41;border:1px solid #688087;border-radius:5px;padding:4px}.live-voice-min{max-height:none}.live-other{justify-self:start}.live-voice button:disabled{opacity:.5}
+@media(min-width:821px){.live-voice{left:83px;right:auto;transform:none;bottom:48px;width:242px;max-height:64vh}}
+@media(max-width:820px){.live-voice{bottom:100px;max-height:43vh;width:min(340px,calc(100vw - 18px))}.live-voice-min{max-height:none}}
