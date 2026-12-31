@@ -44,8 +44,8 @@ export function Inspector({p,m,a,scene,update,applyRailsToLowerCabinets,mode,mat
  <div className="seg inspect-seg">{['Modul','Joylashuv','Furnitura'].map(k=><button className={active===k?'on':''} key={k} onClick={()=>A(k)}>{k}</button>)}</div>
  <div className="inspect-scroll">{active==='Modul'?<>
  <div className="property-set"><h3><Ruler size={14}/>O‘lchamlar</h3>{m.kind==='custom'?<p>Yig‘ilgan modul: {m.w} × {m.h} × {m.d} mm. Detallar orqali o‘zgartiring.</p>:fields([
-   ['w','Eni',singlePanel?10:50,10000],['h','Balandligi',10,10000],
-   ...(singlePanel?[['d','Qalinligi',3,80]]:[['d','Chuqurligi',5,6000],['thickness','Plita qalinligi',3,80]])
+   ['w','Eni',singlePanel?1:50,singlePanel?15000:10000],['h','Balandligi',singlePanel?1:10,singlePanel?15000:10000],
+   ...(singlePanel?[['d','Qalinligi',1,15000]]:[['d','Chuqurligi',5,6000],['thickness','Plita qalinligi',3,80]])
  ])}</div>
  {cabinetRails.length>0 && <div className="property-set"><h3><Ruler size={14}/>Plankalar</h3>{cabinetRails.map(({cabinetRail:rail}:any)=><Field key={m.id+rail.key} label={rail.key==='frontRailDepth'?'Old planka chuqurligi':'Orqa planka chuqurligi'} value={rail.depth} min={rail.min} max={rail.max} step={0.01} onCommit={(v:number)=>update(m.id,{[rail.key]:Math.round(v*100)/100})}/>)}
  {frontRail && rearRail && <div className="front-list"><button type="button" className="front" onClick={()=>applyRailsToLowerCabinets(frontRail.depth,rearRail.depth)}>Barcha pastki shkaflarga qo‘llash</button></div>}</div>}

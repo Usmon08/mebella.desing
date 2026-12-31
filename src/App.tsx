@@ -225,7 +225,7 @@ function App(){
    if(action.kind==='append'){if(!m)throw Error('Avval modulni tanlang.');if(!addDetail(action.plane))throw Error('Detal qo‘shilmadi. Joylashuvni tekshiring.');Tool('parts');if(isMobile)PhonePanel('properties');return 'Detal qo‘shildi.'}
    if(action.kind==='resize'){
      if(!m)throw Error('Avval modulni tanlang.')
-     if(action.explicitPart||partMode||m.kind==='custom'){
+     if((action.explicitPart&&m.kind!=='panel')||partMode||m.kind==='custom'){
        const parts=partsForModule(m,p),part=parts.find((q:any)=>q.id===partId)||(partMode?parts[0]:null)
        if(!part)throw Error('Avval detalni tanlang. Masalan: “detal 1 ni tanla”.')
        const axis=action.axis==='thickness'?thicknessAxis(part):action.axis
@@ -233,7 +233,7 @@ function App(){
        if(!mutateDetail(m.id,{kind:'resize',partId:part.id,patch:{[axis]:value}}))throw Error('O‘lcham o‘zgarmadi. Joylashuvni tekshiring.')
        Tool('parts');if(isMobile)PhonePanel('properties');return part.name+' — '+value+' mm.'
      }
-     const axis=({sx:'w',sy:'h',sz:'d',thickness:'thickness'} as any)[action.axis]
+     const axis=({sx:'w',sy:'h',sz:'d',thickness:m.kind==='panel'?'d':'thickness'} as any)[action.axis]
      const value=action.relative?m[axis]+action.relative*action.value:action.value
      if(!Number.isFinite(value)||value<1||value>15000||!update(m.id,{[axis]:value}))throw Error('Modul o‘lchami o‘zgarmadi.')
      return m.name+' — '+value+' mm.'

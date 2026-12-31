@@ -115,7 +115,7 @@ export function parseProject(text:string){
     const m:any={...base,...r,templateId:key||def.id,kind:r.kind||def.kind,category:r.category||def.category}
     m.id=typeof r.id==='string'&&r.id.length>0&&!seen.has(r.id)?r.id:uuid();seen.add(m.id)
     m.name=String(m.name||'Modul '+(i+1)).slice(0,160)
-    for(const k of ['w','h','d'])m[k]=number(m[k],m.kind==='custom'?1:k==='d'&&m.kind==='panel'?3:10,15000,base[k])
+    for(const k of ['w','h','d'])m[k]=number(m[k],m.kind==='custom'||m.kind==='panel'?1:10,15000,base[k])
     m.thickness=number(r.thickness??r.t??base.thickness,3,80,16)
     for(const k of ['shelves','doors','drawers'])m[k]=Math.floor(number(m[k],0,24,base[k]||0))
     // Old catalog sinks were created with both the doors and worktop missing.
