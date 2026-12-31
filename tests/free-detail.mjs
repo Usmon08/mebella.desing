@@ -73,3 +73,13 @@ const extra=detailMutation(panel,pp,{kind:'resize',partId:panelId,patch:{sx:800}
 assert.equal(placementIssue(panel,pp.modules,{w:4000,h:3000,d:3000}),null)
 assert.equal(placementIssue(extra,pp.modules,{w:4000,h:3000,d:3000}).kind,'collision','protruding manually resized part remains part of module collision')
 console.log(JSON.stringify({freeDetail:true,planes:3,customAssembly:true,saveReopen:true,undoRedo:true,voiceParser:true,stockGuard:true}))
+
+for (const d of [1, 80, 120, 500, 1000, 15000]) {
+  const standalone = {...createModule(blankPanelTemplate), w:600, h:800, d};
+  const saved = parseProject(JSON.stringify(makeProject('Panel thickness QA',[standalone],false)));
+  const item = partsForModule(saved.modules[0], saved)[0];
+  assert.equal(saved.modules[0].d,d);
+  assert.deepEqual([item.w,item.h,item.t,item.sz],[600,800,d,d]);
+}
+assert.equal(parseWorkshopVoice('detal qalinligini 120 mm qil').value,120);
+console.log('Standalone panel thickness: 1–15000 mm, including saved projects');
