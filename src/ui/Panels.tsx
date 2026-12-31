@@ -43,7 +43,7 @@ export function Inspector({p,m,a,scene,update,applyRailsToLowerCabinets,mode,mat
  <div className="inspect-intro"><div className="selected-icon"><Box size={22}/></div><div><small>{m.category}</small><strong>{m.name}</strong></div></div>
  <div className="seg inspect-seg">{['Modul','Joylashuv','Furnitura'].map(k=><button className={active===k?'on':''} key={k} onClick={()=>A(k)}>{k}</button>)}</div>
  <div className="inspect-scroll">{active==='Modul'?<>
- <div className="property-set"><h3><Ruler size={14}/>O‘lchamlar</h3>{fields([
+ <div className="property-set"><h3><Ruler size={14}/>O‘lchamlar</h3>{m.kind==='custom'?<p>Yig‘ilgan modul: {m.w} × {m.h} × {m.d} mm. Detallar orqali o‘zgartiring.</p>:fields([
    ['w','Eni',singlePanel?10:50,10000],['h','Balandligi',10,10000],
    ...(singlePanel?[['d','Qalinligi',3,80]]:[['d','Chuqurligi',5,6000],['thickness','Plita qalinligi',3,80]])
  ])}</div>

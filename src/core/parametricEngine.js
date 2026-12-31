@@ -8,6 +8,7 @@ import { effectiveCatalog, materials } from './catalog.js';
 import { edgeBand, edgeLengthM, edgeSegments, partEdgeBands } from './edgebandEngine.js';
 import { attachCutouts } from './worktops.js';
 import { partAxes, partOffset } from './partPositions.js';
+import {applyDetailDimensions,applyDetailMaterial,buildManualParts} from './manualAssembly.js';
 
 import { applyKitchenStyle, kitchenStyle } from './kitchenStyle.js';
 
@@ -22,7 +23,7 @@ export const isAppliance = m => appliance.has(m.kind);
  * For profiles, outline vertices are expressed in those same cut coordinates. */
 export function partsForModule(m, project = {}, materialMap = null) {
   const stock = materialMap || effectiveCatalog(materials, project.materials);
-  const panels=applySingleDoorHinge(m,applyKitchenStyle(buildPanels(m, project, stock),m,project));
+  const panels=[...applySingleDoorHinge(m,applyKitchenStyle(buildPanels(m, project, stock),m,project)),...buildManualParts(m,stock)];
   if(kitchenStyle(m,project)==='gola')for(const p of panels)p.edgeM=edgeLengthM(p);
   return panels.flatMap(p=>{
     if(m.facadeStyle==='facadeless' && (['door','drawerFront','filler'].includes(p.role)||p.doorIndex!=null))return [];
@@ -44,10 +45,12 @@ export function partsForModule(m, project = {}, materialMap = null) {
       else p.edgeM=edgeLengthM(p);
       p.overridden=true;
     }
+    applyDetailDimensions(p,m);
+    applyDetailMaterial(p,m,stock);
     const offset=partOffset(m,p.id);
     if (partAxes.some(axis=>offset[axis]!==0)) {
       for (const axis of partAxes) p[axis]=round(p[axis]+offset[axis]);
-      p.overridden=true;
+      p.overridden=true;p.manualPosition=true;
     }
     const bandOverrides=partEdgeBands(m,p.id);
     if(Object.keys(bandOverrides).length){
@@ -95,7 +98,7 @@ function legacyName(p,m) {
   return {left:'Chap yon',right:'O‘ng yon',back:'Orqa devor',bottom:'Pastki',top:'Yuqori',plinth:'Plintus'}[p.role] || p.name;
 }
 function buildPanels(m,project,stock) {
-  if (isAppliance(m)) return [];
+  if (isAppliance(m)||m.kind==='custom') return [];
   const topThickness=m.worktop && m.kind!=='countertop' ? stock.get(m.worktop)?.thickness || 38 : 0;
   const w = +m.w, h = +m.h-topThickness, d = +m.d;
   if (![w,h,d].every(v => Number.isFinite(v) && v > 0)) return [];

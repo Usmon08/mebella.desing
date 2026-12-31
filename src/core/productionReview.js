@@ -86,6 +86,10 @@ export function productionReview(project,analysis){
       const key=issue.otherId?[m.id,issue.otherId].sort().join('|'):m.id;
       if(!collisions.has(key)){collisions.add(key);add(m,'Joylashuv',issue.message);}
     }
+    if(parts.some(p=>p.manualAssembly||p.manualDimensions||p.manualMaterial)){
+      add(m,'Erkin detal','Qo‘lda yig‘ilgan yoki o‘lchami o‘zgartirilgan detal: ulanish, presadka va material qalinligini ishlab chiqarishdan oldin tekshiring.');
+      for(const p of parts.filter(p=>(p.manualAssembly||p.manualDimensions||p.manualMaterial)&&Math.abs((stocks.get(p.material)?.thickness||p.t)-p.t)>.01))add(m,'Material qalinligi','Detal qalinligi '+p.t+' mm, katalog materiali '+stocks.get(p.material)?.thickness+' mm. Mos listni tanlang.',p);
+    }
     const drawerSides=parts.filter(p=>p.role==='drawerSide');
     const runner=Number(m.runnerLen)||450;
     if(m.drawers>0 && (!drawerSides.length || drawerSides.some(p=>p.sz+.5<runner))){

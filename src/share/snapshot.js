@@ -13,6 +13,9 @@ const worktopFields=['moduleId','partId','shape','topL','topD','sinkEnabled','si
 export function customerSnapshot(project) {
   const modules=project.modules.map((module,index)=>{
     const result={...pick(module,moduleFields),name:module.kind==='panel' ? module.name : 'Modul '+(index+1)};
+    if(module.partMaterials)result.partMaterials=module.partMaterials;
+    if(module.partDimensions)result.partDimensions=module.partDimensions;
+    if(module.manualParts)result.manualParts=module.manualParts;
     if(module.partOffsets)result.partOffsets=module.partOffsets;
     if(module.partEdgeBands)result.partEdgeBands=module.partEdgeBands;
     if(Array.isArray(module.overrides))result.overrides=module.overrides.map(rule=>

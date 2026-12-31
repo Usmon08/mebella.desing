@@ -1,4 +1,5 @@
 import {cornerBoxes} from '../core/cornerGeometry.js';
+import {partsForModule} from '../core/parametricEngine.js';
 // Adapted from the wall and vertical interval checks in gemini-code-1796063946695.html.
 // Coordinates are relative to the left rear floor corner. Touching within the
 // prototype's millimetre tolerance is an allowed joint between neighboring units.
@@ -16,8 +17,18 @@ function localPoint(f,[x,z]){
   x-=f.x;z-=f.z;
   return [x*f.c-z*f.s,x*f.s+z*f.c];
 }
+function extraDetailBoxes(m,stocks){
+  if(m.kind==='custom'||(!m.manualParts?.length&&!Object.keys(m.partDimensions||{}).length&&!Object.keys(m.partOffsets||{}).length))return [];
+  return partsForModule(m,{},stocks instanceof Map?stocks:null).filter(p=>(p.manualAssembly||p.manualDimensions||p.manualPosition)&&
+    (p.x<0||p.y<0||p.z<0||p.x+p.sx>m.w||p.y+p.sy>m.h||p.z+p.sz>m.d))
+    .map(p=>({x:p.x,y:p.y,z:p.z,w:p.sx,h:p.sy,d:p.sz}));
+}
 function footprint(m,f,stocks){
-  return cornerBoxes(m,stocks).map(b=>rectangle({x:f.x+b.x*f.c+b.z*f.s,z:f.z-b.x*f.s+b.z*f.c,c:f.c,s:f.s},b.w,b.d));
+  return [...cornerBoxes(m,stocks),...extraDetailBoxes(m,stocks)].map(b=>rectangle({x:f.x+b.x*f.c+b.z*f.s,z:f.z-b.x*f.s+b.z*f.c,c:f.c,s:f.s},b.w,b.d));
+}
+function verticalBounds(m,stocks){
+  const boxes=extraDetailBoxes(m,stocks),y=Number(m.y)||0;
+  return [y+Math.min(0,...boxes.map(b=>b.y)),y+Math.max(m.h,...boxes.map(b=>b.y+b.h))];
 }
 function radiusOn(points,x,z) {
   const values=points.map(p=>p[0]*x+p[1]*z);
@@ -56,19 +67,19 @@ export function placementIssue(candidate,modules,room={},stocks) {
   const roomSize=Object.fromEntries(['w','h','d'].map(axis=>[axis,+room?.[axis]>0?+room[axis]:defaultRoom[axis]]));
   const f=frame(candidate),pieces=footprint(candidate,f,stocks);
   const all=pieces.flat(), xs=all.map(p=>p[0]),zs=all.map(p=>p[1]);
-  const y=candidate.y||0, label=candidate.name||'Modul';
+  const [y,yTop]=verticalBounds(candidate,stocks), label=candidate.name||'Modul';
   const limits=[
     [-Math.min(...xs),'chap devor'],[Math.max(...xs)-roomSize.w,'o‘ng devor'],
     [-Math.min(...zs),'orqa devor'],[Math.max(...zs)-roomSize.d,'old chegara'],
-    [-y,'pol'],[y+candidate.h-roomSize.h,'shift']
+    [-y,'pol'],[yTop-roomSize.h,'shift']
   ];
   for(const [over,side] of limits){
     if(over>epsilon)return {kind:'room',message:label+' xona chegarasidan chiqadi ('+side+', '+Math.round(over)+' mm).'};
   }
   for(const other of modules) {
     if(other.id===candidate.id)continue;
-    const oy=other.y||0;
-    if(Math.min(y+candidate.h,oy+other.h)-Math.max(y,oy)<=epsilon)continue;
+    const [oy,oyTop]=verticalBounds(other,stocks);
+    if(Math.min(yTop,oyTop)-Math.max(y,oy)<=epsilon)continue;
     const of=frame(other);
     const crossing=footprint(other,of,stocks).some(b=>pieces.some(a=>intersect(a,b,f,of)));
     if(crossing && !mounted(candidate,other) && !mounted(other,candidate)){
@@ -95,8 +106,7 @@ const at=(m,p)=>({...m,...p});
 function solidPieces(m,stocks){
   return footprint(m,frame(m),stocks).map(points=>{
     const bounds=Object.fromEntries(['x','z'].map((k,i)=>[k,[Math.min(...points.map(p=>p[i])),Math.max(...points.map(p=>p[i]))]]));
-    const y=+m.y||0;
-    bounds.y=[y,y+Number(m.h)];
+    bounds.y=verticalBounds(m,stocks);
     return {points,bounds};
   });
 }

@@ -100,7 +100,7 @@ export function toolsForJob(analysis){
   return [...tools.values()].map(r=>({...r,depths:[...r.depths].sort((a,b)=>a-b)}));
 }
 export function readiness(project,analysis){
-  const issues=productionReview(project,analysis).map(i=>({...i,severity:['Joylashuv','Modul o‘lchami'].includes(i.type)?'error':'warning'}));
+  const issues=productionReview(project,analysis).map(i=>({...i,severity:['Joylashuv','Modul o‘lchami','Material qalinligi'].includes(i.type)?'error':'warning'}));
   issues.push(...usageClearance(project,analysis).filter(i=>i.type==='Tortma').map(i=>({...i,severity:'warning'})));
   const parts=new Map(analysis.parts.map(p=>[p.id,p]));
   const add=(p,type,message,severity='warning')=>issues.push({moduleId:p.moduleId,moduleName:p.moduleName,partId:p.id,code:p.code,type,message,severity});

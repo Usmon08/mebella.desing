@@ -7,7 +7,8 @@ await build({entryPoints:['tests/panel-saw-stock.ts'],outfile:'test-results/pane
 await build({entryPoints:['tests/personal-assistant.mjs'],outfile:'test-results/personal-assistant.cjs',bundle:true,platform:'node',format:'cjs',define:{__SUPABASE_URL__:'""',__SUPABASE_KEY__:'""'}})
 await build({entryPoints:['tests/manufacturing-checks.test.ts'],outfile:'test-results/manufacturing-checks.cjs',bundle:true,platform:'node',format:'cjs',define:{__SUPABASE_URL__:'""',__SUPABASE_KEY__:'""'}})
 await build({entryPoints:['tests/presadka-cost.mjs'],outfile:'test-results/presadka-cost.cjs',bundle:true,platform:'node',format:'cjs',define:{__SUPABASE_URL__:'""',__SUPABASE_KEY__:'""'}})
-for(const file of ['test-results/presadka-cost.cjs','test-results/manufacturing-checks.cjs','tests/placement.mjs','tests/workflow-11.mjs','tests/gib-compare.mjs','test-results/personal-assistant.cjs','test-results/workshop.cjs','test-results/panel-saw-stock.cjs','tests/single-door.mjs','tests/l-corner-geometry.mjs','tests/constructor-detail-regression.mjs','tests/panel-saw.mjs']){
+await build({entryPoints:['tests/free-detail.mjs'],outfile:'test-results/free-detail.cjs',bundle:true,platform:'node',format:'cjs',define:{__SUPABASE_URL__:'""',__SUPABASE_KEY__:'""'}})
+for(const file of ['test-results/free-detail.cjs','test-results/presadka-cost.cjs','test-results/manufacturing-checks.cjs','tests/placement.mjs','tests/workflow-11.mjs','tests/gib-compare.mjs','test-results/personal-assistant.cjs','test-results/workshop.cjs','test-results/panel-saw-stock.cjs','tests/single-door.mjs','tests/l-corner-geometry.mjs','tests/constructor-detail-regression.mjs','tests/panel-saw.mjs']){
  const result=spawnSync(process.execPath,[file],{stdio:'inherit'})
  if(result.error||result.status!==0){process.exitCode=result.status||1;break}
 }
