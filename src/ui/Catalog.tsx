@@ -17,9 +17,11 @@ const pages = ['Modullar','Loyihalar','Furnitura','Andozalar'] as const
 const presets = [
   ...referenceKitchens.map(item=>({...item,icon:PanelsTopLeft,thumb:item.file})),
   {name:'Oshxona loyihasi',icon:PanelsTopLeft,thumb:'mod19'},
+  {name:'Modulli garderob',icon:DoorClosed,thumb:'mod25'},
   {name:'Shkaf-kupe',icon:DoorClosed,thumb:'mod30'},
   {name:'TV zona',icon:Monitor,thumb:'mod36'},
 ]
+const isWardrobeSection = (module:ModuleTemplate) => module.id.startsWith('garderob-')
 const stockIds = new Set(catalog.map(item => item.id))
 const searchable = (value: string) => value.toLowerCase().replace(/[’‘ʼ'ʻ]/g,'').trim()
 
@@ -58,7 +60,7 @@ function TvPreview({module}:{module:any}){
 }
 
 function StructurePreview({module}:{module:ModuleTemplate}){
-  const bays=module.layoutSpec?.bays||[{width:module.w,shelves:module.shelves,drawers:module.drawers,doors:module.doors}]
+  const bays=module.layoutSpec?.bays||[{width:module.w,shelves:module.shelves,drawers:module.drawers,doors:module.doors,rod:isWardrobeSection(module)&&module.kind==='wardrobe'}]
   const scale=Math.min(214/module.w,124/module.h),width=module.w*scale,height=module.h*scale,x0=(240-width)/2,y0=(150-height)/2
   const total=bays.reduce((sum,b)=>sum+b.width,0)||1
   let at=x0
@@ -84,7 +86,7 @@ function ModuleCard({module,selected,onAdd}: {module:ModuleTemplate;selected:boo
   return <button type="button" className={'library-module-card'+(selected?' is-selected':'')}
     title={module.name+' · '+dimensions+' · Loyihaga qo‘shish'} onClick={onAdd}>
     <span className="library-media">
-      {module.tvSpec ? <TvPreview module={module}/> : module.layoutSpec||module.id.startsWith('extra-') ? <StructurePreview module={module}/> : thumb ? <img loading="lazy" decoding="async" src={'./assets/catalog-thumbs/'+thumb+'.webp'} alt=""/> : <Box size={39} strokeWidth={1.25}/>}
+      {module.tvSpec ? <TvPreview module={module}/> : module.layoutSpec||isWardrobeSection(module)||module.id.startsWith('extra-') ? <StructurePreview module={module}/> : thumb ? <img loading="lazy" decoding="async" src={'./assets/catalog-thumbs/'+thumb+'.webp'} alt=""/> : <Box size={39} strokeWidth={1.25}/>}
       <span className="library-add" aria-hidden="true"><Plus size={15}/></span>
     </span>
     <span className="library-card-info">
@@ -96,13 +98,15 @@ function ModuleCard({module,selected,onAdd}: {module:ModuleTemplate;selected:boo
 }
 
 function orderModules(modules: ModuleTemplate[]) {
+  const wardrobe = modules.filter(isWardrobeSection)
+  const other = modules.filter(module=>!isWardrobeSection(module))
   const featured = new Map<string,ModuleTemplate>()
-  for(const item of [...modules].sort((a,b)=>Math.abs(a.w-600)-Math.abs(b.w-600))){
+  for(const item of [...other].sort((a,b)=>Math.abs(a.w-600)-Math.abs(b.w-600))){
     const mechanism = [item.kind,item.drawers,item.liftType,item.cornerStyle,item.hasOven,item.sliding].join('/')
     if(!featured.has(mechanism)) featured.set(mechanism,item)
   }
   const first = new Set(featured.values())
-  return [...modules.filter(item=>item.tvSpec),...first,...modules.filter(item=>!first.has(item))].filter((item,index,all)=>all.indexOf(item)===index)
+  return [...wardrobe,...other.filter(item=>item.tvSpec),...first,...other.filter(item=>!first.has(item))].filter((item,index,all)=>all.indexOf(item)===index)
 }
 
 export function Catalog({project,selected,library,setLibrary,add,preset,custom,hardware,navigate,isFull=false,active=true,addPersonal}: CatalogProps) {
