@@ -1,3 +1,4 @@
+import {hasCarcass,projectCarcassThickness,usesProjectBoardThickness,withCarcassThickness} from './projectCarcass.js';
 import {wardrobeInterior,wardrobeShelfFraction,wardrobeDrawerHeight} from './wardrobeCollection.js';
 import {isLCorner,cornerProfile} from './cornerGeometry.js';
 import {roundedOutline} from './tvUnits.js';
@@ -9,7 +10,7 @@ import { effectiveCatalog, materials } from './catalog.js';
 import { edgeBand, edgeLengthM, edgeSegments, partEdgeBands } from './edgebandEngine.js';
 import { attachCutouts } from './worktops.js';
 import { partAxes, partOffset } from './partPositions.js';
-import {applyDetailDimensions,applyDetailMaterial,buildManualParts,restoreBoardPlane} from './manualAssembly.js';
+import {applyDetailDimensions,applyDetailMaterial,buildManualParts,restoreBoardPlane,detailSizeAxes} from './manualAssembly.js';
 
 import { applyKitchenStyle, kitchenStyle } from './kitchenStyle.js';
 
@@ -23,6 +24,8 @@ export const isAppliance = m => appliance.has(m.kind);
  * own 2D cut plane. For XY, XZ and ZY its first two named axes are cut W and H.
  * For profiles, outline vertices are expressed in those same cut coordinates. */
 export function partsForModule(m, project = {}, materialMap = null) {
+  const thickness = projectCarcassThickness(project.settings);
+  m = withCarcassThickness(m,project.settings);
   const stock = materialMap || effectiveCatalog(materials, project.materials);
   const panels=[...applySingleDoorHinge(m,applyKitchenStyle(buildPanels(m, project, stock),m,project)),...buildManualParts(m,stock)];
   if(kitchenStyle(m,project)==='gola')for(const p of panels)p.edgeM=edgeLengthM(p);
@@ -48,6 +51,11 @@ export function partsForModule(m, project = {}, materialMap = null) {
     }
     if(!applyDetailDimensions(p,m))restoreBoardPlane(p);
     applyDetailMaterial(p,m,stock);
+    if(thickness && usesProjectBoardThickness(p,m,stock.get(p.material))){
+      const axis=detailSizeAxes(p.plane)[2];
+      p[axis]=p.t=thickness;
+      p.projectCarcassThickness=thickness;
+    }
     const offset=partOffset(m,p.id);
     if (partAxes.some(axis=>offset[axis]!==0)) {
       for (const axis of partAxes) p[axis]=round(p[axis]+offset[axis]);
@@ -104,7 +112,8 @@ function buildPanels(m,project,stock) {
   const w = +m.w, h = +m.h-topThickness, d = +m.d;
   if (![w,h,d].every(v => Number.isFinite(v) && v > 0)) return [];
   const body = m.body || 'oak', front = m.front || 'oak', back = m.back || 'hdf';
-  const t = Math.min(+m.thickness || stock.get(body)?.thickness || 16, w / 5, h / 5, d / 4);
+  const projectThickness=hasCarcass(m)?projectCarcassThickness(project.settings):null;
+  const t = projectThickness ?? Math.min(+m.thickness || stock.get(body)?.thickness || 16, w / 5, h / 5, d / 4);
   const ft = stock.get(front)?.thickness || t;
   const bt = stock.get(back)?.thickness || 3;
   const g = Math.max(0, +(m.gap ?? project.settings?.gap ?? 2));

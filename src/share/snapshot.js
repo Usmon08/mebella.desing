@@ -26,7 +26,7 @@ export function customerSnapshot(project) {
     return result;
   });
   const materials=(project.materials||[]).map(material=>pick(material,['id','type','color','grain','thickness','w','h']));
-  const settings=pick(project.settings,['gap','margin','sheetW','kitchenStyle']);
+  const settings=pick(project.settings,['gap','margin','sheetW','kitchenStyle','carcassThickness']);
   if(project.settings?.worktop)settings.worktop=pick(project.settings.worktop,worktopFields);
   return {
     name:String(project.name||'Mebel loyihasi').slice(0,160),

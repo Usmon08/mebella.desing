@@ -1,3 +1,4 @@
+import {carcassSizeFits,projectCarcassThickness} from './core/projectCarcass.js'
 import React,{useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Box,PanelTop,BookOpen,Layers3,ScanLine,Scissors,ReceiptText,FileSpreadsheet,PanelsTopLeft,Settings2,Plus,X,House,Save,FolderOpen,ChevronDown,ChevronRight,Check,CheckCheck,MousePointer2,Move,RotateCw,DoorOpen,Ruler,Copy,Trash2,Maximize,Grid2X2,ZoomIn,ZoomOut,Undo2,Redo2,Sparkles,Keyboard,Magnet,LayoutGrid,FileBox,Diamond,Package,PanelLeftClose,AlignStartVertical,Monitor,Printer,SlidersHorizontal,MoreVertical,Factory} from 'lucide-react'
@@ -85,10 +86,24 @@ function App(){
  function mapTab(fn:(s:any)=>any,id=active.id){Tabs(ss=>ss.map(t=>t.id===id?fn(t):t))}
  function edit(fn:(p:any)=>void){mapTab(t=>editSession(t,fn))}
  function select(id:string){mapTab(t=>({...t,selected:id}))}
- function placementStocks(){return new Map((a.materials||[]).map((record:any)=>[record.id,record]))}
+ function placementStocks(){return new Map<string,any>((a.materials||[]).map((record:any)=>[record.id,record]))}
+ const corpusThickness=projectCarcassThickness(p.settings)
+ function fitsCarcass(module:any,thickness:number){
+   const top=module.worktop&&module.kind!=='countertop'?(placementStocks().get(module.worktop)?.thickness||38):0
+   return carcassSizeFits(module,thickness,top)
+ }
+ function chooseCarcassThickness(value:string){
+   const thickness=value==='16'?16:value==='18'?18:null
+   const tooSmall=thickness&&p.modules.find((module:any)=>!fitsCarcass(module,thickness))
+   if(tooSmall){toast(tooSmall.name+': korpus uchun '+thickness+' mm plita sig‘maydi.');return false}
+   edit(project=>{if(thickness)project.settings.carcassThickness=thickness;else delete project.settings.carcassThickness})
+   toast(thickness?'Loyiha korpus plitalari '+thickness+' mm.':'Har modulning o‘z qalinligi qo‘llanadi.')
+   return true
+ }
  function update(id:string,patch:any,checkedPath=false){
    const before=p.modules.find((v:any)=>v.id===id)
    if(!before)return false
+   if(corpusThickness&&!fitsCarcass({...before,...patch},corpusThickness)){toast('Bu o‘lchamga loyiha korpus plitasi sig‘maydi.');return false}
    if(before.kind==='custom'&&['w','h','d','thickness'].some(k=>k in patch)){toast('Erkin modul o‘lchami detallardan hisoblanadi. Detalni tahrirlang.');return false}
    const room=p.room||p.settings?.room, stocks=placementStocks()
    const neighbors=snap?resizeWardrobeNeighbors(before,patch,p.modules):new Map()
@@ -114,6 +129,7 @@ function App(){
  }
  function workshopEdit(fn:(draft:any)=>void){return guardedPlacementEdit(fn,true)}
  function placeNew(v:any){
+   if(corpusThickness&&!fitsCarcass(v,corpusThickness)){toast('Bu modulga loyiha korpus plitasi sig‘maydi.');return false}
    const pos=freeModulePosition(v,p.modules,p.room||p.settings?.room,placementStocks())
    if(!pos){toast('Modul uchun bo‘sh joy topilmadi. Xona o‘lchami yoki joylashuvni tekshiring.');return false}
    Object.assign(v,pos);return true
@@ -584,7 +600,7 @@ function App(){
  {installation?<Room2DPanel project={p} scene={sc.current} edit={edit} close={()=>{Installation(false);PhonePanel('scene')}}/>:partMode
    ? <PartInspector module={m} parts={editableParts} part={selectedPart} exploded={exploded} setExploded={setExploded}
        select={setPartId} move={delta=>selectedPart&&updatePart(m.id,selectedPart.id,delta)} resize={resizeDetail} append={addDetail} removeManual={removeDetail} startVoice={()=>D('voice-workshop')} materials={a.materials} changeMaterial={changeDetailMaterial} changeEdges={changePartEdges} close={exitPartEditor}/>
-   : <Inspector p={p} m={m} a={a} scene={sc.current} update={update} resizePanel={(id:string,partId:string,patch:any)=>mutateDetail(id,{kind:'resize',partId,patch})} applyRailsToLowerCabinets={applyRailsToLowerCabinets} mode={switchMode} removeExtra={(id:string)=>extra({id},-1)} materialDialog={(k:string)=>{Target(k);D('materials')}}/>}
+   : <Inspector p={p} m={m} a={a} scene={sc.current} update={update} chooseCarcassThickness={chooseCarcassThickness} resizePanel={(id:string,partId:string,patch:any)=>mutateDetail(id,{kind:'resize',partId,patch})} applyRailsToLowerCabinets={applyRailsToLowerCabinets} mode={switchMode} removeExtra={(id:string)=>extra({id},-1)} materialDialog={(k:string)=>{Target(k);D('materials')}}/>}
  </div>
  {mode==='catalog'&&<div className="catalog-page"><Catalog {...catProps} navigate={()=>switchMode('design')} isFull/></div>}
  {mode!=='catalog'&&mode!=='design'&&<main className="report-page" ref={report}/>}</div>

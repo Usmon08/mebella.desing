@@ -125,7 +125,7 @@ export class FurnitureScene {
     const mods=Array.isArray(project.modules)?project.modules:[];
     this.roomConfig=project.room||project.settings?.room||{};
     const materialToken=JSON.stringify(project.materials||[]);
-    const partSettings=JSON.stringify([project.settings?.gap,project.settings?.worktop,project.settings?.cutouts,project.settings?.kitchenStyle||'handles',project.settings?.proTransparent]);
+    const partSettings=JSON.stringify([project.settings?.gap,project.settings?.worktop,project.settings?.cutouts,project.settings?.kitchenStyle||'handles',project.settings?.proTransparent,project.settings?.carcassThickness]);
     const rebuildAll=this.materialToken!==materialToken || this.partSettings!==partSettings;
     if(this.materialToken!==materialToken) {
       this.stockCatalog=effectiveCatalog(materials,project.materials);

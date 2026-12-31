@@ -1,3 +1,4 @@
+import {withCarcassThickness} from './projectCarcass.js';
 import { defaultSettings, effectiveCatalog, materials, hardwareCatalog } from './catalog.js';
 import { partsForModule } from './parametricEngine.js';
 import { drillModule } from './drillingEngine.js';
@@ -29,7 +30,8 @@ export function analyze(project,offcuts=[]) {
   const stock=effectiveCatalog(materials,project.materials,settings.materialPrices);
   const fixtures=effectiveCatalog(hardwareCatalog,project.hardwareCatalog,settings.hardwarePrices);
   const each=[], holes=[], quantities=new Map(), moduleHardware={};
-  for(const m of modules) {
+  for(const module of modules) {
+    const m=withCarcassThickness(module,settings);
     const useDowels=m.personalTemplateSettings?.useDowels??settings.useDowels;
     const panels=partsForModule(m,project,stock), drills=drillModule(m,panels,settings).filter(hole=>useDowels!==false||hole.type!=='dowel');
     const bill=hardwareForModule(m,panels,drills);

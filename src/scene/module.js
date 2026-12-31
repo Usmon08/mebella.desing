@@ -1,3 +1,4 @@
+import {withCarcassThickness} from '../core/projectCarcass.js';
 import * as T from './vendor/three.module.min.js';
 import { isAppliance, partsForModule } from '../core/parametricEngine.js';
 import { box, rod, unitBox, v3 } from './surfaces.js';
@@ -133,6 +134,7 @@ export function applyMotion(f) {
 }
 
 export function buildModule(mod,project,surfaces,finalRuns=null) {
+  mod=withCarcassThickness(mod,project.settings);
   const root=new T.Group();
   root.userData.moduleId=mod.id;
   if(mod.tvSpec){

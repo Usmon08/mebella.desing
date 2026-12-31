@@ -33,6 +33,7 @@ export type EdgeBand = Partial<Record<EdgeSide,boolean|number>>;
 export interface Part {
   id:string;code:string;moduleId:string;moduleName:string;role:string;name:string;material:string;
   x:number;y:number;z:number;sx:number;sy:number;sz:number;w:number;h:number;t:number;
+  projectCarcassThickness?:16|18;
   plane:'xy'|'xz'|'zy';grain:boolean;grainAxis:'x'|'y';edgeM:number;edges:EdgeBand;edgeThickness:number;
   outline?:Point[];outlineEdgeKeys?:EdgeSide[];cutouts?:{kind:string;x:number;y:number;w:number;h:number}[]; memberIds?:string[];
   doorIndex?:number;drawerIndex?:number;hingeSide?:'left'|'right'|'slide'|'top';legacyName?:string;
@@ -65,6 +66,7 @@ export interface StraightWorktop {
 }
 export interface LWorktop {lenA:number;lenB:number;depA:number;depB:number;thick:number;jointMode:'miter_45'|'straight_90'}
 export interface Settings {
+  carcassThickness?:16|18;
   lowerCabinetRailDepths?:{frontRailDepth:number;rearRailDepth:number};
   lowerCabinetPreset?:{name:string;d:number;rearWallGap:number;frontRailDepth:number;rearRailDepth:number;
     bottomJoint:'under'|'between';facadeStyle:'handles'|'gola'|'facadeless'};
