@@ -1,3 +1,4 @@
+import {wardrobeInterior,wardrobeShelfFraction,wardrobeDrawerHeight} from './wardrobeCollection.js';
 import {isLCorner,cornerProfile} from './cornerGeometry.js';
 import {roundedOutline} from './tvUnits.js';
 import {hasUpperCabinetJoint} from './upperCabinet.js';
@@ -323,7 +324,8 @@ function buildPanels(m,project,stock) {
   const ovenH = (m.hasOven || m.kind==='oven') ? Math.min(600, builtUnder ? Math.max(0,ch-3*t) : ch*.7) : 0;
   const microH = m.hasMicrowave ? Math.min(390,ch*.24) : 0;
   const freeH = ch - ovenH - microH;
-  const drawerZone = drawers ? (doors || ovenH ? Math.min(freeH*.48,drawers*225) : ch) : 0;
+  const wardrobe = wardrobeInterior(m);
+  const drawerZone = !drawers ? 0 : wardrobe ? wardrobeDrawerHeight(drawers,freeH) : (doors || ovenH ? Math.min(freeH*.48,drawers*225) : ch);
   const ovenBase = builtUnder ? h-t-ovenH : leg + drawerZone + (ovenH && doors ? freeH*.22 : t);
   if (ovenH) {
     panel('shelf','Pech tagligi','xz',t,ovenBase-t,bt,insideW,t,depth-bt,body,'t',{fixed:true,applianceHeight:ovenH,microwaveHeight:microH});
@@ -336,9 +338,11 @@ function buildPanels(m,project,stock) {
     const x = t + bay*(bayW+t);
     if (bay) panel('partition','Tik ajratgich','zy',x-t,leg+t,bt,t,ch-2*t,depth-bt,body,'r');
     for (let i=1;i<=shelves;i++) {
-      const y = shelfBottom + (h-shelfBottom)*i/(shelves+1)-t/2;
+      const fraction = wardrobe ? wardrobeShelfFraction(wardrobe,i,shelves) : i/(shelves+1);
+      const y = shelfBottom + (h-shelfBottom)*fraction-t/2;
+      const inset = wardrobe ? Math.min(wardrobe.recess,(depth-bt)*.45) : Math.min(18,depth*.06);
       if (isL) makeL('shelf','Burchak tokchasi '+i,y);
-      else panel('shelf','Tokcha '+i,'xz',x,y,bt,bayW,t,depth-bt-Math.min(18,depth*.06),body,'t');
+      else panel('shelf','Tokcha '+i,'xz',x,y,bt,bayW,t,depth-bt-inset,body,'t');
     }
   }
   const doorPanel = (i,left,y,width,height,side) => {

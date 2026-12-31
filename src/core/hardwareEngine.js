@@ -1,3 +1,4 @@
+import {wardrobeInterior,wardrobeRodFractions,wardrobeRodSpans} from './wardrobeCollection.js';
 import { golaRuns } from './kitchenStyle.js';
 import { isAppliance } from './parametricEngine.js';
 
@@ -27,7 +28,13 @@ export function hardwareForModule(m,parts,holes) {
     add('dowel',holes.filter(v=>v.type==='dowel' && v.face.includes('yuza')).length);
     if(m.category==='Yuqori modul' || m.category==='Antresol') add('hanger',m.w>1100?3:2);
     if(m.templateId==='mod20') add('dryer',1);
-    if(m.kind==='wardrobe') add('rod',Math.max(0,(m.w-2*(m.thickness || 16))/1000));
+    if(m.kind==='wardrobe'){
+      const interior=wardrobeInterior(m);
+      const length=interior
+        ? wardrobeRodFractions(interior).length*wardrobeRodSpans(m).reduce((sum,span)=>sum+span.width,0)
+        : Math.max(0,m.w-2*(m.thickness || 16));
+      add('rod',length/1000);
+    }
     if(m.hasOven || m.kind==='oven') add('appliance_builtInOven',1);
   }
   for(const [id,qty] of Object.entries(m.extraHardware || {})) add(id,Number(qty));

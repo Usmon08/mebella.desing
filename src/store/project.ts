@@ -1,3 +1,4 @@
+import {wardrobeSetByName} from '../core/wardrobeCollection.js'
 import {assemblyTemplate,normalizeManualParts,normalizeDetailDimensions,normalizeDetailMaterials} from '../core/manualAssembly.js';
 import {storageKey as accountStorageKey,account,cloud} from '../../web/cloud'
 import {loadAccountDocument,saveAccountDocument,type AccountDocument} from '../../web/accountDocuments'
@@ -70,6 +71,16 @@ export function createProjectModule(def:any,project:any){
 }
 function stock(id:string){const d=catalog.find((d:any)=>d.id===id);if(!d)throw Error('Andoza topilmadi: '+id);return createModule(d)}
 export function example(name='Oshxona loyihasi'){
+  const wardrobe=wardrobeSetByName(name)
+  if(wardrobe){
+    let x=0
+    const modules=wardrobe.modules.map(def=>{
+      const module={...createModule(def),x}
+      x+=module.w
+      return module
+    })
+    return makeProject(name,modules)
+  }
   const reference=referenceKitchen(name)
   if(reference)return {...reference,settings:{...reference.settings,algorithm:'panelSaw'}}
   const layouts:Record<string,[string,number,number][]> = {

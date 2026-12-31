@@ -1,3 +1,4 @@
+import {wardrobeInterior,wardrobeRodFractions,wardrobeRodSpans} from '../core/wardrobeCollection.js';
 import * as T from './vendor/three.module.min.js';
 import { box, rod, v3 } from './surfaces.js';
 import { golaRuns } from '../core/kitchenStyle.js';
@@ -102,7 +103,17 @@ export function installedFittings(root,mod,parts,m){
   }
   const t=mod.thickness||16;
   const {w,h,d}=mod;
-  if(hasFitting(mod,'rod',mod.kind==='wardrobe')){
+  const interior=wardrobeInterior(mod);
+  if(interior && mod.kind==='wardrobe' && hasFitting(mod,'rod',true)){
+    const z=d*.49;
+    for(const fraction of wardrobeRodFractions(interior)){
+      const y=t+(h-2*t)*fraction;
+      for(const span of wardrobeRodSpans(mod)){
+        rod(root,m.rim,v3(span.x,y,z),v3(span.x+span.width,y,z),13);
+        for(const x of [span.x,span.x+span.width-7]) rod(root,m.steel,v3(x,y,z),v3(x+7,y,z),22);
+      }
+    }
+  }else if(hasFitting(mod,'rod',mod.kind==='wardrobe')){
     const sorted=parts.filter(p=>p.role==='shelf').map(p=>p.y).concat([mod.leg||0,h-t]).sort((a,b)=>a-b);
     let tallest=0,closest=h-t;
     for(let i=1;i<sorted.length;i++)if(sorted[i]-sorted[i-1]>tallest){tallest=sorted[i]-sorted[i-1];closest=sorted[i];}

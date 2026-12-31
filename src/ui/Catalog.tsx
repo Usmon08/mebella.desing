@@ -1,3 +1,4 @@
+import {wardrobeCollection,wardrobeSetByModule,wardrobeInterior,wardrobeShelfFraction,wardrobeRodFractions,wardrobeDrawerHeight} from '../core/wardrobeCollection.js'
 import React from 'react'
 import {partsForModule} from '../core/parametricEngine.js'
 import {materials} from '../core/catalog.js'
@@ -59,6 +60,25 @@ function TvPreview({module}:{module:any}){
  {module.tvSpec.components.filter(c=>c.type==='screen').map((c,i)=><rect key={i} x={c.x} y={module.h-c.y-c.h} width={c.w} height={c.h} fill="#17191a"/>)}</g></svg>
 }
 
+function CollectionPreview({module}:{module:ModuleTemplate}){
+  const interior=wardrobeInterior(module)
+  if(!interior)return null
+  const x=84,y=11,w=72,h=128
+  const drawerH=wardrobeDrawerHeight(module.drawers,module.h)/module.h*h
+  return <svg className="library-structure" viewBox="0 0 240 150" aria-hidden="true">
+    <rect x={x} y={y} width={w} height={h} fill="#eee9df" stroke="#765f4e" strokeWidth="2"/>
+    {Array.from({length:module.shelves},(_,i)=>{
+      const sy=y+h-drawerH-(h-drawerH)*wardrobeShelfFraction(interior,i+1,module.shelves)
+      return <line key={i} x1={x+3} x2={x+w-3} y1={sy} y2={sy} stroke="#8c694a" strokeWidth="2"/>
+    })}
+    {Array.from({length:module.drawers},(_,i)=>{
+      const step=drawerH/module.drawers
+      return <rect key={i} x={x+3} y={y+h-step*(i+1)} width={w-6} height={step-1} fill="#d5b899" stroke="#765f4e"/>
+    })}
+    {wardrobeRodFractions(interior).map(f=><line key={f} x1={x+5} x2={x+w-5} y1={y+h*(1-f)} y2={y+h*(1-f)} stroke="#596273" strokeWidth="3"/>)}
+  </svg>
+}
+
 function StructurePreview({module}:{module:ModuleTemplate}){
   const bays=module.layoutSpec?.bays||[{width:module.w,shelves:module.shelves,drawers:module.drawers,doors:module.doors,rod:isWardrobeSection(module)&&module.kind==='wardrobe'}]
   const scale=Math.min(214/module.w,124/module.h),width=module.w*scale,height=module.h*scale,x0=(240-width)/2,y0=(150-height)/2
@@ -82,16 +102,17 @@ function StructurePreview({module}:{module:ModuleTemplate}){
 
 function ModuleCard({module,selected,onAdd}: {module:ModuleTemplate;selected:boolean;onAdd:()=>void}) {
   const dimensions = [module.w,module.h,module.d].join(' × ') + ' mm'
-  const thumb = thumbnailId(module)
+  const set = wardrobeSetByModule(module.id)
+  const thumb = set ? undefined : thumbnailId(module)
   return <button type="button" className={'library-module-card'+(selected?' is-selected':'')}
     title={module.name+' · '+dimensions+' · Loyihaga qo‘shish'} onClick={onAdd}>
     <span className="library-media">
-      {module.tvSpec ? <TvPreview module={module}/> : module.layoutSpec||isWardrobeSection(module)||module.id.startsWith('extra-') ? <StructurePreview module={module}/> : thumb ? <img loading="lazy" decoding="async" src={'./assets/catalog-thumbs/'+thumb+'.webp'} alt=""/> : <Box size={39} strokeWidth={1.25}/>}
+      {set ? <CollectionPreview module={module}/> : module.tvSpec ? <TvPreview module={module}/> : module.layoutSpec||isWardrobeSection(module)||module.id.startsWith('extra-') ? <StructurePreview module={module}/> : thumb ? <img loading="lazy" decoding="async" src={'./assets/catalog-thumbs/'+thumb+'.webp'} alt=""/> : <Box size={39} strokeWidth={1.25}/>}
       <span className="library-add" aria-hidden="true"><Plus size={15}/></span>
     </span>
     <span className="library-card-info">
-      <strong>{module.name}</strong>
-      <span className="library-dimensions">{dimensions}</span>
+      <strong>{set ? module.name.split(' · ')[1] : module.name}</strong>
+      <span className="library-dimensions">{set ? `${module.shelves} tokcha · ${module.drawers} tortma · ${wardrobeRodFractions(wardrobeInterior(module)).length} quvur` : dimensions}</span>
       {module.tvSpec&&<span className="library-dimensions">{module.tvSpec.measured?"Suratdagi asosiy o‘lchamlar":"Surat asosida · taxminiy o‘lchamlar"}</span>}
     </span>
   </button>
@@ -111,17 +132,23 @@ function orderModules(modules: ModuleTemplate[]) {
 
 export function Catalog({project,selected,library,setLibrary,add,preset,custom,hardware,navigate,isFull=false,active=true,addPersonal}: CatalogProps) {
   const {page,category,query} = library
+  const [collectionPage,setCollectionPage] = React.useState(0)
   const term = searchable(query)
   const all = [...catalog,...(project.customCatalog || [])]
   const groups = (term ? categories : [category]).map(title=>({
     title,
     modules:orderModules(all.filter(item=>item.category===title && searchable(item.name+' '+item.category+' '+item.id).includes(term)))
   })).filter(group=>group.modules.length)
+  const matchingWardrobes=new Set(groups.flatMap(group=>group.modules.filter(module=>wardrobeSetByModule(module.id)).map(module=>module.id)))
+  const sets=wardrobeCollection.filter(set=>set.modules.some(module=>matchingWardrobes.has(module.id)))
+  const pageSize=8, lastPage=Math.max(0,Math.ceil(sets.length/pageSize)-1)
+  const currentPage=Math.min(collectionPage,lastPage)
+  const shownSets=sets.slice(currentPage*pageSize,(currentPage+1)*pageSize)
   const fixtures = hardwareCatalog.filter(item=>!isOrderConsumable(item.id)&&searchable(item.name+' '+item.id).includes(term))
   const projects = presets.filter(item=>searchable(item.name).includes(term))
   const count = page==='Modullar' ? groups.reduce((sum,group)=>sum+group.modules.length,0) : page==='Loyihalar' ? projects.length : fixtures.length
   const setPage = (value: LibraryView['page'])=>setLibrary({...library,page:value,query:''})
-  const setQuery = (value: string)=>setLibrary({...library,query:value})
+  const setQuery = (value: string)=>{setCollectionPage(0);setLibrary({...library,query:value})}
   const setCategory = (value: string)=>setLibrary({...library,category:value,query:''})
   const heading = term ? 'Qidiruv natijalari' : page==='Modullar' ? category : page==='Loyihalar' ? 'Namunaviy loyihalar' : 'Furnitura'
   const size = page==='Modullar' ? 'modul' : page==='Loyihalar' ? 'loyiha' : 'tur'
@@ -161,10 +188,20 @@ export function Catalog({project,selected,library,setLibrary,add,preset,custom,h
       <div className="library-content" key={page+'|'+category}>
         {page==='Andozalar'&&active&&<PersonalTemplates project={project} selected={selected} query={query} onAdd={addPersonal}/>}
         {page!=='Andozalar'&&<div className="library-results"><h3>{heading}</h3><small>{count} {size}</small></div>}
-        {page==='Modullar' && groups.map(group=><section className="library-group" key={group.title}>
+        {page==='Modullar' && shownSets.map(set=><section className="library-group" key={set.number}>
+          <div className="library-results"><h3>{set.name}</h3><button type="button" className="library-icon" title="To‘rt modulni bir loyihada ochish" aria-label={set.name+' · to‘rt modulni ochish'} onClick={()=>preset(set.name)}><ArrowRight size={15}/></button></div>
+          <p className="library-dimensions">4 × 600 mm · Tokcha oldi: {set.recess} mm</p>
+          <div className="library-grid">{set.modules.filter(item=>matchingWardrobes.has(item.id)).map(item=><ModuleCard key={item.id} module={item} selected={selected?.templateId===item.id} onAdd={()=>add(item)}/>)}</div>
+        </section>)}
+        {page==='Modullar' && lastPage>0 && <div className="library-results" aria-label="Shkaf andozalari sahifalari">
+          <button type="button" className="library-icon" aria-label="Oldingi shkaf andozalari" disabled={currentPage===0} onClick={()=>setCollectionPage(currentPage-1)}><ArrowLeft size={15}/></button>
+          <small>{currentPage+1} / {lastPage+1}</small>
+          <button type="button" className="library-icon" aria-label="Keyingi shkaf andozalari" disabled={currentPage===lastPage} onClick={()=>setCollectionPage(currentPage+1)}><ArrowRight size={15}/></button>
+        </div>}
+        {page==='Modullar' && groups.filter(group=>group.modules.some(item=>!wardrobeSetByModule(item.id))).map(group=><section className="library-group" key={group.title}>
           {term && <h4>{group.title}</h4>}
           <div className="library-grid">
-            {group.modules.map(item=><ModuleCard key={item.id} module={item} selected={selected?.templateId===item.id} onAdd={()=>add(item)}/>)}
+            {group.modules.filter(item=>!wardrobeSetByModule(item.id)).map(item=><ModuleCard key={item.id} module={item} selected={selected?.templateId===item.id} onAdd={()=>add(item)}/>)}
           </div>
         </section>)}
         {page==='Loyihalar' && <div className="library-preset-grid">
