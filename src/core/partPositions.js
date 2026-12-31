@@ -1,10 +1,9 @@
+import {relativeDetailKey} from './manualAssembly.js';
 export const partAxes = ['x','y','z'];
 export const PART_MOVEMENT_LIMIT = 50000;
 
 export function partKey(module, partId) {
-  const prefix = module.id+'/';
-  const key = partId.startsWith(prefix) ? partId.slice(prefix.length) : '';
-  return /^[a-zA-Z]+[0-9]+$/.test(key) ? key : null;
+  return relativeDetailKey(module,partId);
 }
 
 function clampPosition(value) {

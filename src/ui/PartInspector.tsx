@@ -4,6 +4,7 @@ import type {EdgeSide,Module,Part} from '../core/types'
 import {partAxes,partOffset,PART_MOVEMENT_LIMIT} from '../core/partPositions.js'
 import {edgeCodes,edgeSegments,edgeThicknessAt,partEdgeBands} from '../core/edgebandEngine.js'
 import {Field} from './Panels'
+import {detailDimensions,DETAIL_MIN,DETAIL_MAX} from '../core/manualAssembly.js'
 
 type Axis='x'|'y'|'z'
 type PartMove=Partial<Record<Axis,number>>
@@ -20,7 +21,13 @@ interface PartInspectorProps {
   exploded:boolean
   setExploded:(value:boolean)=>void
   select:(id:string)=>void
-  move:(delta:PartMove|null)=>void
+  move:(delta:PartMove|null)=>any
+  resize:(delta:Partial<Record<'sx'|'sy'|'sz',number>>|null)=>any
+  append:(plane:'xy'|'xz'|'zy')=>any
+  removeManual:()=>any
+  startVoice:()=>void
+  materials:{id:string;name:string;thickness:number}[]
+  changeMaterial:(id:string)=>any
   changeEdges:(patch:EdgeChanges)=>void
   close:()=>void
 }
@@ -49,7 +56,7 @@ function PartEdges({module,part,changeEdges}:Pick<PartInspectorProps,'module'|'c
   </div>
 }
 
-export function PartInspector({module,parts,part,exploded,setExploded,select,move,changeEdges,close}:PartInspectorProps) {
+export function PartInspector({module,parts,part,exploded,setExploded,select,move,resize,append,removeManual,startVoice,materials,changeMaterial,changeEdges,close}:PartInspectorProps) {
   const offset=part ? partOffset(module,part.id) : null
   const moved=offset && partAxes.some(axis=>offset[axis]!==0)
   return <aside className="inspect pane part-inspector">
@@ -62,6 +69,15 @@ export function PartInspector({module,parts,part,exploded,setExploded,select,mov
           Ajratilgan ko‘rinish
         </label>
       </div>
+      <div className="property-set">
+        <h3>Modulga detal qo‘shish</h3>
+        <div className="detail-add-controls">
+          <button className="outline" type="button" onClick={()=>append('xy')}>Tik</button>
+          <button className="outline" type="button" onClick={()=>append('xz')}>Yotiq</button>
+          <button className="outline" type="button" onClick={()=>append('zy')}>Yon</button>
+        </div>
+        <button type="button" className="outline part-reset" onClick={startVoice}>🎙 Ovozli boshqaruv</button>
+      </div>
       {part ? <>
         <div className="property-set">
           <label className="part-choice">Detal
@@ -70,6 +86,14 @@ export function PartInspector({module,parts,part,exploded,setExploded,select,mov
             </select>
           </label>
           <small className="part-measure">{part.w} × {part.h} × {part.t} mm</small>
+        </div>
+        <div className="property-set" key={part.id+'-sizes'} aria-label="Detal o‘lchamlari">
+          <h3>Erkin o‘lchamlar</h3>
+          {([['sx','Eni (X)'],['sy','Bo‘yi (Y)'],['sz','Chuqurligi (Z)']] as const).map(([axis,label])=><Field key={axis} label={label} value={part[axis]} min={DETAIL_MIN} max={DETAIL_MAX} step={.01} onCommit={(value:number)=>resize({[axis]:value})}/>)}
+          <label className="part-choice">Detal materiali<select aria-label="Detal materiali" value={part.material} onChange={e=>changeMaterial(e.target.value)}>{materials.map(mat=><option key={mat.id} value={mat.id}>{mat.name} · {mat.thickness} mm</option>)}</select></label>
+          <small>Kesim: {part.w} × {part.h} × {part.t} mm. Boshqa detallar o‘zgarmaydi.</small>
+          <button type="button" className="outline part-reset" disabled={!Object.keys(detailDimensions(module,part.id)).length} onClick={()=>resize(null)}><RotateCcw size={14}/>Andoza o‘lchamlariga qaytish</button>
+          {part.manualAssembly&&<button type="button" className="outline part-reset" onClick={removeManual}>Qo‘shilgan detalni olib tashlash</button>}
         </div>
         <PartEdges module={module} part={part} changeEdges={changeEdges}/>
         <div className="property-set" key={part.id}>

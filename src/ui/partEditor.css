@@ -27,3 +27,13 @@
 }
 .toolbar .add-panel-btn span {display: inline}
 .toolbar .add-panel-btn:hover {background: #342c22}
+
+.detail-add-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.detail-add-controls button{min-height:38px;padding:6px;font-size:12px}
+.part-inspector .property-set small{display:block;line-height:1.4;color:var(--muted,#69727a);margin-top:5px}
+.voice-workshop{max-width:460px}
+.voice-workshop .voice-controls{display:grid;gap:12px;margin:18px 0}
+.voice-workshop .voice-controls button{min-height:48px}
+.voice-workshop .voice-readout{min-height:54px;white-space:pre-wrap;overflow-wrap:anywhere}
+.voice-workshop ul{padding-left:20px;line-height:1.65}
+.voice-workshop .voice-target{font-weight:600}

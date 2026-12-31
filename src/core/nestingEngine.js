@@ -45,6 +45,7 @@ function nestOnce(parts,stock,settings,offcuts,compare) {
   for(const p of [...parts].sort(compare)) {
     const mat=stock.get(p.material);
     if (!mat) {unplaced.push({...p,reason:'Material katalogda yo‘q'});continue;}
+    if((p.manualDimensions||p.manualAssembly||p.manualMaterial)&&Math.abs((Number(mat.thickness)||p.t)-p.t)>.01){unplaced.push({...p,reason:'Detal qalinligiga mos katalog materiali tanlanmagan'});continue;}
     let {w,h}=sheetSize(mat,settings);
     if(![w,h,p.w,p.h,p.t].every(v=>Number.isFinite(v)&&v>0)) {unplaced.push({...p,reason:'List yoki detal o‘lchami noto‘g‘ri'});continue;}
     // Virtual kerf on far edges allows exact-fit panels without an imaginary final saw pass.

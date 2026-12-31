@@ -126,6 +126,7 @@ function once(parts,stock,settings,offcuts,compare,strategy,axisPref,size){
   const mat=stock.get(p.material),priced=p.role==='worktop'||p.role==='glass';
   const dims=mat?size(mat,settings):{},w=dims.w,h=dims.h;
   if(!mat||![w,h,p.w,p.h,p.t].every(v=>Number.isFinite(v)&&v>0)){unplaced.push({...p,reason:'Material yoki o‘lcham noto‘g‘ri'});continue;}
+  if((p.manualDimensions||p.manualAssembly||p.manualMaterial)&&Math.abs((Number(mat.thickness)||p.t)-p.t)>.01){unplaced.push({...p,reason:'Detal qalinligiga mos katalog materiali tanlanmagan'});continue;}
   const groupKey=JSON.stringify([p.material,p.t,w,h,priced]);let group=groups.get(groupKey);
   if(!group){group=[];groups.set(groupKey,group)}
   let winner=null;

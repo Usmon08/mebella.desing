@@ -14,6 +14,10 @@ export interface Module extends ModuleTemplate {
   bottomJoint?:'under'|'between'; facadeStyle?:'handles'|'gola'|'facadeless';
   hardwareOverride?:{id:string;qty:number}[]; extraHardware?:Record<string,number>;
   personalTemplateSettings?:{hingePattern?:string|null;useDowels?:boolean;worktop?:StraightWorktop};
+  partMaterials?:Record<string,string>;
+  partDimensions?:Record<string,Partial<Record<'sx'|'sy'|'sz',number>>>;
+  manualParts?:{key:string;name:string;plane:'xy'|'xz'|'zy';material:string;x:number;y:number;z:number;sx:number;sy:number;sz:number}[];
+  manualPartSequence?:number;
   partOffsets?:Record<string,{x:number;y:number;z:number}>;
   partEdgeBands?:Record<string,Partial<Record<EdgeSide,number>>>;
   overrides?:{key?:string;partId?:string;removed?:boolean;w?:number;h?:number;material?:string;edge?:number}[];
@@ -33,6 +37,7 @@ export interface Part {
   outline?:Point[];outlineEdgeKeys?:EdgeSide[];cutouts?:{kind:string;x:number;y:number;w:number;h:number}[]; memberIds?:string[];
   doorIndex?:number;drawerIndex?:number;hingeSide?:'left'|'right'|'slide'|'top';legacyName?:string;
   cabinetRail?:{key:'frontRailDepth'|'rearRailDepth';depth:number;min:number;max:number};
+  manualDimensions?:boolean;manualAssembly?:boolean;manualMaterial?:boolean;manualPosition?:boolean;
   fixed?:boolean;applianceHeight?:number;microwaveHeight?:number;
 }
 export interface DrillHole {

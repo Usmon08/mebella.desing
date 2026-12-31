@@ -1,3 +1,4 @@
+import {assemblyTemplate,normalizeManualParts,normalizeDetailDimensions,normalizeDetailMaterials} from '../core/manualAssembly.js';
 import {storageKey as accountStorageKey,account,cloud} from '../../web/cloud'
 import {loadAccountDocument,saveAccountDocument,type AccountDocument} from '../../web/accountDocuments'
 import {catalog,categories,materials,createModule,defaultSettings,blankPanelTemplate} from '../core/index.js'
@@ -106,7 +107,7 @@ export function parseProject(text:string){
   if(v.room)p.room=normalizeRoom(lowerKeys(v.room))
   if(p.settings.room)p.settings.room=normalizeRoom(lowerKeys(p.settings.room))
   p.settings.obstacles=(Array.isArray(p.settings.obstacles)?p.settings.obstacles:[]).slice(0,100).filter((o:any)=>o&&((['A','B','C','D'].includes(o.wall)&&['offset','width','y','h','depth'].every(k=>Number.isFinite(o[k])&&o[k]>=0&&o[k]<=100000)&&o.width>0&&o.h>0&&o.depth>0)||['x','y','z','w','h','d'].every((k,i)=>Number.isFinite(o[k])&&Math.abs(o[k])<=100000&&(i<3||o[k]>0)))).map((o:any)=>({...o,id:String(o.id||uuid()),name:String(o.name||'To‘siq').slice(0,80)}))
-  const seen=new Set<string>(),all=[...catalog,blankPanelTemplate,...p.customCatalog]
+  const seen=new Set<string>(),all=[...catalog,blankPanelTemplate,assemblyTemplate,...p.customCatalog]
   let nextX=0
   p.modules=v.modules.map((record:any,i:number)=>{
     const r=lowerKeys(record),kind=r.kind||inferred(String(r.type||r.name||'')), key=r.templateId||r.defId
@@ -114,7 +115,7 @@ export function parseProject(text:string){
     const m:any={...base,...r,templateId:key||def.id,kind:r.kind||def.kind,category:r.category||def.category}
     m.id=typeof r.id==='string'&&r.id.length>0&&!seen.has(r.id)?r.id:uuid();seen.add(m.id)
     m.name=String(m.name||'Modul '+(i+1)).slice(0,160)
-    for(const k of ['w','h','d'])m[k]=number(m[k],k==='d'&&m.kind==='panel'?3:10,15000,base[k])
+    for(const k of ['w','h','d'])m[k]=number(m[k],m.kind==='custom'?1:k==='d'&&m.kind==='panel'?3:10,15000,base[k])
     m.thickness=number(r.thickness??r.t??base.thickness,3,80,16)
     for(const k of ['shelves','doors','drawers'])m[k]=Math.floor(number(m[k],0,24,base[k]||0))
     // Old catalog sinks were created with both the doors and worktop missing.
@@ -131,6 +132,10 @@ export function parseProject(text:string){
     if(Array.isArray(r.hardware)&&!r.hardwareOverride)m.hardwareOverride=r.hardware.map((h:any)=>{const a=lowerKeys(h);return {id:a.id,qty:a.qty??a.count}})
     if(Array.isArray(r.holes))m.holes=r.holes.map(lowerKeys)
     if(Array.isArray(r.overrides))m.overrides=r.overrides.map(lowerKeys)
+    if(r.partDimensions)m.partDimensions=normalizeDetailDimensions(r.partDimensions)
+    if(r.partMaterials)m.partMaterials=normalizeDetailMaterials(r.partMaterials)
+    if(r.manualParts)m.manualParts=normalizeManualParts(r.manualParts)
+    if(m.kind==='custom'&&!m.manualParts?.length)m.manualParts=structuredClone(assemblyTemplate.manualParts)
     return m
   })
   p.settings.lowerCabinetLayout=1

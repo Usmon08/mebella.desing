@@ -10,6 +10,10 @@ import {productionZip} from './views/archive.js'
 import {workshopLabelsDocument} from './views/productionPrint.js'
 import {isLowerCabinet} from './core/lowerCabinet.js'
 import {translatePart} from './core/partPositions.js'
+import {assemblyTemplate} from './core/manualAssembly.js'
+import {detailMutation} from './core/detailMutation.js'
+import {parseWorkshopVoice,thicknessAxis} from './core/voiceWorkshop.js'
+import {VoiceWorkshop} from './ui/VoiceWorkshop'
 import {setPartEdgeBands,edgeSegments,edgeThicknessAt} from './core/edgebandEngine.js'
 import type {EdgeSide} from './core/types'
 import {FurnitureScene} from './scene/index.js'
@@ -28,7 +32,7 @@ import {Room2DPanel} from './ui/Room2DPanel'
 import {readStock,analyzeWithStock} from './core/offcuts.js'
 import {EyeOff,Upload} from 'lucide-react'
 import {AssistantDialog} from './ui/AssistantDialog'
-import {commitAssistantAction} from './core/assistantActions.js'
+import {commitAssistantAction,previewAssistantAction} from './core/assistantActions.js'
 import {instantiatePersonalTemplate} from './core/personalTemplates.js'
 import {UstaRobot,type RobotMood} from './ui/UstaRobot'
 import {PortfolioDialog} from './ui/PortfolioDialog'
@@ -84,6 +88,7 @@ function App(){
  function update(id:string,patch:any,checkedPath=false){
    const before=p.modules.find((v:any)=>v.id===id)
    if(!before)return false
+   if(before.kind==='custom'&&['w','h','d','thickness'].some(k=>k in patch)){toast('Erkin modul o‘lchami detallardan hisoblanadi. Detalni tahrirlang.');return false}
    const issue=placementChangeIssue(before,patch,p.modules,p.room||p.settings?.room,placementStocks(),checkedPath)
    if(issue){toast(issue.message);return false}
    if(['w','h','d','thickness','x','y','z'].some(k=>k in patch))reactRobot('measure')
@@ -121,12 +126,40 @@ function App(){
    })
    toast(lowerCabinets.length+' ta pastki shkafga planka sozlamalari qo‘llandi. O‘lchamlar yangi loyihalar uchun ham eslab qolindi.')
  }
- function updatePart(id:string,partId:string,delta:Partial<Record<'x'|'y'|'z',number>>|null){
-   edit(project=>{
-     const module=project.modules.find((item:any)=>item.id===id)
-     if(module)translatePart(module,partId,delta)
-   })
+ function mutateDetail(id:string,action:any){
+   const original=p.modules.find((v:any)=>v.id===id)
+   if(!original){toast('Avval modul tanlang.');return false}
+   try{
+     const result=detailMutation(original,p,action)
+     if(result.module.kind==='custom'){
+       const issue=placementChangeIssue(original,result.module,p.modules,p.room||p.settings?.room,placementStocks())
+       if(issue)throw Error(issue.message)
+     }else{
+       // Keep the original parametric envelope unchanged; only changed protruding
+       // details are checked outside it. Joints inside a module remain editable.
+       const previous=new Map(result.previous.map((part:any)=>[part.id,part]))
+       for(const part of result.parts){
+         const old:any=previous.get(part.id)
+         if(old&&['x','y','z','sx','sy','sz'].every(k=>old[k]===part[k]))continue
+         if(part.x>=-1&&part.y>=-1&&part.z>=-1&&part.x+part.sx<=original.w+1&&part.y+part.sy<=original.h+1&&part.z+part.sz<=original.d+1)continue
+         const rad=(original.rotation||0)*Math.PI/180
+         const proxy={id:original.id,kind:'panel',name:original.name+' / '+part.name,x:(original.x||0)+part.x*Math.cos(rad)+part.z*Math.sin(rad),y:(original.y||0)+part.y,z:(original.z||0)-part.x*Math.sin(rad)+part.z*Math.cos(rad),w:part.sx,h:part.sy,d:part.sz,rotation:original.rotation||0}
+         const hit=placementIssue(proxy,p.modules,p.room||p.settings?.room,placementStocks())
+         if(hit)throw Error(hit.message)
+       }
+     }
+     edit(project=>{const index=project.modules.findIndex((v:any)=>v.id===id);if(index>=0)project.modules[index]=result.module})
+     if(result.partId)setPartId(result.partId)
+     reactRobot('measure');return true
+   }catch(error:any){toast(error?.message||'Detal o‘zgarmadi.');return false}
  }
+ function updatePart(id:string,partId:string,delta:Partial<Record<'x'|'y'|'z',number>>|null){
+   return mutateDetail(id,{kind:'move',partId,delta})
+ }
+ function resizeDetail(patch:any){return m&&selectedPart?mutateDetail(m.id,{kind:'resize',partId:selectedPart.id,patch}):false}
+ function addDetail(plane:string){return m?mutateDetail(m.id,{kind:'append',plane}):false}
+ function changeDetailMaterial(material:string){return m&&selectedPart&&a.materials.some((v:any)=>v.id===material)?mutateDetail(m.id,{kind:'material',partId:selectedPart.id,material}):false}
+ function removeDetail(){return m&&selectedPart?mutateDetail(m.id,{kind:'remove',partId:selectedPart.id}):false}
  function changePartEdges(patch:Partial<Record<EdgeSide,number>>|null){
    if(!m||!selectedPart)return
    edit(project=>{
@@ -141,7 +174,7 @@ function App(){
  function switchMode(k:string){Mode(k);Menu('');MobileMenu('');PhonePanel('scene')}
  function newTab(pr:any,dirty=true,token:any=null){const newS={...session(pr,dirty),token};Tabs(ss=>[...ss,newS]);I(tabs.length);switchMode('design')}
  function add(def:any){
-   if(p.modules.length>=500){toast('Bir loyihada 500 tagacha modul bo‘ladi.');return}
+   if(p.modules.length>=500){toast('Bir loyihada 500 tagacha modul bo‘ladi.');return false}
    const v=createProjectModule(def,p)
    Object.assign(v,nextPosition(p.modules,v))
    if(v.kind==='panel'){
@@ -149,11 +182,12 @@ function App(){
      pendingPanelFocus.current=v.id
      Tool('select')
    }
-   if(!placeNew(v))return
+   if(!placeNew(v))return false
    if(window.matchMedia('(max-width:820px)').matches){pendingPanelFocus.current=v.id;Tool('select')}
    mapTab(s=>({...editSession(s,p=>p.modules.push(v)),selected:v.id}))
    switchMode('design')
-   reactRobot('cabinet');toast(v.name+' qo‘shildi')
+   if(v.kind==='custom'){Tool('parts');setPartId(v.id+'/manual1');if(isMobile)PhonePanel('properties')}
+   reactRobot('cabinet');toast(v.name+' qo‘shildi');return true
  }
  function addPersonal(entry:any){
    try{const result=instantiatePersonalTemplate(entry,p,nextPosition)
@@ -167,6 +201,49 @@ function App(){
      mapTab(s=>({...editSession(s,project=>{project.modules=result.modules}),selected:result.selectedId}))
      pendingPanelFocus.current=result.selectedId;Tool('select');switchMode('design');D('');reactRobot('ready');toast(result.label);return true
    }catch(error:any){toast(error?.message||'Amal bajarilmadi.');return false}
+ }
+ function executeVoice(text:string){
+   const action:any=parseWorkshopVoice(text)
+   if(action.kind==='undo'||action.kind==='redo'){
+     const forward=action.kind==='redo';if(!(forward?active.future:active.past).length)throw Error('Qaytariladigan amal yo‘q.')
+     mapTab(s=>history(s,forward));return forward?'Amal takrorlandi.':'Oxirgi amal qaytarildi.'
+   }
+   if(action.kind==='assembly'){if(!add(assemblyTemplate))throw Error('Yangi modulga joy topilmadi.');return 'Erkin modul yaratildi.'}
+   if(action.kind==='selectPart'){
+     if(!m)throw Error('Avval modulni tanlang.')
+     const parts=partsForModule(m,p);const item=parts[action.index-1]
+     if(!item)throw Error('Bunday tartib raqamli detal yo‘q.')
+     openPartEditor(m.id,item.id);return item.name+' tanlandi.'
+   }
+   if(action.kind==='append'){if(!m)throw Error('Avval modulni tanlang.');if(!addDetail(action.plane))throw Error('Detal qo‘shilmadi. Joylashuvni tekshiring.');Tool('parts');if(isMobile)PhonePanel('properties');return 'Detal qo‘shildi.'}
+   if(action.kind==='resize'){
+     if(!m)throw Error('Avval modulni tanlang.')
+     if(action.explicitPart||partMode||m.kind==='custom'){
+       const parts=partsForModule(m,p),part=parts.find((q:any)=>q.id===partId)||(partMode?parts[0]:null)
+       if(!part)throw Error('Avval detalni tanlang. Masalan: “detal 1 ni tanla”.')
+       const axis=action.axis==='thickness'?thicknessAxis(part):action.axis
+       const value=action.relative?part[axis]+action.relative*action.value:action.value
+       if(!mutateDetail(m.id,{kind:'resize',partId:part.id,patch:{[axis]:value}}))throw Error('O‘lcham o‘zgarmadi. Joylashuvni tekshiring.')
+       Tool('parts');if(isMobile)PhonePanel('properties');return part.name+' — '+value+' mm.'
+     }
+     const axis=({sx:'w',sy:'h',sz:'d',thickness:'thickness'} as any)[action.axis]
+     const value=action.relative?m[axis]+action.relative*action.value:action.value
+     if(!Number.isFinite(value)||value<1||value>15000||!update(m.id,{[axis]:value}))throw Error('Modul o‘lchami o‘zgarmadi.')
+     return m.name+' — '+value+' mm.'
+   }
+   if(action.kind==='movePart'){
+     const part=m&&partsForModule(m,p).find((q:any)=>q.id===partId)
+     if(!part)throw Error('Avval kerakli detalni tanlang.')
+     const delta=action.relative?action.value:action.value-part[action.axis]
+     if(!mutateDetail(m.id,{kind:'move',partId:part.id,delta:{[action.axis]:delta}}))throw Error('Detal siljitilmadi.')
+     return part.name+' siljitildi.'
+   }
+   const command=action.kind==='catalog'?action.width+' mm '+action.name+" qo'sh":action.command
+   const preview=previewAssistantAction(command,p,m?.id,createProjectModule,nextPosition)
+   if(preview.error)throw Error(preview.error)
+   const result=commitAssistantAction(preview,p,m?.id,createProjectModule,nextPosition)
+   mapTab(s=>({...editSession(s,project=>{project.modules=result.modules}),selected:result.selectedId}))
+   pendingPanelFocus.current=result.selectedId;Tool('select');switchMode('design');reactRobot('ready');return result.label
  }
  function remove(){if(!m)return;mapTab(s=>{const r=editSession(s,p=>p.modules=p.modules.filter((v:any)=>v.id!==m.id));return {...r,selected:r.project.modules[0]?.id??null}})}
  function duplicate(){if(!m)return;if(p.modules.length>=500){toast('Modul soni chegaraga yetdi.');return}const v={...structuredClone(m),id:uuid(),...nextPosition(p.modules,m)};if(!placeNew(v))return;mapTab(s=>({...editSession(s,p=>p.modules.push(v)),selected:v.id}));toast('Nusxa qo‘shildi')}
@@ -368,7 +445,7 @@ function App(){
   presets:()=>D('presets'),batch:()=>D('batch'),review:()=>D('review'),assembly:()=>D('assembly'),
   wall:()=>D('wall'),releases:()=>D('releases'),remake:()=>D('remake'),
   hardwareStock:()=>D('hardwareStock'),partLabels:()=>D('partLabels'),
-  stockfit:()=>D('stockfit'),usage:()=>D('usage'),market:()=>D('market'),voice:()=>D('voice'),layout:()=>D('layout'),
+  stockfit:()=>D('stockfit'),usage:()=>D('usage'),market:()=>D('market'),voice:()=>D('voice-workshop'),layout:()=>D('layout'),
    inventory:()=>D('stock'),installation:()=>{Tool('select');switchMode('design');Installation(true);PhonePanel('properties')},shareCustomer:()=>D('share'),businessCenter:()=>D('business')
  }
  const menus:any={
@@ -421,7 +498,7 @@ function App(){
   if(cmd){e.preventDefault();actions.current.commands[cmd]()}
  };window.addEventListener('keydown',handler);return ()=>window.removeEventListener('keydown',handler)},[dialog,error])
  const catProps={project:p,selected:m,library,setLibrary,add,addPersonal,preset:(s:string)=>newTab(example(s)),custom:()=>D('custom'),hardware:extra}
- const openAssistant=()=>{MobileMenu('');setAssistantPrompt('');chooseRobot('help');D('assistant')}
+ const openAssistant=()=>{MobileMenu('');setAssistantPrompt('');chooseRobot('help');D('voice-workshop')}
  const robotOnScene=mode==='design'&&!installation&&phonePanel==='scene'&&!partMode
  const mobileScene=()=>{Installation(false);switchMode('design');Tool('select');PhonePanel('scene')}
  const mobilePanel=(kind:'properties'|'materials')=>{const close=mode==='design'&&!installation&&phonePanel===kind;Installation(false);switchMode('design');if(kind==='properties'&&!partMode){Tool('select');reactRobot('measure');}PhonePanel(close?'scene':kind)}
@@ -444,7 +521,7 @@ function App(){
   <button className="v5-production" aria-label="Ishlab chiqarish" aria-expanded={mobileMenu==='production'} onClick={()=>MobileMenu(mobileMenu==='production'?'':'production')}><Factory size={17}/><span>Ishlab <br/>chiqarish</span><ChevronDown size={12}/></button>
  </nav>
  {mobileMenu&&<><button className="v5-menu-scrim" aria-label="Menyuni yopish" onClick={()=>MobileMenu('')}/><section className={'v5-popup '+mobileMenu} aria-label={mobileMenu==='production'?'Ishlab chiqarish menyusi':'Loyiha va asboblar menyusi'}>
- {mobileMenu==='production'?productionEntries.map(([label,cmd,Icon])=><button key={cmd} onClick={()=>{if(cmd==='workshopPro'){MobileMenu('');D('workshopPro')}else mobileAction(cmd)}}><Icon size={18}/>{label}</button>):mobileMenu==='account'?<><h3>Hisob va obuna</h3><p className="v5-account-email">{account?.email||'Hisob'}</p><button onClick={()=>mobileAction('open')}><FolderOpen size={18}/>Bulutdagi loyihalar / hisobdan chiqish</button></>:mobileMenu==='projects'?<><h3>Loyihalar</h3>{tabs.map((tab,idx)=><div className="v5-project-row" key={tab.id}><button onClick={()=>{I(idx);mobileScene()}}>{idx===index&&<Check size={15}/>} {tab.project.name}{changed(tab)?' •':''}</button><button aria-label={tab.project.name+' tabini yopish'} onClick={()=>{MobileMenu('');askClose(tab.id)}}><X size={17}/></button></div>)}<button onClick={()=>mobileAction('open')}><FolderOpen size={18}/>Bulut / faylni ochish</button><button onClick={()=>mobileAction('new')}><Plus size={17}/>Yangi loyiha</button><button onClick={()=>{setLibrary({...library,page:'Loyihalar',query:''});switchMode('catalog')}}><House size={17}/>Namunaviy loyihalar</button></>:<><h3>Asboblar</h3><button onClick={()=>{MobileMenu('account')}}><ReceiptText size={18}/>Hisob va obuna</button><button onClick={()=>{MobileMenu('');D('portfolio')}}><Upload size={18}/>Portfolioga joylash</button><button onClick={()=>{MobileMenu('');if(partMode)exitPartEditor();setFacadesHidden(v=>!v)}}><EyeOff size={17}/>{facadesHidden?'Fasadlarni ko‘rsatish':'Fasadsiz ko‘rish'}</button><button onClick={()=>{MobileMenu('');add(blankPanelTemplate)}}><Plus size={17}/>Detal qo‘shish</button><label className="v5-kitchen">Oshxona turi<select aria-label="Oshxona turi" value={p.settings?.kitchenStyle||'handles'} onChange={e=>{const value=e.target.value;edit(pr=>{pr.settings.kitchenStyle=value});MobileMenu('')}}><option value="handles">Ruchkali</option><option value="gola">Gola profilli</option></select></label>{moreEntries.map(([group,rows]:any)=><details key={group}><summary>{group}</summary>{rows.map(([label,cmd]:any)=><button key={cmd} onClick={()=>mobileAction(cmd)}>{label}</button>)}</details>)}</>}
+ {mobileMenu==='production'?productionEntries.map(([label,cmd,Icon])=><button key={cmd} onClick={()=>{if(cmd==='workshopPro'){MobileMenu('');D('workshopPro')}else mobileAction(cmd)}}><Icon size={18}/>{label}</button>):mobileMenu==='account'?<><h3>Hisob va obuna</h3><p className="v5-account-email">{account?.email||'Hisob'}</p><button onClick={()=>mobileAction('open')}><FolderOpen size={18}/>Bulutdagi loyihalar / hisobdan chiqish</button></>:mobileMenu==='projects'?<><h3>Loyihalar</h3>{tabs.map((tab,idx)=><div className="v5-project-row" key={tab.id}><button onClick={()=>{I(idx);mobileScene()}}>{idx===index&&<Check size={15}/>} {tab.project.name}{changed(tab)?' •':''}</button><button aria-label={tab.project.name+' tabini yopish'} onClick={()=>{MobileMenu('');askClose(tab.id)}}><X size={17}/></button></div>)}<button onClick={()=>mobileAction('open')}><FolderOpen size={18}/>Bulut / faylni ochish</button><button onClick={()=>mobileAction('new')}><Plus size={17}/>Yangi loyiha</button><button onClick={()=>{setLibrary({...library,page:'Loyihalar',query:''});switchMode('catalog')}}><House size={17}/>Namunaviy loyihalar</button></>:<><h3>Asboblar</h3><button onClick={()=>{MobileMenu('account')}}><ReceiptText size={18}/>Hisob va obuna</button><button onClick={()=>{MobileMenu('');D('portfolio')}}><Upload size={18}/>Portfolioga joylash</button><button onClick={()=>{MobileMenu('');if(partMode)exitPartEditor();setFacadesHidden(v=>!v)}}><EyeOff size={17}/>{facadesHidden?'Fasadlarni ko‘rsatish':'Fasadsiz ko‘rish'}</button><button onClick={()=>{MobileMenu('');add(blankPanelTemplate)}}><Plus size={17}/>Detal qo‘shish</button><button onClick={()=>{MobileMenu('');add(assemblyTemplate)}}><Layers3 size={18}/>Erkin modul yaratish</button><label className="v5-kitchen">Oshxona turi<select aria-label="Oshxona turi" value={p.settings?.kitchenStyle||'handles'} onChange={e=>{const value=e.target.value;edit(pr=>{pr.settings.kitchenStyle=value});MobileMenu('')}}><option value="handles">Ruchkali</option><option value="gola">Gola profilli</option></select></label>{moreEntries.map(([group,rows]:any)=><details key={group}><summary>{group}</summary>{rows.map(([label,cmd]:any)=><button key={cmd} onClick={()=>mobileAction(cmd)}>{label}</button>)}</details>)}</>}
  </section></>}
  {isMobile&&<div className="v5-mobile-account" hidden={mobileMenu!=='account'}><AccessClock/></div>}
 
@@ -474,6 +551,7 @@ function App(){
      setFacadesHidden(hidden=>!hidden)
    }}><span>Fasadsiz</span></IconBtn>
    <IconBtn icon={Plus} label="Detal qo‘shish" className="icon-btn add-panel-btn" onClick={()=>add(blankPanelTemplate)}><span>Detal qo‘shish</span></IconBtn>
+   <IconBtn icon={Layers3} label="Erkin modul yaratish" onClick={()=>add(assemblyTemplate)}><span>Erkin modul</span></IconBtn>
    {[[Move,'move','Siljitish'],[DoorOpen,'open','Ochish']].map(([Icon,k,label]:any)=>
      <IconBtn key={k} icon={Icon} label={label} active={tool===k} onClick={()=>Tool(k)}><span>{label}</span></IconBtn>)}
    <IconBtn icon={Layers3} label="Modul detallarini siljitish" active={partMode} disabled={!m} onClick={partMode?exitPartEditor:commands.editParts}><span>Detallar</span></IconBtn>
@@ -498,14 +576,14 @@ function App(){
  <Palette a={a} m={m} target={!allMaterials&&m?.kind==='panel'?'front':target} setTarget={Target} all={allMaterials} setAll={AllMaterials} apply={material} expand={()=>D('materials')}/></main>
  {installation?<Room2DPanel project={p} scene={sc.current} edit={edit} close={()=>{Installation(false);PhonePanel('scene')}}/>:partMode
    ? <PartInspector module={m} parts={editableParts} part={selectedPart} exploded={exploded} setExploded={setExploded}
-       select={setPartId} move={delta=>selectedPart&&updatePart(m.id,selectedPart.id,delta)} changeEdges={changePartEdges} close={exitPartEditor}/>
+       select={setPartId} move={delta=>selectedPart&&updatePart(m.id,selectedPart.id,delta)} resize={resizeDetail} append={addDetail} removeManual={removeDetail} startVoice={()=>D('voice-workshop')} materials={a.materials} changeMaterial={changeDetailMaterial} changeEdges={changePartEdges} close={exitPartEditor}/>
    : <Inspector p={p} m={m} a={a} scene={sc.current} update={update} applyRailsToLowerCabinets={applyRailsToLowerCabinets} mode={switchMode} removeExtra={(id:string)=>extra({id},-1)} materialDialog={(k:string)=>{Target(k);D('materials')}}/>}
  </div>
  {mode==='catalog'&&<div className="catalog-page"><Catalog {...catProps} navigate={()=>switchMode('design')} isFull/></div>}
  {mode!=='catalog'&&mode!=='design'&&<main className="report-page" ref={report}/>}</div>
  <footer className="status"><span><FileBox size={14}/>{p.name}</span><span>{p.modules.length} modul</span><span>{a.parts.length} detal</span><span>{a.sheets.length} list</span>{a.unplaced?.length>0&&<button onClick={()=>switchMode('nesting')}>{a.unplaced.length} detal sig‘madi</button>}<div className="fill"/><span>Jami narx</span><strong>{money(a.totals.total)}</strong></footer>
  {note&&<div role="status" className="toast"><Check size={16}/>{note}</div>}
- {dialog==='workshopPro'?<WorkshopPro project={p} analysis={a} selected={m} edit={workshopEdit} close={()=>D('')} scene={sc.current} openAI={(prompt:string)=>{setAssistantPrompt(prompt);D('assistant')}}/>:dialog==='business'?<BusinessCenter key={p.jobId} project={p} projectKey={active.token?.id||p.jobId} analysis={a} close={()=>D('')} updateProject={edit} createFromVoice={(modules:any[])=>{try{if(!Array.isArray(modules)||!modules.length)throw Error('Natijada loyiha modullari topilmadi. Matnni o‘zgartiring va qayta urinib ko‘ring.');const project=makeProject('Ovozdan tuzilgan loyiha',modules);if(project.modules.length!==modules.length)throw Error('Modullar loyihaga qo‘shilmadi. Qayta urinib ko‘ring.');newTab(project);D('');toast('Yangi loyiha yaratildi — yuqoridagi loyiha tabiga o‘tdim.')}catch(error:any){toast(error?.message||'Loyiha yaratilmadi.');return false}return true}}/>:['wall','releases','remake','hardwareStock','partLabels'].includes(dialog)?<ProductionWorkflow key={dialog}
+ {dialog==='voice-workshop'?<VoiceWorkshop module={m} part={partMode?selectedPart:undefined} execute={executeVoice} close={()=>D('')} otherAI={()=>D('assistant')}/>:dialog==='workshopPro'?<WorkshopPro project={p} analysis={a} selected={m} edit={workshopEdit} close={()=>D('')} scene={sc.current} openAI={(prompt:string)=>{setAssistantPrompt(prompt);D('assistant')}}/>:dialog==='business'?<BusinessCenter key={p.jobId} project={p} projectKey={active.token?.id||p.jobId} analysis={a} close={()=>D('')} updateProject={edit} createFromVoice={(modules:any[])=>{try{if(!Array.isArray(modules)||!modules.length)throw Error('Natijada loyiha modullari topilmadi. Matnni o‘zgartiring va qayta urinib ko‘ring.');const project=makeProject('Ovozdan tuzilgan loyiha',modules);if(project.modules.length!==modules.length)throw Error('Modullar loyihaga qo‘shilmadi. Qayta urinib ko‘ring.');newTab(project);D('');toast('Yangi loyiha yaratildi — yuqoridagi loyiha tabiga o‘tdim.')}catch(error:any){toast(error?.message||'Loyiha yaratilmadi.');return false}return true}}/>:['wall','releases','remake','hardwareStock','partLabels'].includes(dialog)?<ProductionWorkflow key={dialog}
    type={dialog} project={p} selected={m} analysis={a} close={()=>D('')} applyWall={applyWallPlan}
    exportPdf={exportProductionPdf} approve={approveRelease} saveFile={api.saveFile} edit={edit}/>:['presets','batch','review','assembly'].includes(dialog)?<ProductionTools key={dialog} type={dialog} project={p}
    module={m} analysis={a} close={()=>D('')} applyPreset={useCabinetPreset} applyBatch={applyModuleBatch}
