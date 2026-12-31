@@ -8,6 +8,7 @@ import { Room } from './room.js';
 import { Dimensions } from './dimensions.js';
 import { PartEditor } from './partEditor.js';
 import {placementIssue,magneticPosition,sweepPosition} from './placement.js';
+import {isWardrobeSection,snapWardrobeSection} from './wardrobePlacement.js';
 
 const radians=T.MathUtils.degToRad;
 const clamp=T.MathUtils.clamp;
@@ -455,7 +456,13 @@ export class FurnitureScene {
       this.callbacks.onSelect?.(hit.id);
       const item=this.entries.get(hit.id);
       if(!item){this.gesture=null;return;}
-      const normal=this.view==='front'?v3(0,0,1):this.view==='side'?v3(1,0,0):v3(0,1,0);
+      let normal=this.view==='front'?v3(0,0,1):this.view==='side'?v3(1,0,0):v3(0,1,0);
+      if(this.view==='3d'&&isWardrobeSection(item.mod)){
+        const angle=radians(item.mod.rotation||0);
+        const depth=v3(Math.sin(angle),0,Math.cos(angle));
+        const sight=this.camera.getWorldDirection(v3(0,0,0));
+        normal=Math.abs(depth.dot(sight))>.18?depth:sight;
+      }
       gesture.plane=new T.Plane().setFromNormalAndCoplanarPoint(normal,hit.point);
       gesture.original=item.root.position.clone();
       this.setRay(e);
@@ -467,8 +474,11 @@ export class FurnitureScene {
   }
   snapPosition(item,pos) {
     if(!this.options.snap)return pos;
-    const allowed=this.view==='front'?['x','y']:this.view==='side'?['y','z']:['x','z'];
-    const result=magneticPosition(item.mod,[...this.entries.values()].map(e=>e.mod),this.roomConfig,this.stockCatalog,pos,allowed,this.options.snapThreshold??25);
+    const modules=[...this.entries.values()].map(e=>e.mod);
+    const joined=snapWardrobeSection({...item.mod,x:pos.x,y:pos.y,z:pos.z},modules,this.roomConfig);
+    if(joined)return pos.set(joined.x,joined.y,joined.z);
+    const allowed=this.view==='front'?['x','y']:this.view==='side'?['y','z']:this.view==='3d'&&isWardrobeSection(item.mod)?['x','y','z']:['x','z'];
+    const result=magneticPosition(item.mod,modules,this.roomConfig,this.stockCatalog,pos,allowed,this.options.snapThreshold??25);
     return pos.set(result.x,result.y,result.z);
   }
   // Use the actual animated board meshes of open facades as additional

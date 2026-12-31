@@ -18,6 +18,7 @@ import {setPartEdgeBands,edgeSegments,edgeThicknessAt} from './core/edgebandEngi
 import type {EdgeSide} from './core/types'
 import {FurnitureScene} from './scene/index.js'
 import {placementIssue,placementChangeIssue,placementSetIssue,freeModulePosition} from './scene/placement.js'
+import {resizeWardrobeNeighbors,seatWardrobeSection} from './scene/wardrobePlacement.js'
 import {SceneQuickDimensions} from './ui/SceneQuickDimensions'
 import {focusReportPart,renderReport,stageProjectPrint,stageAssemblyCards,stagePartLabels,stageReplacementCard} from './views/index.js'
 import {makeProject,example,session,restore,editSession,history,changed,nextPosition,parseProject,money,uuid,createProjectModule,rememberRailDepths,saveCloudRailDefaults} from './store/project'
@@ -89,10 +90,15 @@ function App(){
    const before=p.modules.find((v:any)=>v.id===id)
    if(!before)return false
    if(before.kind==='custom'&&['w','h','d','thickness'].some(k=>k in patch)){toast('Erkin modul o‘lchami detallardan hisoblanadi. Detalni tahrirlang.');return false}
-   const issue=placementChangeIssue(before,patch,p.modules,p.room||p.settings?.room,placementStocks(),checkedPath)
+   const room=p.room||p.settings?.room, stocks=placementStocks()
+   const neighbors=snap?resizeWardrobeNeighbors(before,patch,p.modules):new Map()
+   const apply=(module:any)=>module.id===id?{...module,...patch}:neighbors.has(module.id)?{...module,...neighbors.get(module.id)}:module
+   const issue=neighbors.size
+     ?placementSetIssue(p.modules,p.modules.map(apply),room,stocks)
+     :placementChangeIssue(before,patch,p.modules,room,stocks,checkedPath)
    if(issue){toast(issue.message);return false}
    if(['w','h','d','thickness','x','y','z'].some(k=>k in patch))reactRobot('measure')
-   edit(project=>{const v=project.modules.find((v:any)=>v.id===id);if(v)Object.assign(v,patch)})
+   edit(project=>{project.modules=project.modules.map(apply)})
    return true
  }
  function guardedPlacementEdit(fn:(draft:any)=>void,raise=false){
@@ -176,7 +182,8 @@ function App(){
  function add(def:any){
    if(p.modules.length>=500){toast('Bir loyihada 500 tagacha modul bo‘ladi.');return false}
    const v=createProjectModule(def,p)
-   Object.assign(v,nextPosition(p.modules,v))
+   const joined=snap&&seatWardrobeSection(v,m,p.modules,p.room||p.settings?.room)
+   Object.assign(v,joined||nextPosition(p.modules,v))
    if(v.kind==='panel'){
      if(p.modules.length)v.x+=100
      pendingPanelFocus.current=v.id
