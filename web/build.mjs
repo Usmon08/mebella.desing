@@ -13,7 +13,7 @@ if (url && (!/^https:\/\/[\w.-]+\/?$/.test(url) || !/^sb_publishable_[\w-]+$/.te
   throw Error('Supabase HTTPS URL va sb_publishable_ kalitini kiriting.')
 }
 const connect = url ? ' '+new URL(url).origin : ''
-const csp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'"+connect+"; object-src 'none'; base-uri 'none'; form-action 'self'"
+const csp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://openrouter.ai"+connect+"; object-src 'none'; base-uri 'none'; form-action 'self'"
 const styles = ['studio', 'catalog', 'partEditor', 'share', 'workshop', 'room2d', 'innovation','workshopPro'].map(name=>'src/ui/'+name+'.css').concat('src/views/views.css','web/cloud.css','web/mobile.css','web/assembly-view.css')
 await mkdir('dist/assets', {recursive:true})
 await Promise.all([
