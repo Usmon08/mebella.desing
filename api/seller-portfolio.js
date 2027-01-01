@@ -10,6 +10,9 @@ export default async function handler(req,res){
   const id=query.get('id')
   const {method}=req
   let target
+  const modelId=/^(?:namuna-[1-3]|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/
+  if(!id&&route==='models'&&method==='GET')target='/api/projects'
+  if(modelId.test(id||'')&&route==='download'&&method==='GET')target='/api/projects/'+id+'/download'
   if(!id&&route==='store'&&['GET','PUT','DELETE'].includes(method))target='/api/store'
   if(!id&&route==='mine'&&method==='GET')target='/api/store/projects'
   if(!id&&route==='connect'&&method==='POST')target='/api/store/connect'
@@ -21,7 +24,7 @@ export default async function handler(req,res){
   if(typeof authorization!=='string'||!/^Bearer [\w.-]{30,8192}$/.test(authorization)){
     return res.status(401).json({error:'Mebella 3D hisobingizga kiring.'})
   }
-  const headers={Authorization:authorization}
+  const headers=['models','download'].includes(route)?{}:{Authorization:authorization}
   let body
   if(method!=='GET'){
     body=typeof req.body==='string'?req.body:JSON.stringify(req.body??{})
@@ -32,7 +35,9 @@ export default async function handler(req,res){
     const response=await fetch(origin+target,{
       method,headers,body,redirect:'error',signal:AbortSignal.timeout(20000)
     })
-    return res.status(response.status).json(await response.json())
+    const data=await response.json()
+    if(route==='models'&&response.ok){if(!Array.isArray(data))return res.status(502).json({error:'Seller katalogi javobi noto‘g‘ri.'});return res.status(200).json(data.filter(row=>row.canDownload===true&&modelId.test(row.id)).map(row=>({id:row.id,title:String(row.title||'Model').slice(0,100),category:String(row.category||'').slice(0,80),store:String(row.store?.name||'MEBELLA').slice(0,100)})))}
+    return res.status(response.status).json(data)
   }catch{
     return res.status(502).json({error:'Seller katalogiga ulanib bo‘lmadi.'})
   }

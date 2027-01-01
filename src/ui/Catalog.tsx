@@ -42,6 +42,7 @@ interface CatalogProps {
   isFull?:boolean
   active?:boolean
   addPersonal:(entry:any)=>boolean
+  openSeller:()=>void
 }
 
 function thumbnailId(module: ModuleTemplate) {
@@ -130,7 +131,7 @@ function orderModules(modules: ModuleTemplate[]) {
   return [...wardrobe,...other.filter(item=>item.tvSpec),...first,...other.filter(item=>!first.has(item))].filter((item,index,all)=>all.indexOf(item)===index)
 }
 
-export function Catalog({project,selected,library,setLibrary,add,preset,custom,hardware,navigate,isFull=false,active=true,addPersonal}: CatalogProps) {
+export function Catalog({project,selected,library,setLibrary,add,preset,custom,hardware,navigate,isFull=false,active=true,addPersonal,openSeller}: CatalogProps) {
   const {page,category,query} = library
   const [collectionPage,setCollectionPage] = React.useState(0)
   const term = searchable(query)
@@ -170,6 +171,7 @@ export function Catalog({project,selected,library,setLibrary,add,preset,custom,h
         {isFull && <button className="primary library-new" type="button" onClick={custom}><Plus size={16}/>Yangi modul</button>}
       </div>
     </header>
+    <button type="button" className="outline" style={{margin:'6px 10px'}} onClick={openSeller}><Plus size={15}/> Seller’dan model qo‘shish</button>
     <nav className="library-tabs" aria-label="Kutubxona turlari">
       {pages.map(pageName=><button key={pageName} type="button" aria-pressed={page===pageName} onClick={()=>setPage(pageName)}>{pageName}</button>)}
     </nav>

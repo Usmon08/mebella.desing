@@ -3,11 +3,12 @@ import {createRoot} from 'react-dom/client'
 import {CloudDialog} from './CloudDialog'
 import {AccessWall} from './AccessWall'
 import {account,cloud,restoreAccount} from './cloud'
-import {rememberDeviceLink} from './portfolio'
+import {rememberDeviceLink,rememberSellerModel} from './portfolio'
 import {refreshWarehouse,startWarehouseRefresh} from './warehouse'
 import {validWorkflowId} from '../src/core/projectVersions.js'
 
 rememberDeviceLink()
+rememberSellerModel()
 
 type AccessStatus = {
   trial_ends_at:string
