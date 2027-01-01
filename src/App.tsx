@@ -23,7 +23,7 @@ import {placementIssue,placementChangeIssue,placementSetIssue,freeModulePosition
 import {resizeWardrobeNeighbors,seatWardrobeSection} from './scene/wardrobePlacement.js'
 import {SceneQuickDimensions} from './ui/SceneQuickDimensions'
 import {focusReportPart,renderReport,stageProjectPrint,stageAssemblyCards,stagePartLabels,stageReplacementCard} from './views/index.js'
-import {makeProject,example,session,restore,editSession,history,changed,nextPosition,parseProject,money,uuid,createProjectModule,rememberRailDepths,saveCloudRailDefaults,rememberCarcassThickness,withRememberedCarcassThickness} from './store/project'
+import {makeProject,example,session,restore,editSession,history,changed,nextPosition,parseProject,money,uuid,createProjectModule,rememberRailDepths,saveCloudRailDefaults,rememberCarcassThickness,saveCloudCarcassThickness,withRememberedCarcassThickness} from './store/project'
 import {Inspector,Palette,IconBtn} from './ui/Panels'
 import {Catalog,initialLibraryView} from './ui/Catalog'
 import {PartInspector} from './ui/PartInspector'
@@ -89,6 +89,7 @@ function App(){
  function select(id:string){mapTab(t=>({...t,selected:id}))}
  function placementStocks(){return new Map<string,any>((a.materials||[]).map((record:any)=>[record.id,record]))}
  const corpusThickness=projectCarcassThickness(p.settings)
+ const carcassSaveVersion=useRef(0)
  function fitsCarcass(module:any,thickness:number){
    const top=module.worktop&&module.kind!=='countertop'?(placementStocks().get(module.worktop)?.thickness||38):0
    return carcassSizeFits(module,thickness,top)
@@ -98,8 +99,16 @@ function App(){
    const tooSmall=thickness&&p.modules.find((module:any)=>!fitsCarcass(module,thickness))
    if(tooSmall){toast(tooSmall.name+': korpus uchun '+thickness+' mm plita sig‘maydi.');return false}
    edit(project=>{if(thickness)project.settings.carcassThickness=thickness;else delete project.settings.carcassThickness})
-   if(thickness)rememberCarcassThickness(thickness)
-   toast(thickness?'Loyiha korpusi '+thickness+' mm. Yangi loyihalar uchun ham eslab qolindi.':'Har modulning o‘z qalinligi qo‘llanadi.')
+   const version=++carcassSaveVersion.current
+   if(thickness){
+     rememberCarcassThickness(thickness)
+     toast('Loyiha korpusi '+thickness+' mm. Bulutga saqlanmoqda…')
+     void saveCloudCarcassThickness(thickness).then(()=>{
+       if(version===carcassSaveVersion.current)toast('Standart korpus qalinligi bulutga saqlandi: '+thickness+' mm.')
+     }).catch(()=>{
+       if(version===carcassSaveVersion.current)toast('Qalinlik qurilmada saqlandi. Bulutga saqlanmadi.')
+     })
+   }else toast('Har modulning o‘z qalinligi qo‘llanadi.')
    return true
  }
  function update(id:string,patch:any,checkedPath=false){
