@@ -282,3 +282,11 @@
 .library-personal p,.library-personal small {overflow-wrap:anywhere; margin:0}
 .library-personal-card {min-width:0; display:flex; flex-direction:column; gap:5px}
 .library-personal-card button {min-width:0}
+
+.library-project-filters,.library-project-pages {display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-block:12px}
+.library-project-filters label {display:grid; flex:1 1 108px; gap:4px; min-width:0; color:var(--library-muted); font-size:12px}
+.library-project-filters select {width:100%; height:34px; color:inherit; background:var(--library-panel); border:1px solid var(--library-line); border-radius:6px; padding-inline:8px}
+.library-project-pages {justify-content:center}
+.library-project-pages button:disabled {opacity:.4; cursor:default}
+.library-kitchen-plan {position:relative; display:block; width:80%; max-height:80%; background:#24262a; outline:1px solid #76726b}
+.library-kitchen-plan>span {position:absolute; display:block; box-shadow:inset 0 0 0 1px #18191a}

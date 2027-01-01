@@ -9,6 +9,7 @@ import {isLowerCabinet,lowerCabinetDimensions,LOWER_CABINET_WALL_GAP} from '../c
 
 import {applyCabinetPreset} from '../core/cabinetPresets.js'
 import {referenceKitchen} from './referenceKitchens.js'
+import {collectionKitchen} from './kitchenProjects.js'
 import {withRememberedSheetProfiles} from './sheetProfileDefaults'
 
 export const uuid=()=>crypto.randomUUID()
@@ -148,6 +149,8 @@ export function example(name='Oshxona loyihasi'){
     })
     return makeProject(name,modules)
   }
+  const kitchen=collectionKitchen(name)
+  if(kitchen)return {...makeProject(name,kitchen.modules),room:kitchen.room}
   const reference=referenceKitchen(name)
   if(reference)return withRememberedSheetProfiles(withRememberedCarcassThickness({...reference,settings:{...reference.settings,algorithm:'panelSaw'}}))
   const layouts:Record<string,[string,number,number][]> = {

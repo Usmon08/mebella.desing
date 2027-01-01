@@ -11,11 +11,13 @@ import {isOrderConsumable} from '../core/orderConsumables.js'
 import type {Hardware, ModuleTemplate} from '../core/types'
 import {money} from '../store/project'
 import {referenceKitchens} from '../store/referenceKitchens.js'
+import {kitchenPlanPreview,kitchenProjects,kitchenShapes} from '../store/kitchenProjects.js'
 import {PersonalTemplates} from './PersonalTemplates'
 
 const categoryIcons = [Archive,PanelTop,PanelsTopLeft,DoorClosed,Monitor,Refrigerator,RectangleHorizontal,AppWindow]
 const pages = ['Modullar','Loyihalar','Furnitura','Andozalar'] as const
 const presets = [
+  ...kitchenProjects.map(item=>({...item,icon:PanelsTopLeft,plan:item})),
   ...referenceKitchens.map(item=>({...item,icon:PanelsTopLeft,thumb:item.file})),
   {name:'Oshxona loyihasi',icon:PanelsTopLeft,thumb:'mod19'},
   {name:'Modulli garderob',icon:DoorClosed,thumb:'mod25'},
@@ -131,9 +133,23 @@ function orderModules(modules: ModuleTemplate[]) {
   return [...wardrobe,...other.filter(item=>item.tvSpec),...first,...other.filter(item=>!first.has(item))].filter((item,index,all)=>all.indexOf(item)===index)
 }
 
+function KitchenPlan({plan}:{plan:(typeof kitchenProjects)[number]}){
+  const {ratio,blocks}=kitchenPlanPreview(plan)
+  return <span className="library-media kitchen-plan-media" aria-hidden="true">
+    <span className="library-kitchen-plan" style={{aspectRatio:ratio}}>
+      {blocks.map(({x,z,w,d,color},index)=><span key={index} style={{
+        left:x+'%',top:z+'%',width:w+'%',height:d+'%',backgroundColor:color
+      }}/>)}
+    </span>
+  </span>
+}
+
 export function Catalog({project,selected,library,setLibrary,add,preset,custom,hardware,navigate,isFull=false,active=true,addPersonal,openSeller}: CatalogProps) {
   const {page,category,query} = library
   const [collectionPage,setCollectionPage] = React.useState(0)
+  const [projectPage,setProjectPage] = React.useState(0)
+  const [projectShape,setProjectShape] = React.useState('')
+  const [projectLevels,setProjectLevels] = React.useState('')
   const term = searchable(query)
   const all = [...catalog,...(project.customCatalog || [])]
   const groups = (term ? categories : [category]).map(title=>({
@@ -146,10 +162,20 @@ export function Catalog({project,selected,library,setLibrary,add,preset,custom,h
   const currentPage=Math.min(collectionPage,lastPage)
   const shownSets=sets.slice(currentPage*pageSize,(currentPage+1)*pageSize)
   const fixtures = hardwareCatalog.filter(item=>!isOrderConsumable(item.id)&&searchable(item.name+' '+item.id).includes(term))
-  const projects = presets.filter(item=>searchable(item.name).includes(term))
+  const projects = presets.filter(item=>{
+    const plan='plan' in item?item.plan:undefined
+    if(projectShape && plan?.shape!==projectShape || projectLevels && String(plan?.levels)!==projectLevels)return false
+    const size='size' in item?item.size:''
+    const shapeWords=plan?.shape==='u'?' U shakli P shakli Pe shakli':''
+    return searchable(item.name+' '+size+shapeWords).includes(term)
+  })
+  const projectsPerPage=12
+  const maxProjectPage=Math.max(0,Math.ceil(projects.length/projectsPerPage)-1)
+  const visibleProjectPage=Math.min(projectPage,maxProjectPage)
+  const shownProjects=projects.slice(visibleProjectPage*projectsPerPage,(visibleProjectPage+1)*projectsPerPage)
   const count = page==='Modullar' ? groups.reduce((sum,group)=>sum+group.modules.length,0) : page==='Loyihalar' ? projects.length : fixtures.length
   const setPage = (value: LibraryView['page'])=>setLibrary({...library,page:value,query:''})
-  const setQuery = (value: string)=>{setCollectionPage(0);setLibrary({...library,query:value})}
+  const setQuery = (value: string)=>{setCollectionPage(0);setProjectPage(0);setLibrary({...library,query:value})}
   const setCategory = (value: string)=>setLibrary({...library,category:value,query:''})
   const heading = term ? 'Qidiruv natijalari' : page==='Modullar' ? category : page==='Loyihalar' ? 'Namunaviy loyihalar' : 'Furnitura'
   const size = page==='Modullar' ? 'modul' : page==='Loyihalar' ? 'loyiha' : 'tur'
@@ -206,15 +232,32 @@ export function Catalog({project,selected,library,setLibrary,add,preset,custom,h
             {group.modules.filter(item=>!wardrobeSetByModule(item.id)).map(item=><ModuleCard key={item.id} module={item} selected={selected?.templateId===item.id} onAdd={()=>add(item)}/>)}
           </div>
         </section>)}
-        {page==='Loyihalar' && <div className="library-preset-grid">
-          {projects.map(item=><button type="button" className="library-preset" key={item.name} onClick={()=>preset(item.name)}>
-            {isFull && item.thumb && <span className="library-media"><img src={'./assets/catalog-thumbs/'+item.thumb+'.webp'} alt=""/></span>}
+        {page==='Loyihalar' && <>
+          <div className="library-project-filters">
+            <label>Shakl<select aria-label="Shakl" value={projectShape} onChange={event=>{setProjectShape(event.target.value);setProjectPage(0)}}>
+              <option value="">Barcha shakllar</option>
+              {Object.entries(kitchenShapes).map(([shape,label])=><option value={shape} key={shape}>{label}</option>)}
+            </select></label>
+            <label>Qavat<select aria-label="Qavat" value={projectLevels} onChange={event=>{setProjectLevels(event.target.value);setProjectPage(0)}}>
+              <option value="">Barcha qavatlar</option><option value="2">2 qavatli</option><option value="3">3 qavatli</option>
+            </select></label>
+          </div>
+          <div className="library-preset-grid">
+          {shownProjects.map(item=><button type="button" className="library-preset" key={item.name} onClick={()=>preset(item.name)}>
+            {isFull && ('plan' in item && item.plan ? <KitchenPlan plan={item.plan}/> :
+              'thumb' in item && item.thumb && <span className="library-media"><img src={'./assets/catalog-thumbs/'+item.thumb+'.webp'} alt="" loading="lazy"/></span>)}
             <span className="library-preset-caption"><item.icon size={18} strokeWidth={1.6}/><span>
               <strong>{item.name}</strong>
               {'size' in item && <small className="library-dimensions">{item.size}</small>}
             </span><ArrowRight size={15}/></span>
           </button>)}
-        </div>}
+          </div>
+          {maxProjectPage>0&&<nav className="library-project-pages" aria-label="Namunaviy loyiha sahifalari">
+            <button className="library-icon" type="button" disabled={visibleProjectPage===0} aria-label="Oldingi loyihalar" onClick={()=>setProjectPage(visibleProjectPage-1)}><ArrowLeft size={15}/></button>
+            <small>{visibleProjectPage+1} / {maxProjectPage+1}</small>
+            <button className="library-icon" type="button" disabled={visibleProjectPage===maxProjectPage} aria-label="Keyingi loyihalar" onClick={()=>setProjectPage(visibleProjectPage+1)}><ArrowRight size={15}/></button>
+          </nav>}
+        </>}
         {page==='Furnitura' && <div className="library-fixture-grid">
           {fixtures.map(item=><button type="button" className="library-fixture" key={item.id} onClick={()=>hardware(item)}>
             <span className="library-fixture-icon"><Wrench size={17} strokeWidth={1.65}/></span>
