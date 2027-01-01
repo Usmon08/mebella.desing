@@ -5,6 +5,7 @@ import { drillModule } from './drillingEngine.js';
 import { hardwareForModule } from './hardwareEngine.js';
 import { nestParts } from './nestingEngine.js';
 import { priceProject } from './pricingEngine.js';
+import { sheetProfile } from './sheetProfiles.js';
 import { isOrderConsumable, orderConsumables } from './orderConsumables.js';
 import { joinRuns } from './worktops.js';
 export { catalog,categories,materials,hardwareCatalog,createModule,defaultSettings,blankPanelTemplate } from './catalog.js';
@@ -28,6 +29,10 @@ export function analyze(project,offcuts=[]) {
     settings.edgeServicePrices=Object.fromEntries(['thin','medium','thick'].map(key=>[key,project.settings.edgePrice]));
   }
   const stock=effectiveCatalog(materials,project.materials,settings.materialPrices);
+  for (const material of stock.values()) {
+    const price=sheetProfile(material,settings)?.price;
+    if (Number.isFinite(price) && price>=0) material.price=price;
+  }
   const fixtures=effectiveCatalog(hardwareCatalog,project.hardwareCatalog,settings.hardwarePrices);
   const each=[], holes=[], quantities=new Map(), moduleHardware={};
   for(const module of modules) {

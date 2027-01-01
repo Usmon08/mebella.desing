@@ -1,3 +1,4 @@
+import { sheetProfile } from './sheetProfiles.js';
 import {panelSawNest} from './panelSawEngine.js';
 // Best-short-side-fit and split/prune from gemini-code-1796064344629.html.
 // The guillotine path keeps two disjoint remnants after each through cut.
@@ -35,8 +36,12 @@ function placement(free, part, kerf, allowRotation) {
   return best;
 }
 export function sheetSize(mat,settings) {
-  const standard=mat.type!=='Stoleshnitsa' && mat.type!=='Shisha';
-  return {w: Number(standard && settings.sheetW) || mat.w, h:Number(standard && settings.sheetH) || mat.h};
+  const profile=sheetProfile(mat,settings);
+  const standard=mat.type!=='Stoleshnitsa' && mat.type!=='Shisha' && mat.type!=='Akril';
+  return {
+    w: Number.isFinite(profile?.w) && profile.w>0 ? profile.w : Number(standard && settings.sheetW) || mat.w,
+    h: Number.isFinite(profile?.h) && profile.h>0 ? profile.h : Number(standard && settings.sheetH) || mat.h,
+  };
 }
 function nestOnce(parts,stock,settings,offcuts,compare) {
   const available=[...offcuts].sort((a,b)=>a.w*a.h-b.w*b.h);

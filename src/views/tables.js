@@ -1,6 +1,8 @@
 import { el, n, money, formatArea, dimensions, section, summary, table, field, select, numeric, check, note, empty, button, materialMap, matName } from './common.js';
 import { sheetDrawing } from './drawings.js';
 import {panelSawOptions} from '../core/panelSawEngine.js';
+import {sheetMaterialTypes,sheetProfile} from '../core/sheetProfiles.js';
+import {sheetSize} from '../core/nestingEngine.js';
 import {offcutSavings} from '../core/offcutSavings.js';
 import {compareGibLabResult} from './gibCompare.js';
 import {csvText,panelSawCutRows,panelSawRemnantRows} from './exports.js';
@@ -74,6 +76,36 @@ export function unplacedBlock(a, materials) {
   return el('div', 'rp-alert', el('strong', '', 'Listga sig‘magan detallar · ' + a.unplaced.length),
     table(['Detal kodi','Modul', 'Detal', 'Material', 'O‘lcham, mm'], a.unplaced.map(p => [p.code,p.moduleName, p.name, matName(materials, p.material), dimensions(p.w, p.h)])));
 }
+function sheetProfileForm(a, settings, api) {
+  const fields=[['w','List uzunligi (mm)',1,20000],['h','List kengligi (mm)',1,20000],
+    ['price','List narxi (so‘m)',0,1e9]];
+  const inputs=sheetMaterialTypes.map(type=>{
+    const sample=a.materials.find(material=>material.type===type);
+    const size=sample ? sheetSize(sample,{...settings,sheetProfiles:undefined}) : {};
+    return [type,fields.map(([key,label,min,max])=>{
+      const input=numeric(settings.sheetProfiles?.[type]?.[key] ?? '',min,max);
+      input.required=false;
+      input.placeholder=key==='price' ? 'Material narxi' : String(size[key] ?? 'Katalog');
+      input.setAttribute('aria-label',type+' '+label);
+      return [key,input];
+    })];
+  });
+  const submit=el('button','rp-btn','List sozlamalarini qo‘llash');
+  submit.type='submit';
+  const form=el('form','',
+    note('Tur bo‘yicha narx shu turdagi barcha listlarga qo‘llanadi. Bo‘sh maydon odatiy o‘lcham yoki materialning o‘z narxini ishlatadi.'),
+    table(['Material turi',...fields.map(([,label])=>label)],inputs.map(([type,entries])=>[type,...entries.map(([,input])=>input)])),submit);
+  form.onsubmit=event=>{
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+    const sheetProfiles=Object.fromEntries(inputs.map(([type,entries])=>[type,Object.fromEntries(
+      entries.filter(([,input])=>input.value!=='').map(([key,input])=>[key,input.valueAsNumber])
+    )]));
+    api.changeSettings({sheetProfiles});
+  };
+  return el('details','rp-details rp-formbox',el('summary','','Material turlari · list o‘lchami va narxi'),form);
+}
+
 export function nestingPanel(project, a, api, state={}) {
   const settings = a.settings || project.settings;
   const mats = materialMap(a), partLookup = new Map(a.parts.map(p => [p.id, p]));
@@ -108,7 +140,7 @@ export function nestingPanel(project, a, api, state={}) {
     ...sawInputs.map(([,label,input])=>field(label,input)),field('Raspil narxlash',cutBilling),field('Material narxlash',matBilling),
     note('Stanok parametrlari sexdagi haqiqiy arra va qisqichga mos kiritilsin. 0 chet — o‘sha tomonda trim kesilmaydi. Paket faqat aynan bir xil xaritalar uchun tavsiya.'));
   const form = el('form', 'rp-controls', field('Algoritm', alg), field('Arra izi, mm', kerf), field('Avvalgi algoritm chet zaxirasi, mm', margin),
-    field('List uzunligi, mm', width), field('List kengligi, mm', height), rotate,advanced);
+    field('Umumiy list uzunligi, mm', width), field('Umumiy list kengligi, mm', height), rotate,advanced);
   const toggle=()=>{const enabled=alg.value==='panelSaw';advanced.hidden=!enabled;advanced.querySelectorAll('input,select').forEach(i=>i.disabled=!enabled);kerf.min=enabled?'0.1':'0'};
   alg.onchange=toggle;toggle();
   const apply = el('button', 'rp-btn', 'Qo‘llash');
@@ -165,7 +197,7 @@ export function nestingPanel(project, a, api, state={}) {
     el('div','rp-actions',button('Qoldiq plitalar ombori',api.inventory),...(!saw?[button('Stanok uchun optimallashtirish',()=>api.changeSettings({algorithm:'panelSaw'}))]:[button('Kesish ketma-ketligi CSV',()=>api.saveFile('kesish-ketma-ketligi.csv',csvText(panelSawCutRows(a.sheets)))),button('Qoldiqlar CSV',()=>api.saveFile('qoldiqlar.csv',csvText(panelSawRemnantRows(a.sheets))))])),
     saw?note('Oldindan taxminiy material sarfi: '+n(a.totals.area*(2-(Math.max(0,Math.min(100,settings.sawEstimatedFill??90)))/100))+' m² (detal maydoni × (2 − bandlik/100)). Haqiqiy xarita va smeta bu taxmindan alohida hisoblanadi.'):null,
     saw?note('Chet zaxirasi arradan tashqari hisoblanadi. Masalan, 1200×1000 listda 20 mm tozalash va 10 mm arra: ishchi maydon 1140×940 mm. Mustaqil optimizator, GibLabning ichki natijasi bilan aynan tengligi tasdiqlanmagan. Egri/L shakllar to‘rtburchak zagotovka bo‘yicha; yakuniy kontur alohida ishlanadi.'):null,
-    savingsPanel,el('details', 'rp-details rp-formbox', el('summary', '', 'Kesish sozlamalari'), form),saw?comparePanel:null,
+    sheetProfileForm(a,settings,api),savingsPanel,el('details', 'rp-details rp-formbox', el('summary', '', 'Kesish sozlamalari'), form),saw?comparePanel:null,
     unplacedBlock(a, mats), a.sheets.length ? el('div','rp-cut-workspace',main,rail) : empty('Joylangan listlar yo‘q.')];
 }
 export function costRows(a) {
@@ -264,7 +296,11 @@ export function estimatePanel(project, a, api) {
     a.unplaced.length ? note('Listga sig‘magan detallar bor. Ularni Raskroy bo‘limida tekshiring.') : null,
     settingsForm('Xarajat va ustama sozlamalari', rateRows.map(([k,label,max]) => [k,label,settings[k],max]),
       patch => api.changeSettings({...patch,laborBasis:laborBasis.value}),[field('Ish haqini hisoblash',laborBasis)]),
-    settingsForm('List narxlari · so‘m / list',matIds.map(id => [id,matName(mats,id),settings.materialPrices?.[id] ?? mats.get(id)?.price]),
+    sheetProfileForm(a,settings,api),
+    settingsForm('Material bo‘yicha list narxlari · so‘m / list',matIds.filter(id=>{
+      const material=mats.get(id);
+      return !material || !Number.isFinite(sheetProfile(material,settings)?.price);
+    }).map(id => [id,matName(mats,id),settings.materialPrices?.[id] ?? mats.get(id)?.price]),
       v => api.changeSettings({materialPrices:{...settings.materialPrices,...v}})),
     settingsForm('MIROS raspil · so‘m / list', [...new Map(a.cuttingRows.map(row=>[row.material,[row.material,matName(mats,row.material),row.rate]]))].values(),
       v => api.changeSettings({cuttingPrices:{...settings.cuttingPrices,...v}})),

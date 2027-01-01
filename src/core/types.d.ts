@@ -78,6 +78,7 @@ export interface Settings {
   sawRespectGrain?:boolean;sawRemnantLong?:number;sawRemnantShort?:number;sawRemnantArea?:number;sawPackageHeight?:number;sawPackageFill?:number;sawEstimatedFill?:number;
   sawMaterialBilling?:'sheet'|'netArea';sawCutBilling?:'sheet'|'length'|'perimeter'|'netArea'|'partArea';sawCutUnitPrice?:number;
   edgeWaste:number;labor:number;laborBasis:'module'|'area';laborPerM2:number;delivery:number;extra:number;markup:number;sheetW?:number;sheetH?:number;
+  sheetProfiles?:Partial<Record<'LDSP'|'MDF'|'Akril',{w?:number;h?:number;price?:number}>>;
   materialPrices?:Record<string,number>;worktopPrices?:Record<string,number>;glassPrices?:Record<string,number>;hardwarePrices?:Record<string,number>;worktop?:StraightWorktop;
   cuttingPrices?:Record<string,number>;edgeServicePrices?:Record<string,number>;drillingPrices?:Record<string,number>;
 }
