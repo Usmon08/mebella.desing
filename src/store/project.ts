@@ -49,6 +49,9 @@ export async function saveCloudRailDefaults(rails:RailDepths){
 
 type StandardCarcassThickness=16|18
 const carcassPreferenceKey='mebel3d.carcassThickness'
+const carcassDocumentKey='carcass-defaults'
+type CarcassPreference={thickness?:StandardCarcassThickness}
+let carcassSaveQueue=Promise.resolve()
 const recentCarcassThicknesses=new Map<string,StandardCarcassThickness>()
 function rememberedCarcassThickness():StandardCarcassThickness|null{
   const key=accountStorageKey(carcassPreferenceKey)
@@ -67,6 +70,40 @@ export function rememberCarcassThickness(thickness:StandardCarcassThickness){
     localStorage.setItem(key,String(thickness))
     recentCarcassThicknesses.delete(key)
   }catch{recentCarcassThicknesses.set(key,thickness)}
+}
+function workspaceCarcassThickness():StandardCarcassThickness|null{
+  try{
+    const workspace=JSON.parse(localStorage.getItem(accountStorageKey('mebel3d.workspace.2'))||'null')
+    return projectCarcassThickness(workspace?.tabs?.[workspace.index]?.project?.settings)
+  }catch{return null}
+}
+export async function restoreCloudCarcassDefaults(){
+  if(!account||!cloud)return
+  const local=rememberedCarcassThickness()??workspaceCarcassThickness()
+  const row=await loadAccountDocument<CarcassPreference>(carcassDocumentKey,local?{thickness:local}:{})
+  const thickness=projectCarcassThickness({carcassThickness:row.document.thickness})
+  if(thickness)rememberCarcassThickness(thickness)
+}
+
+export function saveCloudCarcassThickness(thickness:StandardCarcassThickness):Promise<void>{
+  const owner=account?.id
+  if(!owner||!cloud)return Promise.reject(Error('Bulut uchun hisobga kiring.'))
+  const save=async ()=>{
+    if(account?.id!==owner)throw Error('Hisob o‘zgardi.')
+    const attempt=async ()=>{
+      const row=await loadAccountDocument<CarcassPreference>(carcassDocumentKey,{},false)
+      if(row.owner_id!==owner)throw Error('Hisob o‘zgardi.')
+      if(row.document.thickness!==thickness)await saveAccountDocument(row,{thickness})
+    }
+    try{await attempt()}
+    catch(error){
+      if(!(error instanceof Error)||!error.message.startsWith('Boshqa qurilmada ma’lumot yangilangan.'))throw error
+      await attempt()
+    }
+  }
+  const saved=carcassSaveQueue.then(save)
+  carcassSaveQueue=saved.catch(()=>{})
+  return saved
 }
 export function withRememberedCarcassThickness<T extends {settings?:any}>(project:T):T{
   const thickness=rememberedCarcassThickness()
