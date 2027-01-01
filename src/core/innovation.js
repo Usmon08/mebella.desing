@@ -78,7 +78,7 @@ function commandKind(text){
   return null;
 }
 export function voicePlan(input,project,selected){
-  const text=String(input||'').trim().toLocaleLowerCase('uz-UZ').replace(/[’‘`]/g,"'");
+  const text=String(input||'').trim().toLocaleLowerCase('uz-UZ').replace(/[’‘`\u02BB\u02BC]/g,"'");
   if(!text)return {error:'Buyruqni ayting yoki yozing.'};
   const width=commandWidth(text);
   if(/\b(eni|enini|kengligi)\b/.test(text)&&/qil|o'zgartir|sozla/.test(text)){
