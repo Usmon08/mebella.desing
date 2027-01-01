@@ -81,7 +81,8 @@ async function start(){
   await refreshWarehouse().catch(()=>{})
   startWarehouseRefresh()
   const defaults=await import('../src/store/project')
-  await Promise.allSettled([defaults.restoreCloudRailDefaults(),defaults.restoreCloudCarcassDefaults()])
+  const {restoreCloudSheetProfiles}=await import('../src/store/sheetProfileDefaults')
+  await Promise.allSettled([defaults.restoreCloudRailDefaults(),defaults.restoreCloudCarcassDefaults(),restoreCloudSheetProfiles()])
   await import('../src/App')
   let deadline=access.endsAt
   let serverOffset=access.serverNow-Date.now()

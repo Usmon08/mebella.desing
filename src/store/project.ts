@@ -9,6 +9,7 @@ import {isLowerCabinet,lowerCabinetDimensions,LOWER_CABINET_WALL_GAP} from '../c
 
 import {applyCabinetPreset} from '../core/cabinetPresets.js'
 import {referenceKitchen} from './referenceKitchens.js'
+import {withRememberedSheetProfiles} from './sheetProfileDefaults'
 
 export const uuid=()=>crypto.randomUUID()
 export const money=(v:number)=>Math.round(v||0).toLocaleString('ru-RU')+' so‘m'
@@ -119,7 +120,7 @@ export function makeProject(name:string,modules:any[]=[],useRememberedDefaults=t
     settings:{...defaultSettings,algorithm:'panelSaw',lowerCabinetLayout:1,sinkFrontWorktopLayout:1,...(rails ? {lowerCabinetRailDepths:rails} : {})},
     customCatalog:[],
   }
-  return useRememberedDefaults?withRememberedCarcassThickness(project):project
+  return useRememberedDefaults?withRememberedSheetProfiles(withRememberedCarcassThickness(project)):project
 }
 function projectRailDefaults(project:any){
   const saved=project.settings?.lowerCabinetRailDepths
@@ -148,7 +149,7 @@ export function example(name='Oshxona loyihasi'){
     return makeProject(name,modules)
   }
   const reference=referenceKitchen(name)
-  if(reference)return withRememberedCarcassThickness({...reference,settings:{...reference.settings,algorithm:'panelSaw'}})
+  if(reference)return withRememberedSheetProfiles(withRememberedCarcassThickness({...reference,settings:{...reference.settings,algorithm:'panelSaw'}}))
   const layouts:Record<string,[string,number,number][]> = {
     'Oshxona loyihasi':[['mod19',0,0],['mod10',800,0],['mod18',1400,0],['mod5',2000,0],['mod16',0,1450],['mod69',800,1450],['mod15',1400,1450],['mod15',2000,1450]],
     'Modulli garderob':[

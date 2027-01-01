@@ -1,3 +1,4 @@
+import {rememberSheetProfiles,restoreCloudSheetProfiles,saveCloudSheetProfiles,withRememberedSheetProfiles} from './store/sheetProfileDefaults'
 import {carcassSizeFits,projectCarcassThickness} from './core/projectCarcass.js'
 import React,{useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
@@ -369,8 +370,28 @@ function App(){
   saveFile:async(name:string,data:any)=>{try{const r=await browserStudio.exportFile(name,data);if(r)actions.current.toast('Eksport qilindi · '+r);return r}catch(e){actions.current.fail(e);return null}},
   inventory:()=>D('stock'),print:async()=>browserStudio.print(),select:(id:string)=>{actions.current.exitPartEditor();actions.current.select(id);actions.current.mode('design')},
   editPart:(id:string,partId:string)=>actions.current.openPartEditor(id,partId),
-  changeSettings:(patch:any)=>actions.current.edit((p:any)=>Object.assign(p.settings,patch)),updateModule:(id:string,patch:any)=>actions.current.update(id,patch)
+  changeSettings:(patch:any)=>actions.current.changeReportSettings(patch),updateModule:(id:string,patch:any)=>actions.current.update(id,patch)
  }),[])
+ function changeReportSettings(patch:any){
+   edit(project=>Object.assign(project.settings,patch))
+   if(!Object.hasOwn(patch,'sheetProfiles'))return
+   const profiles=rememberSheetProfiles(patch.sheetProfiles)
+   const owner=account?.id
+   if(!owner)return
+   void saveCloudSheetProfiles(profiles).then(()=>{
+     if(account?.id===owner)toast('List sozlamalari hisobingizga saqlandi.')
+   }).catch(()=>{
+     if(account?.id===owner)toast('List sozlamalari qurilmada saqlandi. Bulutga yozish uchun yana Qo‘llash tugmasini bosing.')
+   })
+ }
+ function openNewDraft(create:()=>any){
+   const owner=account?.id
+   void restoreCloudSheetProfiles().catch(()=>{
+     if(account?.id===owner)toast('List sozlamalari qurilmadagi oxirgi qiymatlardan olindi.')
+   }).then(()=>{
+     if(account?.id===owner)actions.current.newTab(withRememberedSheetProfiles(create()))
+   })
+ }
  function closeTab(id:string){
   const pos=tabs.findIndex(s=>s.id===id),rest=tabs.filter(s=>s.id!==id)
   if(!rest.length){Tabs([session(makeProject('Yangi loyiha'))]);I(0)}else{Tabs(rest);I(Math.max(0,Math.min(rest.length-1,pos<index?index-1:index)))}
@@ -378,10 +399,10 @@ function App(){
  function askClose(id:string){if(changed(tabs.find(s=>s.id===id))){closing.current=id;D('close')}else closeTab(id)}
  function accept(value:any){
   if(dialog==='close')closeTab(closing.current)
-  if(dialog==='new')newTab(makeProject(value))
+  if(dialog==='new')openNewDraft(()=>makeProject(value))
   if(dialog==='rename')edit(p=>p.name=value)
   if(dialog==='materials')material(value)
-  if(dialog==='layout')newTab(makeProject('Matndan tuzilgan loyiha',value))
+  if(dialog==='layout')openNewDraft(()=>makeProject('Matndan tuzilgan loyiha',value))
   if(dialog==='settings')edit(p=>{p.room=value.room;p.settings.kitchenStyle=value.kitchenStyle})
   if(dialog==='custom'){if(p.modules.length>=500){toast('Modul soni chegaraga yetdi.');return}const v=createProjectModule(value,p);Object.assign(v,nextPosition(p.modules,v));if(!placeNew(v))return;mapTab(s=>({...editSession(s,p=>{p.customCatalog??=[];p.customCatalog.push(value);p.modules.push(v)}),selected:v.id}));switchMode('design')}
   D('')
@@ -532,7 +553,7 @@ function App(){
   'Hisob-kitob':[['Loyiha ish markazi','businessCenter'],['2D','installation'],['Ishlab chiqarish tekshiruvi','review'],['Qoldiq plitalar ombori','inventory'],['Furnitura qoldig‘i','hardwareStock'],['Detallar jadvali','parts'],['Presadka','drilling'],['Raskroy xaritasi','nesting'],['Stoleshnitsa','worktop'],['Loyiha smetasi','estimate'],['Qoldiqdan loyihalash','stockfit'],['Foydalanish sinovi','usage']],
   'Eksport':[['Mijozga 3D yuborish','shareCustomer'],['GibLab .project','giblab'],['Teshiklar DXF','drilling'],['Smeta va ishlab chiqarish paketi','estimate'],['A4 loyiha hisoboti','print'],['Yig‘ish kartasi PDF','assembly'],['Detal etiketkalari','partLabels'],['Detalni qayta ishlab chiqarish','remake']]
  }
- actions.current={edit,select,update,updatePart,openPartEditor,exitPartEditor,mode:switchMode,toast,fail,commands}
+ actions.current={edit,select,update,newTab,changeReportSettings,updatePart,openPartEditor,exitPartEditor,mode:switchMode,toast,fail,commands}
  useLayoutEffect(()=>{
   if(!mount.current)return
   const scene=new FurnitureScene(mount.current,{
@@ -574,7 +595,7 @@ function App(){
   const cmd=ctrl?({s:e.shiftKey?'saveAs':'save',o:'open',n:'new',z:e.shiftKey?'redo':'undo',y:'redo',d:'copy',p:'print'} as any)[k]:k==='delete'?'delete':null
   if(cmd){e.preventDefault();actions.current.commands[cmd]()}
  };window.addEventListener('keydown',handler);return ()=>window.removeEventListener('keydown',handler)},[dialog,error])
- const catProps={project:p,selected:m,library,setLibrary,add,addPersonal,openSeller:()=>{setSellerModel(undefined);D('sellerImport')},preset:(s:string)=>newTab(example(s)),custom:()=>D('custom'),hardware:extra}
+ const catProps={project:p,selected:m,library,setLibrary,add,addPersonal,openSeller:()=>{setSellerModel(undefined);D('sellerImport')},preset:(s:string)=>openNewDraft(()=>example(s)),custom:()=>D('custom'),hardware:extra}
  const openAssistant=()=>{switchMode('design');MobileMenu('');setAssistantPrompt('');chooseRobot('help');D('voice-workshop')}
  const robotOnScene=mode==='design'&&!installation&&phonePanel==='scene'&&!partMode
  const mobileScene=()=>{Installation(false);switchMode('design');Tool('select');PhonePanel('scene')}
@@ -660,7 +681,7 @@ function App(){
  {mode!=='catalog'&&mode!=='design'&&<main className="report-page" ref={report}/>}</div>
  <footer className="status"><span><FileBox size={14}/>{p.name}</span><span>{p.modules.length} modul</span><span>{a.parts.length} detal</span><span>{a.sheets.length} list</span>{a.unplaced?.length>0&&<button onClick={()=>switchMode('nesting')}>{a.unplaced.length} detal sig‘madi</button>}<div className="fill"/><span>Jami narx</span><strong>{money(a.totals.total)}</strong></footer>
  {note&&<div role="status" className="toast"><Check size={16}/>{note}</div>}
- {dialog==='voice-workshop'?<VoiceWorkshop module={m} part={partMode?selectedPart:undefined} execute={executeLiveVoice} close={()=>D('')} otherAI={()=>D('assistant')}/>:dialog==='workshopPro'?<WorkshopPro project={p} analysis={a} selected={m} edit={workshopEdit} close={()=>D('')} scene={sc.current} openAI={(prompt:string)=>{setAssistantPrompt(prompt);D('assistant')}}/>:dialog==='business'?<BusinessCenter key={p.jobId} project={p} projectKey={active.token?.id||p.jobId} analysis={a} close={()=>D('')} updateProject={edit} createFromVoice={(modules:any[])=>{try{if(!Array.isArray(modules)||!modules.length)throw Error('Natijada loyiha modullari topilmadi. Matnni o‘zgartiring va qayta urinib ko‘ring.');const project=makeProject('Ovozdan tuzilgan loyiha',modules);if(project.modules.length!==modules.length)throw Error('Modullar loyihaga qo‘shilmadi. Qayta urinib ko‘ring.');newTab(project);D('');toast('Yangi loyiha yaratildi — yuqoridagi loyiha tabiga o‘tdim.')}catch(error:any){toast(error?.message||'Loyiha yaratilmadi.');return false}return true}}/>:['wall','releases','remake','hardwareStock','partLabels'].includes(dialog)?<ProductionWorkflow key={dialog}
+ {dialog==='voice-workshop'?<VoiceWorkshop module={m} part={partMode?selectedPart:undefined} execute={executeLiveVoice} close={()=>D('')} otherAI={()=>D('assistant')}/>:dialog==='workshopPro'?<WorkshopPro project={p} analysis={a} selected={m} edit={workshopEdit} close={()=>D('')} scene={sc.current} openAI={(prompt:string)=>{setAssistantPrompt(prompt);D('assistant')}}/>:dialog==='business'?<BusinessCenter key={p.jobId} project={p} projectKey={active.token?.id||p.jobId} analysis={a} close={()=>D('')} updateProject={edit} createFromVoice={(modules:any[])=>{try{if(!Array.isArray(modules)||!modules.length)throw Error('Natijada loyiha modullari topilmadi. Matnni o‘zgartiring va qayta urinib ko‘ring.');const project=makeProject('Ovozdan tuzilgan loyiha',modules);if(project.modules.length!==modules.length)throw Error('Modullar loyihaga qo‘shilmadi. Qayta urinib ko‘ring.');openNewDraft(()=>project);D('');toast('Yangi loyiha yaratildi — yuqoridagi loyiha tabiga o‘tdim.')}catch(error:any){toast(error?.message||'Loyiha yaratilmadi.');return false}return true}}/>:['wall','releases','remake','hardwareStock','partLabels'].includes(dialog)?<ProductionWorkflow key={dialog}
    type={dialog} project={p} selected={m} analysis={a} close={()=>D('')} applyWall={applyWallPlan}
    exportPdf={exportProductionPdf} approve={approveRelease} saveFile={api.saveFile} edit={edit}/>:['presets','batch','review','assembly'].includes(dialog)?<ProductionTools key={dialog} type={dialog} project={p}
    module={m} analysis={a} close={()=>D('')} applyPreset={useCabinetPreset} applyBatch={applyModuleBatch}
@@ -669,8 +690,8 @@ function App(){
    saveCard={saveAssemblyCard}/>:['stockfit','usage','market','voice'].includes(dialog)?<InnovationHub type={dialog} project={p} selected={m} analysis={a}
     stock={stock} scene={sc.current} close={()=>D('')} apply={applyInnovation}
     onClone={(copy:any)=>{newTab(parseProject(copy.content),false,copy.token);toast('Shablon nusxasi bulutga saqlandi.')}}
-    onPhotoCreate={(draft:any)=>{newTab(withRememberedCarcassThickness(parseProject(JSON.stringify(draft))),true,null);D('');toast('Suratdan qoralama ochildi. O‘lchamlarni tekshiring.')}}/>
-    :dialog==='stock'?<div className="scrim"><section className="dialog workshop-stock"><header><h2>Qoldiq plitalar ombori</h2><button onClick={()=>D('')}>Yopish</button></header><div className="dialog-body workshop-form"><StockPanel project={p} state={stock} signature={signature} cut={cut} analysis={a}/></div></section></div>:dialog==='assistant'?<AssistantDialog selectedId={m?.id} onApplyAction={applyAssistantAction} robotMood={robotMood} onRobotMood={chooseRobot} close={()=>{D('');reactRobot(robotMood)}} project={p} initialMode='advice' initialPrompt={assistantPrompt} onCreate={(project:any,keepOpen?:boolean)=>{newTab(withRememberedCarcassThickness(parseProject(JSON.stringify(project))));if(!keepOpen)D('');reactRobot('ready');toast('AI qoralamasi ochildi')}}/>:dialog==='sellerImport'?<SellerImportDialog initialId={sellerModel} api={portfolio} openFile={()=>browserStudio.open()} add={addSeller} newProject={newSeller} close={()=>{setSellerModel(undefined);D('')}}/>:dialog==='portfolio'?<PortfolioDialog project={p} close={()=>D('')} api={portfolio} connectionCode={portfolioDevice} onConnected={()=>{clearDeviceLink();setPortfolioDevice(undefined)}}/>:dialog==='share'?<ShareDialog project={p} projectKey={active.token?.id||p.jobId} price={a.totals.total} close={()=>D('')}/>:dialog&&dialog!=='cloud'&&<Dialog key={dialog} type={dialog} quit={()=>D('')} ok={accept} p={dialog==='close'?tabs.find(s=>s.id===closing.current)?.project||p:p} m={m} a={a} target={!allMaterials&&m?.kind==='panel'?'front':target} allMaterials={allMaterials} setAllMaterials={AllMaterials} setMaterialTarget={Target}/> }
+    onPhotoCreate={(draft:any)=>{openNewDraft(()=>withRememberedCarcassThickness(parseProject(JSON.stringify(draft))));D('');toast('Suratdan qoralama ochildi. O‘lchamlarni tekshiring.')}}/>
+    :dialog==='stock'?<div className="scrim"><section className="dialog workshop-stock"><header><h2>Qoldiq plitalar ombori</h2><button onClick={()=>D('')}>Yopish</button></header><div className="dialog-body workshop-form"><StockPanel project={p} state={stock} signature={signature} cut={cut} analysis={a}/></div></section></div>:dialog==='assistant'?<AssistantDialog selectedId={m?.id} onApplyAction={applyAssistantAction} robotMood={robotMood} onRobotMood={chooseRobot} close={()=>{D('');reactRobot(robotMood)}} project={p} initialMode='advice' initialPrompt={assistantPrompt} onCreate={(project:any,keepOpen?:boolean)=>{openNewDraft(()=>withRememberedCarcassThickness(parseProject(JSON.stringify(project))));if(!keepOpen)D('');reactRobot('ready');toast('AI qoralamasi ochildi')}}/>:dialog==='sellerImport'?<SellerImportDialog initialId={sellerModel} api={portfolio} openFile={()=>browserStudio.open()} add={addSeller} newProject={newSeller} close={()=>{setSellerModel(undefined);D('')}}/>:dialog==='portfolio'?<PortfolioDialog project={p} close={()=>D('')} api={portfolio} connectionCode={portfolioDevice} onConnected={()=>{clearDeviceLink();setPortfolioDevice(undefined)}}/>:dialog==='share'?<ShareDialog project={p} projectKey={active.token?.id||p.jobId} price={a.totals.total} close={()=>D('')}/>:dialog&&dialog!=='cloud'&&<Dialog key={dialog} type={dialog} quit={()=>D('')} ok={accept} p={dialog==='close'?tabs.find(s=>s.id===closing.current)?.project||p:p} m={m} a={a} target={!allMaterials&&m?.kind==='panel'?'front':target} allMaterials={allMaterials} setAllMaterials={AllMaterials} setMaterialTarget={Target}/> }
  {error&&<div className="scrim"><section className="dialog"><header><h2>Amalni bajarib bo‘lmadi</h2></header><div className="dialog-body"><p>{error}</p><button className="primary" onClick={()=>E('')}>Yopish</button></div></section></div>}
  </div>
 }

@@ -94,6 +94,7 @@ function sheetProfileForm(a, settings, api) {
   submit.type='submit';
   const form=el('form','',
     note('Tur bo‘yicha narx shu turdagi barcha listlarga qo‘llanadi. Bo‘sh maydon odatiy o‘lcham yoki materialning o‘z narxini ishlatadi.'),
+    note('Qo‘llangan qiymatlar hisobingizda saqlanadi va yangi loyihalarda avtomatik ishlatiladi.'),
     table(['Material turi',...fields.map(([,label])=>label)],inputs.map(([type,entries])=>[type,...entries.map(([,input])=>input)])),submit);
   form.onsubmit=event=>{
     event.preventDefault();

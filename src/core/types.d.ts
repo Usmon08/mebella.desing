@@ -1,3 +1,4 @@
+export type SheetProfiles=Partial<Record<'LDSP'|'MDF'|'Akril',{w?:number;h?:number;price?:number}>>;
 /** Furniture design and cutting dimensions are in millimetres. Monetary values are UZS. */
 export interface ModuleTemplate {
   id:string; name:string; category:string; kind:string; w:number; h:number; d:number;
@@ -78,7 +79,7 @@ export interface Settings {
   sawRespectGrain?:boolean;sawRemnantLong?:number;sawRemnantShort?:number;sawRemnantArea?:number;sawPackageHeight?:number;sawPackageFill?:number;sawEstimatedFill?:number;
   sawMaterialBilling?:'sheet'|'netArea';sawCutBilling?:'sheet'|'length'|'perimeter'|'netArea'|'partArea';sawCutUnitPrice?:number;
   edgeWaste:number;labor:number;laborBasis:'module'|'area';laborPerM2:number;delivery:number;extra:number;markup:number;sheetW?:number;sheetH?:number;
-  sheetProfiles?:Partial<Record<'LDSP'|'MDF'|'Akril',{w?:number;h?:number;price?:number}>>;
+  sheetProfiles?:SheetProfiles;
   materialPrices?:Record<string,number>;worktopPrices?:Record<string,number>;glassPrices?:Record<string,number>;hardwarePrices?:Record<string,number>;worktop?:StraightWorktop;
   cuttingPrices?:Record<string,number>;edgeServicePrices?:Record<string,number>;drillingPrices?:Record<string,number>;
 }
