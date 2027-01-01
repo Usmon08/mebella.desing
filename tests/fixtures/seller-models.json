@@ -1,0 +1,144 @@
+[
+  {
+    "name": "Ikki eshikli oshxona shkafi",
+    "modules": [
+      {
+        "id": "41c71d93-8614-41b2-9e03-f6221e546c24",
+        "templateId": "mbl-01",
+        "kind": "base",
+        "w": 800,
+        "h": 860,
+        "d": 560,
+        "x": 0,
+        "y": 0,
+        "z": 100,
+        "rotation": 0,
+        "thickness": 16,
+        "body": "sonoma",
+        "front": "oak",
+        "back": "hdf",
+        "worktop": "worktop",
+        "leg": 100,
+        "shelves": 2,
+        "doors": 2,
+        "drawers": 0,
+        "category": "Pastki modul",
+        "cornerStyle": null,
+        "hasOven": false,
+        "hasMicrowave": false,
+        "liftType": null,
+        "runnerLen": 0,
+        "name": "Modul 1"
+      }
+    ],
+    "materials": [],
+    "settings": {
+      "gap": 2,
+      "margin": 10,
+      "kitchenStyle": "facadeless",
+      "lowerCabinetLayout": 1,
+      "sinkFrontWorktopLayout": 1
+    },
+    "room": {
+      "w": 4000,
+      "h": 2800,
+      "d": 4000
+    },
+    "format": "Mebel3D",
+    "version": 2
+  },
+  {
+    "name": "To‘rt tortmali komod",
+    "modules": [
+      {
+        "id": "8b831443-9441-4f93-8887-caa8af315fa6",
+        "templateId": "mbl-09",
+        "kind": "drawer",
+        "w": 400,
+        "h": 860,
+        "d": 560,
+        "x": 0,
+        "y": 0,
+        "z": 100,
+        "rotation": 0,
+        "thickness": 16,
+        "body": "graywood",
+        "front": "oak",
+        "back": "hdf",
+        "worktop": "worktop",
+        "leg": 100,
+        "shelves": 0,
+        "doors": 0,
+        "drawers": 4,
+        "category": "Pastki modul",
+        "cornerStyle": null,
+        "hasOven": false,
+        "hasMicrowave": false,
+        "liftType": null,
+        "runnerLen": 450,
+        "name": "Modul 1"
+      }
+    ],
+    "materials": [],
+    "settings": {
+      "gap": 2,
+      "margin": 10,
+      "kitchenStyle": "gola",
+      "lowerCabinetLayout": 1,
+      "sinkFrontWorktopLayout": 1
+    },
+    "room": {
+      "w": 4000,
+      "h": 2800,
+      "d": 4000
+    },
+    "format": "Mebel3D",
+    "version": 2
+  },
+  {
+    "name": "Shisha fasadli vitrina",
+    "modules": [
+      {
+        "id": "3c3f14cf-4122-4a7e-af6a-d22824933027",
+        "templateId": "mod69",
+        "kind": "open",
+        "w": 600,
+        "h": 600,
+        "d": 350,
+        "x": 0,
+        "y": 1450,
+        "z": 0,
+        "rotation": 0,
+        "thickness": 16,
+        "body": "cream",
+        "front": "glazing",
+        "back": "hdf",
+        "worktop": null,
+        "leg": 0,
+        "shelves": 1,
+        "doors": 1,
+        "drawers": 0,
+        "category": "Yuqori modul",
+        "hasOven": false,
+        "sliding": false,
+        "runnerLen": 0,
+        "name": "Modul 1"
+      }
+    ],
+    "materials": [],
+    "settings": {
+      "gap": 2,
+      "margin": 10,
+      "kitchenStyle": "handles",
+      "lowerCabinetLayout": 1,
+      "sinkFrontWorktopLayout": 1
+    },
+    "room": {
+      "w": 4000,
+      "h": 2800,
+      "d": 4000
+    },
+    "format": "Mebel3D",
+    "version": 2
+  }
+]

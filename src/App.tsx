@@ -39,7 +39,9 @@ import {commitAssistantAction,previewAssistantAction} from './core/assistantActi
 import {instantiatePersonalTemplate} from './core/personalTemplates.js'
 import {UstaRobot,type RobotMood} from './ui/UstaRobot'
 import {PortfolioDialog} from './ui/PortfolioDialog'
-import {portfolio,deviceLink,clearDeviceLink} from '../web/portfolio'
+import {portfolio,deviceLink,clearDeviceLink,takeSellerModel} from '../web/portfolio'
+import {SellerImportDialog} from './ui/SellerImportDialog'
+import {freshSellerProject,insertSellerModel} from './core/sellerModelImport.js'
 import {CloudDialog} from '../web/CloudDialog'
 import {InnovationHub} from './ui/InnovationHub'
 import {AccessClock} from '../web/AccessClock'
@@ -54,6 +56,8 @@ function App(){
  const active=tabs[index]||tabs[0],p=active.project,m=p.modules.find((v:any)=>v.id===active.selected)
  const [mode,Mode]=useState('design'),[dialog,D]=useState(''),[menu,Menu]=useState(''),[tool,Tool]=useState('select'),[view,V]=useState('3d'),[target,Target]=useState('front')
  const [portfolioDevice,setPortfolioDevice]=useState(deviceLink)
+ const [sellerModel,setSellerModel]=useState(takeSellerModel)
+ useEffect(()=>{if(sellerModel)D('sellerImport')},[sellerModel])
  useEffect(()=>{if(portfolioDevice)D('portfolio')},[portfolioDevice])
  const [allMaterials,AllMaterials]=useState(false)
  const [facadesHidden,setFacadesHidden]=useState(false)
@@ -214,6 +218,12 @@ function App(){
    if(v.kind==='custom'){Tool('parts');setPartId(v.id+'/manual1');if(isMobile)PhonePanel('properties')}
    reactRobot('cabinet');toast(v.name+' qo‘shildi');return true
  }
+ function addSeller(raw:any){
+   const result=insertSellerModel(raw,p)
+   mapTab(s=>({...editSession(s,project=>{project.materials=result.materials;project.modules.push(...result.modules)}),selected:result.modules[0].id}))
+   pendingPanelFocus.current=result.modules[0].id;Tool('select');switchMode('design');toast(result.modules.length+' ta Seller moduli qo‘shildi');return true
+ }
+ function newSeller(raw:any){newTab(freshSellerProject(raw));Tool('select');toast('Seller modeli yangi loyiha sifatida ochildi')}
  function addPersonal(entry:any){
    try{const result=instantiatePersonalTemplate(entry,p,nextPosition)
      mapTab(s=>({...editSession(s,project=>{project.materials=result.materials;project.hardwareCatalog=result.hardwareCatalog;project.modules.push(result.module)}),selected:result.module.id}))
@@ -555,7 +565,7 @@ function App(){
   const cmd=ctrl?({s:e.shiftKey?'saveAs':'save',o:'open',n:'new',z:e.shiftKey?'redo':'undo',y:'redo',d:'copy',p:'print'} as any)[k]:k==='delete'?'delete':null
   if(cmd){e.preventDefault();actions.current.commands[cmd]()}
  };window.addEventListener('keydown',handler);return ()=>window.removeEventListener('keydown',handler)},[dialog,error])
- const catProps={project:p,selected:m,library,setLibrary,add,addPersonal,preset:(s:string)=>newTab(example(s)),custom:()=>D('custom'),hardware:extra}
+ const catProps={project:p,selected:m,library,setLibrary,add,addPersonal,openSeller:()=>{setSellerModel(undefined);D('sellerImport')},preset:(s:string)=>newTab(example(s)),custom:()=>D('custom'),hardware:extra}
  const openAssistant=()=>{switchMode('design');MobileMenu('');setAssistantPrompt('');chooseRobot('help');D('voice-workshop')}
  const robotOnScene=mode==='design'&&!installation&&phonePanel==='scene'&&!partMode
  const mobileScene=()=>{Installation(false);switchMode('design');Tool('select');PhonePanel('scene')}
@@ -651,7 +661,7 @@ function App(){
     stock={stock} scene={sc.current} close={()=>D('')} apply={applyInnovation}
     onClone={(copy:any)=>{newTab(parseProject(copy.content),false,copy.token);toast('Shablon nusxasi bulutga saqlandi.')}}
     onPhotoCreate={(draft:any)=>{newTab(withRememberedCarcassThickness(parseProject(JSON.stringify(draft))),true,null);D('');toast('Suratdan qoralama ochildi. O‘lchamlarni tekshiring.')}}/>
-    :dialog==='stock'?<div className="scrim"><section className="dialog workshop-stock"><header><h2>Qoldiq plitalar ombori</h2><button onClick={()=>D('')}>Yopish</button></header><div className="dialog-body workshop-form"><StockPanel project={p} state={stock} signature={signature} cut={cut} analysis={a}/></div></section></div>:dialog==='assistant'?<AssistantDialog selectedId={m?.id} onApplyAction={applyAssistantAction} robotMood={robotMood} onRobotMood={chooseRobot} close={()=>{D('');reactRobot(robotMood)}} project={p} initialMode='advice' initialPrompt={assistantPrompt} onCreate={(project:any,keepOpen?:boolean)=>{newTab(withRememberedCarcassThickness(parseProject(JSON.stringify(project))));if(!keepOpen)D('');reactRobot('ready');toast('AI qoralamasi ochildi')}}/>:dialog==='portfolio'?<PortfolioDialog project={p} close={()=>D('')} api={portfolio} connectionCode={portfolioDevice} onConnected={()=>{clearDeviceLink();setPortfolioDevice(undefined)}}/>:dialog==='share'?<ShareDialog project={p} projectKey={active.token?.id||p.jobId} price={a.totals.total} close={()=>D('')}/>:dialog&&dialog!=='cloud'&&<Dialog key={dialog} type={dialog} quit={()=>D('')} ok={accept} p={dialog==='close'?tabs.find(s=>s.id===closing.current)?.project||p:p} m={m} a={a} target={!allMaterials&&m?.kind==='panel'?'front':target} allMaterials={allMaterials} setAllMaterials={AllMaterials} setMaterialTarget={Target}/> }
+    :dialog==='stock'?<div className="scrim"><section className="dialog workshop-stock"><header><h2>Qoldiq plitalar ombori</h2><button onClick={()=>D('')}>Yopish</button></header><div className="dialog-body workshop-form"><StockPanel project={p} state={stock} signature={signature} cut={cut} analysis={a}/></div></section></div>:dialog==='assistant'?<AssistantDialog selectedId={m?.id} onApplyAction={applyAssistantAction} robotMood={robotMood} onRobotMood={chooseRobot} close={()=>{D('');reactRobot(robotMood)}} project={p} initialMode='advice' initialPrompt={assistantPrompt} onCreate={(project:any,keepOpen?:boolean)=>{newTab(withRememberedCarcassThickness(parseProject(JSON.stringify(project))));if(!keepOpen)D('');reactRobot('ready');toast('AI qoralamasi ochildi')}}/>:dialog==='sellerImport'?<SellerImportDialog initialId={sellerModel} api={portfolio} openFile={()=>browserStudio.open()} add={addSeller} newProject={newSeller} close={()=>{setSellerModel(undefined);D('')}}/>:dialog==='portfolio'?<PortfolioDialog project={p} close={()=>D('')} api={portfolio} connectionCode={portfolioDevice} onConnected={()=>{clearDeviceLink();setPortfolioDevice(undefined)}}/>:dialog==='share'?<ShareDialog project={p} projectKey={active.token?.id||p.jobId} price={a.totals.total} close={()=>D('')}/>:dialog&&dialog!=='cloud'&&<Dialog key={dialog} type={dialog} quit={()=>D('')} ok={accept} p={dialog==='close'?tabs.find(s=>s.id===closing.current)?.project||p:p} m={m} a={a} target={!allMaterials&&m?.kind==='panel'?'front':target} allMaterials={allMaterials} setAllMaterials={AllMaterials} setMaterialTarget={Target}/> }
  {error&&<div className="scrim"><section className="dialog"><header><h2>Amalni bajarib bo‘lmadi</h2></header><div className="dialog-body"><p>{error}</p><button className="primary" onClick={()=>E('')}>Yopish</button></div></section></div>}
  </div>
 }
