@@ -1,3 +1,4 @@
+import {tr} from '../i18n'
 import React,{useEffect,useState} from 'react'
 import {CheckCircle2,Copy,Download,ExternalLink,X} from 'lucide-react'
 import {browserStudio} from '../../web/browser'
@@ -89,8 +90,8 @@ export function ShareDialog({project,projectKey,price=0,close}:{project:any;proj
   }
 
   return <div className="scrim" onMouseDown={event=>{if(!busy&&event.target===event.currentTarget)close()}}>
-    <section role="dialog" aria-modal="true" aria-label="Mijozga 3D yuborish" className="dialog share-dialog">
-      <header><h2>Mijozga 3D yuborish</h2><button type="button" title="Yopish" aria-label="Yopish" disabled={busy} onClick={close}><X size={19}/></button></header>
+    <section role="dialog" aria-modal="true" aria-label={tr("Mijozga 3D yuborish")} className="dialog share-dialog">
+      <header><h2>{tr("Mijozga 3D yuborish")}</h2><button type="button" title={tr("Yopish")} aria-label={tr("Yopish")} disabled={busy} onClick={close}><X size={19}/></button></header>
       <div className="dialog-body">
         <p className="share-project">{project.name}</p>
         <section className="client-approval-card">

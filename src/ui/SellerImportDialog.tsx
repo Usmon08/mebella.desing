@@ -1,3 +1,4 @@
+import {tr} from '../i18n'
 import React,{useEffect,useState,useRef} from 'react'
 import {X,Download,Plus,ExternalLink} from 'lucide-react'
 import {readSellerModel} from '../core/sellerModelImport.js'
@@ -19,12 +20,12 @@ export function SellerImportDialog({initialId,api,openFile,add,newProject,close}
   if(!raw||busy)return
   try{(openNew?newProject:add)(raw);close()}catch(e:any){E(e?.message||'Model joylashtirilmadi.')}
  }
- return <div className="scrim"><section className="dialog workshop-stock" aria-label="Seller modelini qo‘shish"><header><h2>Seller’dan model qo‘shish</h2><button aria-label="Yopish" onClick={close}><X size={18}/></button></header><div className="dialog-body workshop-form" style={{maxHeight:'65vh',overflow:'auto'}}>
+ return <div className="scrim"><section className="dialog workshop-stock" aria-label="Seller modelini qo‘shish"><header><h2>{tr("Seller’dan model qo‘shish")}</h2><button aria-label={tr("Yopish")} onClick={close}><X size={18}/></button></header><div className="dialog-body workshop-form" style={{maxHeight:'65vh',overflow:'auto'}}>
  <p>Faqat egasi bepul tahrirlash va yuklashga ruxsat bergan M3D modellar. Mijoz ma’lumoti va eski narxlar ko‘chmaydi.</p>
- <div className="live-voice-controls"><button className="outline" disabled={busy} onClick={file}><Download size={15}/> Yuklangan M3D fayl</button><a href="https://mebella-seller.vercel.app/" target="_blank" rel="noopener noreferrer">Seller’ni ochish <ExternalLink size={13}/></a></div>
+ <div className="live-voice-controls"><button className="outline" disabled={busy} onClick={file}><Download size={15}/> {tr("Yuklangan M3D fayl")}</button><a href="https://mebella-seller.vercel.app/" target="_blank" rel="noopener noreferrer">Seller’ni ochish <ExternalLink size={13}/></a></div>
  {rows.map(row=><button key={row.id} className="outline" disabled={busy} onClick={()=>choose(row.id)}>{row.title} · {row.category}</button>)}
- {busy&&<p role="status">Model yuklanmoqda…</p>}
+ {busy&&<p role="status">{tr("Model yuklanmoqda…")}</p>}
  {error&&<p role="alert">{error}</p>}
- {selected&&<div className="property-set"><h3>{selected.name}</h3><p>{selected.modules.length} ta tahrirlanadigan modul</p><ul>{selected.modules.slice(0,12).map((m:any,i:number)=><li key={m.id}>{i+1}. {m.w} × {m.h} × {m.d} mm · {m.drawers||0} tortma</li>)}</ul><small>Bu geometriya nusxasi. Material, presadka va raskroyni ishlab chiqarishdan oldin tekshiring.</small><button className="primary" onClick={()=>commit(false)}><Plus size={16}/> Joriy loyihaga joylash</button><button className="outline" onClick={()=>commit(true)}>Yangi loyiha sifatida ochish</button></div>}
+ {selected&&<div className="property-set"><h3>{selected.name}</h3><p>{selected.modules.length} ta tahrirlanadigan modul</p><ul>{selected.modules.slice(0,12).map((m:any,i:number)=><li key={m.id}>{i+1}. {m.w} × {m.h} × {m.d} mm · {m.drawers||0} tortma</li>)}</ul><small>Bu geometriya nusxasi. Material, presadka va raskroyni ishlab chiqarishdan oldin tekshiring.</small><button className="primary" onClick={()=>commit(false)}><Plus size={16}/> {tr("Joriy loyihaga joylash")}</button><button className="outline" onClick={()=>commit(true)}>{tr("Yangi loyiha sifatida ochish")}</button></div>}
  </div></section></div>
 }

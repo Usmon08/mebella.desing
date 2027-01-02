@@ -1,3 +1,4 @@
+import {tr} from '../i18n/language.js'
 const numericFormat = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
 const priceFormat = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 });
 export const n = value => numericFormat.format(Number(value) || 0);
@@ -12,26 +13,26 @@ export function el(tag, className, ...children) {
   return node;
 }
 export function button(label, action, primary = false) {
-  const node = el('button', 'rp-btn' + (primary ? ' rp-primary' : ''), label);
+  const node = el('button', 'rp-btn' + (primary ? ' rp-primary' : ''), tr(label));
   node.type = 'button';
   node.addEventListener('click', action);
   return node;
 }
 export function section(title, ...children) {
-  return el('section', 'rp-section', el('h3', 'rp-h3', title), ...children);
+  return el('section', 'rp-section', el('h3', 'rp-h3', tr(title)), ...children);
 }
 export function summary(items) {
   return el('div', 'rp-metrics', items.map(([label, value]) =>
-    el('div', 'rp-metric', el('span', '', label), el('strong', '', value))));
+    el('div', 'rp-metric', el('span', '', tr(label)), el('strong', '', value))));
 }
 export function table(headings, rows) {
   const grid = el('table', 'rp-table',
-    el('thead', '', el('tr', '', headings.map(h => el('th', '', h)))),
+    el('thead', '', el('tr', '', headings.map(h => el('th', '', tr(h))))),
     el('tbody', '', rows.map(row => el('tr', '', row.map(c => el('td', '', c))))));
   return el('div', 'rp-scroll', grid);
 }
 export function field(label, control) {
-  return el('label', 'rp-field', el('span', '', label), control);
+  return el('label', 'rp-field', el('span', '', tr(label)), control);
 }
 export function select(choices, value, change) {
   const input = el('select', 'rp-input', choices.map(([id, name]) => {
@@ -52,10 +53,10 @@ export function check(label, checked, change) {
   const input = el('input', '');
   Object.assign(input, { type: 'checkbox', checked });
   if (change) input.addEventListener('change', () => change(input.checked));
-  return el('label', 'rp-check', input, label);
+  return el('label', 'rp-check', input, tr(label));
 }
-export function empty(label) { return el('p', 'rp-empty', label); }
-export function note(label) { return el('p', 'rp-note', label); }
+export function empty(label) { return el('p', 'rp-empty', tr(label)); }
+export function note(label) { return el('p', 'rp-note', tr(label)); }
 export const materialMap = analysis => new Map((analysis.materials || []).map(m => [m.id, m]));
 export const matName = (lookup, id) => lookup.get(id)?.name || id;
 export function safeName(value) {

@@ -1,3 +1,4 @@
+import {tr} from '../src/i18n'
 import React,{useEffect,useState} from 'react'
 import {loadWorkshopRelease,shopDocumentKey} from './workflowDocuments'
 import {useAccountDocument} from './accountDocuments'
@@ -33,8 +34,8 @@ function WorkshopRelease({release,partCode}:any){
    <p>{part.module} · {part.dimensions?.join(' × ')} mm · Material: {part.materialName||part.material}</p>
    <label className="form-row">Ishlab chiqarish holati<select aria-label="Ishlab chiqarish holati" value={status(part.code)} disabled={!doc.ready||doc.busy||!navigator.onLine} onChange={e=>void save(e.target.value)}>{partStages.map(s=><option key={s}>{s}</option>)}</select></label>
    <p>Kromka (mm): {Object.values(edgeCodes).map((key,i)=>key+'='+String(part.edges?.[i]??0)).join(' · ')}</p>
-   <h3>Presadka</h3>
-   {part.holes?.length?<div className="rp-scroll"><table className="rp-table"><thead><tr><th>Turi</th><th>Yuza</th><th>X</th><th>Y</th><th>Ø</th><th>Chuqurlik</th></tr></thead><tbody>{part.holes.map((h:any,i:number)=>{let row:any=[];try{const parsed=JSON.parse(h);if(Array.isArray(parsed))row=parsed}catch{};return <tr key={i}>{row.slice(0,6).map((v:any,k:number)=><td key={k}>{String(v)}</td>)}</tr>})}</tbody></table></div>:<p>Teshik yo‘q.</p>}
+   <h3>{tr("Presadka")}</h3>
+   {part.holes?.length?<div className="rp-scroll"><table className="rp-table"><thead><tr><th>{tr("Turi")}</th><th>Yuza</th><th>X</th><th>Y</th><th>Ø</th><th>{tr("Chuqurlik")}</th></tr></thead><tbody>{part.holes.map((h:any,i:number)=>{let row:any=[];try{const parsed=JSON.parse(h);if(Array.isArray(parsed))row=parsed}catch{};return <tr key={i}>{row.slice(0,6).map((v:any,k:number)=><td key={k}>{String(v)}</td>)}</tr>})}</tbody></table></div>:<p>Teshik yo‘q.</p>}
    <p className="rp-note">Ishlab chiqarishda aynan shu versiya ZIPidagi chizmalarni ishlating. Holatni o‘zgartirish ombordagi materialni avtomatik yechmaydi.</p>
   </>}
   {message&&<p role="status">{message}</p>}

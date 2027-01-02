@@ -1,3 +1,4 @@
+import {tr} from '../i18n'
 import React,{useEffect,useMemo,useState} from 'react'
 import {warehouseRevision} from '../../web/warehouse'
 import {WarehouseStatus} from './WarehouseStatus'
@@ -20,7 +21,7 @@ export function ProductionWorkflow({type,project,selected,analysis,close,applyWa
   approve,saveFile,edit}:any){
   return <div className="scrim" onMouseDown={e=>{if(e.target===e.currentTarget)close()}}>
     <section className="dialog wide" role="dialog" aria-modal="true" aria-label={titles[type]}>
-      <header><h2>{titles[type]}</h2><button onClick={close}>Yopish</button></header>
+      <header><h2>{titles[type]}</h2><button onClick={close}>{tr("Yopish")}</button></header>
       <div className="dialog-body">
         {type==='wall'&&<Wall project={project} analysis={analysis} apply={applyWall}/>}
         {type==='releases'&&<Releases project={project} analysis={analysis} approve={approve} saveFile={saveFile} edit={edit}/>}
@@ -122,10 +123,10 @@ function Releases({project,analysis,approve,saveFile,edit}:any){
     </>}
     <h3>Ustaxona va montaj bosqichlari</h3>
     <p className="rp-note">Holat, mas’ul usta va muddat loyiha bilan birga saqlanadi.</p>
-    <div className="production-picker"><table className="rp-table production-stock"><thead><tr><th>Bosqich</th><th>Holat</th><th>Mas’ul</th><th>Muddat</th></tr></thead><tbody>{workStages.map(([key,label])=>{
+    <div className="production-picker"><table className="rp-table production-stock"><thead><tr><th>Bosqich</th><th>{tr("Holat")}</th><th>Mas’ul</th><th>Muddat</th></tr></thead><tbody>{workStages.map(([key,label])=>{
       const stage=project.settings?.workStages?.[key]||{}
       const change=(field:string,value:string)=>edit((p:any)=>{p.settings.workStages={...(p.settings.workStages||{}),[key]:{...(p.settings.workStages?.[key]||{}),[field]:value,updatedAt:Date.now()}}})
-      return <tr key={key}><td>{label}</td><td><select aria-label={label+' holati'} value={stage.status||'pending'} onChange={e=>change('status',e.target.value)}><option value="pending">Kutilmoqda</option><option value="working">Bajarilmoqda</option><option value="done">Tayyor</option></select></td><td><input aria-label={label+' mas’uli'} value={stage.assignee||''} maxLength={80} onChange={e=>change('assignee',e.target.value)}/></td><td><input aria-label={label+' muddati'} type="date" value={stage.due||''} onChange={e=>change('due',e.target.value)}/></td></tr>
+      return <tr key={key}><td>{label}</td><td><select aria-label={label+' holati'} value={stage.status||'pending'} onChange={e=>change('status',e.target.value)}><option value="pending">Kutilmoqda</option><option value="working">Bajarilmoqda</option><option value="done">{tr("Tayyor")}</option></select></td><td><input aria-label={label+' mas’uli'} value={stage.assignee||''} maxLength={80} onChange={e=>change('assignee',e.target.value)}/></td><td><input aria-label={label+' muddati'} type="date" value={stage.due||''} onChange={e=>change('due',e.target.value)}/></td></tr>
     })}</tbody></table></div>
   </>
 }
@@ -168,7 +169,7 @@ function Hardware({project,analysis,saveFile}:any){
     <WarehouseStatus onRefresh={()=>{S(readHardwareStock());R(warehouseRevision('hardware'));M('Bulutdagi qoldiq yuklandi.')}}/>
     <p>Loyihaga kerak bo‘lgan furnituradan {missing.length} turini xarid qilish kerak.</p>
     <div className="production-picker"><table className="rp-table production-stock">
-      <thead><tr><th>Furnitura</th><th>Kerak</th><th>Omborda</th><th>Xarid</th></tr></thead>
+      <thead><tr><th>{tr("Furnitura")}</th><th>Kerak</th><th>Omborda</th><th>Xarid</th></tr></thead>
       <tbody>{analysis.hardware.map((row:any)=><tr key={row.id}>
         <td>{row.name}</td><td>{quantity.format(row.qty)} {row.unit}</td>
         <td><input disabled={busy} aria-label={row.name+' ombor qoldig‘i'} type="number" min="0" step="any"

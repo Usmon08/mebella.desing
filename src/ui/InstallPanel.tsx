@@ -1,3 +1,4 @@
+import {tr} from '../i18n'
 import React,{useState,useEffect,useLayoutEffect} from 'react'
 import {installationChecks,showChecks} from '../scene/installation.js'
 export function InstallPanel({project,scene,edit,close}){
@@ -11,7 +12,7 @@ export function InstallPanel({project,scene,edit,close}){
  const widthValues=['floor','middle','ceiling'].map(k=>Number(wall[k])).filter(v=>v>0)
  const narrowest=widthValues.length?Math.min(...widthValues):0
  const cabinetWidth=project.modules.filter(m=>m.kind!=='countertop').reduce((sum,m)=>sum+(Number(m.w)||0),0)
- return <aside className="workshop-panel workshop-form"><button className="outline" onClick={close}>Yopish</button><h2>Montaj tekshiruvi</h2>
+ return <aside className="workshop-panel workshop-form"><button className="outline" onClick={close}>{tr("Yopish")}</button><h2>Montaj tekshiruvi</h2>
  <h3>Joyida o‘lchash dalolatnomasi</h3>
  <p>Devor enini pol, o‘rta va shift balandligida o‘lchang. Diagonallar qiyshiqlikni aniqlashga yordam beradi. Millimetrda kiriting.</p>
  <div className="work-fields">{[['floor','Pol yonida'],['middle','O‘rtada'],['ceiling','Shift yonida'],['diagonalA','Diagonal 1'],['diagonalB','Diagonal 2']].map(([key,label])=><label key={key}>{label}<input aria-label={label} type="number" min="0" max="100000" value={wall[key]??''} onChange={e=>saveSurvey(key,e.target.value===''?'':Number(e.target.value))}/></label>)}</div>

@@ -1,3 +1,4 @@
+import {tr} from '../i18n'
 import React,{useState} from 'react'
 import {panelSawOptions} from '../core/panelSawEngine.js'
 import {confirmCut,updateStock} from '../core/offcuts.js'
@@ -14,7 +15,7 @@ export function StockPanel({project,state,signature,cut,analysis:a}){
    const w=Number(data.get('w')),h=Number(data.get('h')),reverse=data.get('axis')==='h'
    change(s=>s.pieces.push({id:crypto.randomUUID(),material:mat,t:Number(data.get('t')),w:reverse?h:w,h:reverse?w:h,location:String(data.get('place')).trim()}),'Qoldiq omborga kiritildi.')
  }}>
- <label>Material<select value={mat} onChange={e=>M(e.target.value)}>{mats.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
+ <label>{tr("Material")}<select value={mat} onChange={e=>M(e.target.value)}>{mats.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
  <div className="work-fields">{[['w','Eni',600],['h','Bo‘yi',400],['t','Qalinligi',mats.find(m=>m.id===mat)?.thickness||16]].map(([k,n,v])=><label key={String(k)+String(k==='t'?mat:'')}>{n}, mm<input required name={k} type="number" min="1" max={k==='t'?100:15000} defaultValue={v}/></label>)}</div>
  <label>Tola yo‘nalishi<select name="axis"><option value="w">Eni bo‘ylab</option><option value="h">Bo‘yi bo‘ylab</option></select></label>
  <label>Saqlash joyi<input name="place" required maxLength={80} defaultValue="Sex"/></label><button className="outline">Omborga qo‘shish</button></form>

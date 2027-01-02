@@ -1,3 +1,4 @@
+import {tr,catalogLabel} from '../i18n'
 import {wardrobeCollection,wardrobeSetByModule,wardrobeInterior,wardrobeShelfFraction,wardrobeRodFractions,wardrobeDrawerHeight} from '../core/wardrobeCollection.js'
 import React from 'react'
 import {partsForModule} from '../core/parametricEngine.js'
@@ -106,15 +107,16 @@ function StructurePreview({module}:{module:ModuleTemplate}){
 function ModuleCard({module,selected,onAdd}: {module:ModuleTemplate;selected:boolean;onAdd:()=>void}) {
   const dimensions = [module.w,module.h,module.d].join(' × ') + ' mm'
   const set = wardrobeSetByModule(module.id)
+  const label = stockIds.has(module.id)?catalogLabel(set ? module.name.split(' · ')[1] : module.name):module.name
   const thumb = set ? undefined : thumbnailId(module)
   return <button type="button" className={'library-module-card'+(selected?' is-selected':'')}
-    title={module.name+' · '+dimensions+' · Loyihaga qo‘shish'} onClick={onAdd}>
+    title={label+' · '+dimensions+' · '+tr('Loyihaga qo‘shish')} onClick={onAdd}>
     <span className="library-media">
       {set ? <CollectionPreview module={module}/> : module.tvSpec ? <TvPreview module={module}/> : module.layoutSpec||isWardrobeSection(module)||module.id.startsWith('extra-') ? <StructurePreview module={module}/> : thumb ? <img loading="lazy" decoding="async" src={'./assets/catalog-thumbs/'+thumb+'.webp'} alt=""/> : <Box size={39} strokeWidth={1.25}/>}
       <span className="library-add" aria-hidden="true"><Plus size={15}/></span>
     </span>
     <span className="library-card-info">
-      <strong>{set ? module.name.split(' · ')[1] : module.name}</strong>
+      <strong>{label}</strong>
       <span className="library-dimensions">{set ? `${module.shelves} tokcha · ${module.drawers} tortma · ${wardrobeRodFractions(wardrobeInterior(module)).length} quvur` : dimensions}</span>
       {module.tvSpec&&<span className="library-dimensions">{module.tvSpec.measured?"Suratdagi asosiy o‘lchamlar":"Surat asosida · taxminiy o‘lchamlar"}</span>}
     </span>
@@ -154,7 +156,7 @@ export function Catalog({project,selected,library,setLibrary,add,preset,custom,h
   const all = [...catalog,...(project.customCatalog || [])]
   const groups = (term ? categories : [category]).map(title=>({
     title,
-    modules:orderModules(all.filter(item=>item.category===title && searchable(item.name+' '+item.category+' '+item.id).includes(term)))
+    modules:orderModules(all.filter(item=>item.category===title && searchable(item.name+' '+(stockIds.has(item.id)?catalogLabel(item.name):'')+' '+item.category+' '+tr(item.category)+' '+item.id).includes(term)))
   })).filter(group=>group.modules.length)
   const matchingWardrobes=new Set(groups.flatMap(group=>group.modules.filter(module=>wardrobeSetByModule(module.id)).map(module=>module.id)))
   const sets=wardrobeCollection.filter(set=>set.modules.some(module=>matchingWardrobes.has(module.id)))
@@ -167,7 +169,7 @@ export function Catalog({project,selected,library,setLibrary,add,preset,custom,h
     if(projectShape && plan?.shape!==projectShape || projectLevels && String(plan?.levels)!==projectLevels)return false
     const size='size' in item?item.size:''
     const shapeWords=plan?.shape==='u'?' U shakli P shakli Pe shakli':''
-    return searchable(item.name+' '+size+shapeWords).includes(term)
+    return searchable(item.name+' '+catalogLabel(item.name)+' '+size+shapeWords).includes(term)
   })
   const projectsPerPage=12
   const maxProjectPage=Math.max(0,Math.ceil(projects.length/projectsPerPage)-1)
@@ -180,42 +182,42 @@ export function Catalog({project,selected,library,setLibrary,add,preset,custom,h
   const heading = term ? 'Qidiruv natijalari' : page==='Modullar' ? category : page==='Loyihalar' ? 'Namunaviy loyihalar' : 'Furnitura'
   const size = page==='Modullar' ? 'modul' : page==='Loyihalar' ? 'loyiha' : 'tur'
 
-  return <section className={'library'+(isFull?' library-full':' library-sidebar')} aria-label="Mebel kutubxonasi">
+  return <section className={'library'+(isFull?' library-full':' library-sidebar')} aria-label={tr("Mebel kutubxonasi")}>
     <header className="library-header">
       <div className="library-title">
-        {isFull && <button type="button" className="library-icon" onClick={navigate} title="Konstruktorga qaytish" aria-label="Konstruktorga qaytish"><ArrowLeft size={19}/></button>}
-        <h2>Mebel kutubxonasi</h2>
-        {!isFull && <button type="button" className="library-icon" onClick={navigate} title="To‘liq katalog" aria-label="To‘liq katalog"><Maximize2 size={16}/></button>}
+        {isFull && <button type="button" className="library-icon" onClick={navigate} title={tr("Konstruktorga qaytish")} aria-label={tr("Konstruktorga qaytish")}><ArrowLeft size={19}/></button>}
+        <h2>{tr("Mebel kutubxonasi")}</h2>
+        {!isFull && <button type="button" className="library-icon" onClick={navigate} title={tr("To‘liq katalog")} aria-label={tr("To‘liq katalog")}><Maximize2 size={16}/></button>}
       </div>
       <div className="library-header-actions">
         <label className="library-search">
           <Search size={16}/>
           <input type="search" value={query} onChange={event=>setQuery(event.target.value)}
-            placeholder="Katalogdan qidiring" aria-label="Katalogdan qidirish"/>
-          {query && <button type="button" onClick={()=>setQuery('')} title="Qidiruvni tozalash" aria-label="Qidiruvni tozalash"><X size={15}/></button>}
+            placeholder={tr("Katalogdan qidiring")} aria-label={tr("Katalogdan qidirish")}/>
+          {query && <button type="button" onClick={()=>setQuery('')} title={tr("Qidiruvni tozalash")} aria-label={tr("Qidiruvni tozalash")}><X size={15}/></button>}
         </label>
-        {isFull && <button className="primary library-new" type="button" onClick={custom}><Plus size={16}/>Yangi modul</button>}
+        {isFull && <button className="primary library-new" type="button" onClick={custom}><Plus size={16}/>{tr("Yangi modul")}</button>}
       </div>
     </header>
-    <button type="button" className="outline" style={{margin:'6px 10px'}} onClick={openSeller}><Plus size={15}/> Seller’dan model qo‘shish</button>
-    <nav className="library-tabs" aria-label="Kutubxona turlari">
-      {pages.map(pageName=><button key={pageName} type="button" aria-pressed={page===pageName} onClick={()=>setPage(pageName)}>{pageName}</button>)}
+    <button type="button" className="outline" style={{margin:'6px 10px'}} onClick={openSeller}><Plus size={15}/> {tr("Seller’dan model qo‘shish")}</button>
+    <nav className="library-tabs" aria-label={tr("Kutubxona turlari")}>
+      {pages.map(pageName=><button key={pageName} type="button" aria-pressed={page===pageName} onClick={()=>setPage(pageName)}>{tr(pageName)}</button>)}
     </nav>
     <div className={'library-layout'+(page==='Modullar'?' with-categories':'')}>
-      {page==='Modullar' && isFull && <label className="v5-library-category"><span>Bo‘lim</span><select aria-label="Modul bo‘limini tanlash" value={term?'':category} onChange={e=>setCategory(e.target.value)}>{term&&<option value="">Barcha bo‘limlarda qidiruv</option>}{categories.map(item=><option key={item} value={item}>{item} ({all.filter(def=>def.category===item).length})</option>)}</select></label>}
-      {page==='Modullar' && <nav className="library-categories" aria-label="Modul bo‘limlari">
-        {isFull && <h3>Bo‘limlar</h3>}
+      {page==='Modullar' && isFull && <label className="v5-library-category"><span>{tr("Bo‘lim")}</span><select aria-label={tr("Modul bo‘limini tanlash")} value={term?'':category} onChange={e=>setCategory(e.target.value)}>{term&&<option value="">{tr("Barcha bo‘limlarda qidiruv")}</option>}{categories.map(item=><option key={item} value={item}>{tr(item)} ({all.filter(def=>def.category===item).length})</option>)}</select></label>}
+      {page==='Modullar' && <nav className="library-categories" aria-label={tr("Modul bo‘limlari")}>
+        {isFull && <h3>{tr("Bo‘limlar")}</h3>}
         {categories.map((item,index)=>{
           const Icon = categoryIcons[index]
           return <button key={item} type="button" aria-pressed={!term&&category===item} onClick={()=>setCategory(item)}>
-            <Icon size={16} strokeWidth={1.6}/><span>{item}</span>
+            <Icon size={16} strokeWidth={1.6}/><span>{tr(item)}</span>
             {isFull && <small>{all.filter(def=>def.category===item).length}</small>}
           </button>
         })}
       </nav>}
       <div className="library-content" key={page+'|'+category}>
         {page==='Andozalar'&&active&&<PersonalTemplates project={project} selected={selected} query={query} onAdd={addPersonal}/>}
-        {page!=='Andozalar'&&<div className="library-results"><h3>{heading}</h3><small>{count} {size}</small></div>}
+        {page!=='Andozalar'&&<div className="library-results"><h3>{tr(heading)}</h3><small>{count} {size}</small></div>}
         {page==='Modullar' && shownSets.map(set=><section className="library-group" key={set.number}>
           <div className="library-results"><h3>{set.name}</h3><button type="button" className="library-icon" title="To‘rt modulni bir loyihada ochish" aria-label={set.name+' · to‘rt modulni ochish'} onClick={()=>preset(set.name)}><ArrowRight size={15}/></button></div>
           <p className="library-dimensions">4 × 600 mm · Tokcha oldi: {set.recess} mm</p>
@@ -227,19 +229,19 @@ export function Catalog({project,selected,library,setLibrary,add,preset,custom,h
           <button type="button" className="library-icon" aria-label="Keyingi shkaf andozalari" disabled={currentPage===lastPage} onClick={()=>setCollectionPage(currentPage+1)}><ArrowRight size={15}/></button>
         </div>}
         {page==='Modullar' && groups.filter(group=>group.modules.some(item=>!wardrobeSetByModule(item.id))).map(group=><section className="library-group" key={group.title}>
-          {term && <h4>{group.title}</h4>}
+          {term && <h4>{tr(group.title)}</h4>}
           <div className="library-grid">
             {group.modules.filter(item=>!wardrobeSetByModule(item.id)).map(item=><ModuleCard key={item.id} module={item} selected={selected?.templateId===item.id} onAdd={()=>add(item)}/>)}
           </div>
         </section>)}
         {page==='Loyihalar' && <>
           <div className="library-project-filters">
-            <label>Shakl<select aria-label="Shakl" value={projectShape} onChange={event=>{setProjectShape(event.target.value);setProjectPage(0)}}>
-              <option value="">Barcha shakllar</option>
-              {Object.entries(kitchenShapes).map(([shape,label])=><option value={shape} key={shape}>{label}</option>)}
+            <label>{tr("Shakl")}<select aria-label={tr("Shakl")} value={projectShape} onChange={event=>{setProjectShape(event.target.value);setProjectPage(0)}}>
+              <option value="">{tr("Barcha shakllar")}</option>
+              {Object.entries(kitchenShapes).map(([shape,label])=><option value={shape} key={shape}>{tr(label)}</option>)}
             </select></label>
-            <label>Qavat<select aria-label="Qavat" value={projectLevels} onChange={event=>{setProjectLevels(event.target.value);setProjectPage(0)}}>
-              <option value="">Barcha qavatlar</option><option value="2">2 qavatli</option><option value="3">3 qavatli</option>
+            <label>{tr("Qavat")}<select aria-label={tr("Qavat")} value={projectLevels} onChange={event=>{setProjectLevels(event.target.value);setProjectPage(0)}}>
+              <option value="">{tr("Barcha qavatlar")}</option><option value="2">{tr("2 qavatli")}</option><option value="3">{tr("3 qavatli")}</option>
             </select></label>
           </div>
           <div className="library-preset-grid">
@@ -247,7 +249,7 @@ export function Catalog({project,selected,library,setLibrary,add,preset,custom,h
             {isFull && ('plan' in item && item.plan ? <KitchenPlan plan={item.plan}/> :
               'thumb' in item && item.thumb && <span className="library-media"><img src={'./assets/catalog-thumbs/'+item.thumb+'.webp'} alt="" loading="lazy"/></span>)}
             <span className="library-preset-caption"><item.icon size={18} strokeWidth={1.6}/><span>
-              <strong>{item.name}</strong>
+              <strong>{catalogLabel(item.name)}</strong>
               {'size' in item && <small className="library-dimensions">{item.size}</small>}
             </span><ArrowRight size={15}/></span>
           </button>)}
@@ -261,14 +263,14 @@ export function Catalog({project,selected,library,setLibrary,add,preset,custom,h
         {page==='Furnitura' && <div className="library-fixture-grid">
           {fixtures.map(item=><button type="button" className="library-fixture" key={item.id} onClick={()=>hardware(item)}>
             <span className="library-fixture-icon"><Wrench size={17} strokeWidth={1.65}/></span>
-            <span><strong>{item.name}</strong><small>{money(item.price)} / {item.unit}</small></span>
+            <span><strong>{tr(item.name)}</strong><small>{money(item.price)} / {item.unit}</small></span>
             <Plus size={15}/>
           </button>)}
         </div>}
         {page!=='Andozalar'&&!count && <div className="library-empty"><Search size={23} strokeWidth={1.6}/><p>Qidiruv natijasi topilmadi.</p></div>}
       </div>
     </div>
-    {!isFull && <footer className="library-footer"><button className="outline" type="button" onClick={custom}><Plus size={16}/>Yangi modul</button></footer>}
+    {!isFull && <footer className="library-footer"><button className="outline" type="button" onClick={custom}><Plus size={16}/>{tr("Yangi modul")}</button></footer>}
   </section>
 }
 

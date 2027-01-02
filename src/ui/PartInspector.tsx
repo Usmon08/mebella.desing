@@ -1,3 +1,4 @@
+import {tr} from '../i18n'
 import React from 'react'
 import {ArrowLeft,Layers3,RotateCcw} from 'lucide-react'
 import type {EdgeSide,Module,Part} from '../core/types'
@@ -74,7 +75,7 @@ export function PartInspector({module,parts,part,exploded,setExploded,select,mov
         <div className="detail-add-controls">
           <button className="outline" type="button" onClick={()=>append('xy')}>Tik</button>
           <button className="outline" type="button" onClick={()=>append('xz')}>Yotiq</button>
-          <button className="outline" type="button" onClick={()=>append('zy')}>Yon</button>
+          <button className="outline" type="button" onClick={()=>append('zy')}>{tr("Yon")}</button>
         </div>
         <button type="button" className="outline part-reset" onClick={startVoice}>🎙 Ovozli boshqaruv</button>
       </div>
