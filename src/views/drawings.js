@@ -1,6 +1,8 @@
 import {partCode} from '../core/partCode.js';
 import { dimensions, n } from './common.js';
 import { edgeDrill, edgeDrillOutline } from '../core/drillGeometry.js';
+import {holesOnSurface,isEdgeSurface,surfaceDimensions,surfacePoint,surfaceById} from '../core/drillSurfaces.js';
+import {tr} from '../i18n/language.js';
 
 const ns = 'http://www.w3.org/2000/svg';
 const ink = '#293138';
@@ -40,28 +42,51 @@ function measures(svg, w, h, u) {
     line(-offset - tick, h, -offset + tick, h, dimensionLine, u),
     label(-offset - u * 4, h / 2, n(h) + ' mm', u * 10, { transform: 'rotate(-90 ' + (-offset - u * 4) + ' ' + h / 2 + ')' }));
 }
-export function drillingDrawing(part, holes, scale = 1) {
+function qirraDrawing(part,holes,scale,surface){
+  const code=part.code||partCode(part.id),{w,h}=surfaceDimensions(part,surface);
+  const name=tr(surfaceById(surface).label),{svg,unit}=canvas(code+' / '+name,w,h,scale);
+  svg.setAttribute('data-drill-surface',surface);
+  svg.append(label(w/2,-34*unit,code+' · '+name,9*unit,{'font-weight':600}),
+    svgEl('rect',{x:0,y:0,width:w,height:h,fill:'#fffdfa',stroke:ink,'stroke-width':unit*.75}),
+    line(0,h/2,w,h/2,muted,unit*.35,{'stroke-dasharray':`${unit*3} ${unit*2}`}));
+  measures(svg,w,h,unit);
+  for(const [i,hole] of holes.entries()){
+    const point=surfacePoint(part,hole,surface),cx=point.x,cy=h-point.y,r=hole.diameter/2;
+    const group=svgEl('g',{'data-hole':hole.id||String(i+1)});
+    group.append(svgEl('title',{},`${hole.face} · Ø${n(hole.diameter)} · X ${n(hole.x)} · Y ${n(hole.y)} · ${n(hole.depth)} mm`),
+      svgEl('circle',{cx,cy,r,fill:'#e1e9e6',stroke:'#1e6478','stroke-width':Math.min(r/3,unit)}),
+      line(cx,cy,cx,h+unit*8,'#1e6478',unit*.6),label(cx,h+unit*17,String(i+1),unit*8,{fill:'#1e6478'}));
+    svg.append(group);
+  }
+  svg.append(label(w/2,h+unit*34,`${tr('Qalinlik markazi')}: ${n(h/2)} mm · ${tr('Chuqurlik jadvalda')}`,unit*8));
+  return svg;
+}
+export function drillingDrawing(part, holes, scale = 1, surface='all') {
+  holes=holesOnSurface(holes,surface);
+  if(isEdgeSurface(surface))return qirraDrawing(part,holes,scale,surface);
+  const reversed=surface==='back',fx=x=>reversed?part.w-x:x;
   const code=part.code || partCode(part.id);
   const {svg, unit} = canvas(code + ' / ' + part.moduleName + ' / ' + part.name, part.w, part.h, scale);
-  svg.append(label(part.w/2,-34*unit,code,10*unit,{'font-weight':600}));
+  svg.setAttribute('data-drill-surface',surface);
+  svg.append(label(part.w/2,-34*unit,code+(surface==='all'?'':' · '+tr(surfaceById(surface).label)),10*unit,{'font-weight':600}));
   const panelStyle = { fill: '#fffdfa', stroke: ink, 'stroke-width': unit };
   if (part.outline) {
-    const points = part.outline.map(([x,y]) => [x, part.h-y].join(',')).join(' ');
+    const points = part.outline.map(([x,y]) => [fx(x), part.h-y].join(',')).join(' ');
     svg.append(svgEl('polygon',{points,...panelStyle}));
   } else svg.append(svgEl('rect', { x: 0, y: 0, width: part.w, height: part.h, ...panelStyle }));
-  for (const cut of part.cutouts || []) svg.append(svgEl('rect', { x:cut.x,y:part.h-cut.y-cut.h,width:cut.w,height:cut.h,fill:'#e4d8c2',stroke:ink,'stroke-width':unit }));
-  for(const [i,op] of (part.machining||[]).entries()){
+  for (const cut of part.cutouts || []) svg.append(svgEl('rect', { x:reversed?part.w-cut.x-cut.w:cut.x,y:part.h-cut.y-cut.h,width:cut.w,height:cut.h,fill:'#e4d8c2',stroke:ink,'stroke-width':unit }));
+  for(const [i,op] of (reversed?[]:part.machining||[]).entries()){
     if(!['x','y','w','h','depth'].every(k=>Number.isFinite(op[k])))continue;
     svg.append(svgEl('rect',{x:op.x,y:part.h-op.y-op.h,width:op.w,height:op.h,fill:'#d9e7cf',stroke:'#48653c','stroke-width':unit}));
     svg.append(label(op.x+op.w/2,part.h-op.y-op.h/2,`F${i+1}: ${n(op.w)}×${n(op.h)} / ${n(op.depth)} mm`,unit*8));
   }
   measures(svg, part.w, part.h, unit);
   for (const [i, hole] of holes.entries()) {
-    const cx = hole.x, cy = part.h - hole.y, r = hole.diameter / 2;
+    const cx = fx(hole.x), cy = part.h - hole.y, r = hole.diameter / 2;
     const color = hole.diameter >= 30 ? '#8a4827' : '#1e6478';
     const group = svgEl('g', {});
     const direction=edgeDrill(hole), outline=edgeDrillOutline(hole);
-    group.append(svgEl('title', {}, [i + 1, hole.face, 'Ø' + n(hole.diameter), 'X ' + n(cx), 'Y ' + n(hole.y), 'Chuqurlik '+n(hole.depth)].join(' · ')));
+    group.append(svgEl('title', {}, [i + 1, hole.face, 'Ø' + n(hole.diameter), 'X ' + n(hole.x), 'Y ' + n(hole.y), 'Chuqurlik '+n(hole.depth)].join(' · ')));
     if(outline) {
       group.append(svgEl('polygon',{points:outline.map(([x,y])=>[x,part.h-y].join(',')).join(' '),fill:'#e1e9e6',stroke:color,'stroke-width':unit*.7,'stroke-dasharray':`${unit*3} ${unit*2}`}));
       const ex=cx+direction.dx*hole.depth, ey=cy-direction.dy*hole.depth;
@@ -76,8 +101,8 @@ export function drillingDrawing(part, holes, scale = 1) {
       label(cx+r+unit*6,cy-unit*4,String(i+1),unit*9,{fill:color,'text-anchor':'start'}));
     svg.append(group);
   }
-  svg.append(label(0, part.h + 18 * unit, '0,0', 9 * unit, { 'text-anchor': 'start', fill: muted }));
-  svg.append(label(part.w/2,part.h+34*unit,'Doira — yuza; punktir + strelka — qirradan teshish. Raqamlar jadvalga mos.',unit*8));
+  svg.append(label(reversed?part.w:0, part.h + 18 * unit, '0,0', 9 * unit, { 'text-anchor': reversed?'end':'start', fill: muted }));
+  svg.append(label(part.w/2,part.h+34*unit,reversed?tr('Orqa yuza: X o‘ngdan chapga, Y pastdan yuqoriga.'):'Doira — yuza; punktir + strelka — qirradan teshish. Raqamlar jadvalga mos.',unit*8));
   return svg;
 }
 const sheetColors = ['#dec6a4', '#e9d7b9', '#c2d0c1', '#d6bfad', '#b9cdd1', '#d6cfbd'];
