@@ -1,3 +1,4 @@
+import {tr} from '../i18n'
 import React,{useEffect,useState} from 'react'
 import {ExternalLink,X} from 'lucide-react'
 import {customerSnapshot} from '../share/snapshot.js'
@@ -139,10 +140,10 @@ export function PortfolioDialog({project,close,api,connectionCode,onConnected}:{
     catch{setError('Katalogni brauzerda ochib bo‘lmadi.')}
   }
   return <div className="scrim"><section className="dialog share-dialog portfolio-dialog" role="dialog" aria-modal="true" aria-labelledby="portfolio-title">
-    <header><h2 id="portfolio-title">Portfolioga joylash</h2><button type="button" aria-label="Yopish" onClick={close} disabled={busy}><X size={16}/></button></header>
+    <header><h2 id="portfolio-title">{tr("Portfolioga joylash")}</h2><button type="button" aria-label={tr("Yopish")} onClick={close} disabled={busy}><X size={16}/></button></header>
     <div className="portfolio-tabs" role="group" aria-label="Portfolio amallari">
       <button type="button" disabled={busy} aria-pressed={tab==='store'} onClick={()=>{setTab('store');setNotice('');setError('')}}>{store?'Do‘konim':'Do‘kon yaratish'}</button>
-      <button type="button" disabled={busy||!store} aria-pressed={tab==='publish'} onClick={()=>setMode('publish')}>Yangi loyiha</button>
+      <button type="button" disabled={busy||!store} aria-pressed={tab==='publish'} onClick={()=>setMode('publish')}>{tr("Yangi loyiha")}</button>
       <button type="button" disabled={busy||!connected} aria-pressed={tab==='manage'} onClick={()=>setMode('manage')}>Joylangan loyihalar</button>
     </div>
     <form className="dialog-body workshop-form portfolio-form" onSubmit={submit}>
@@ -171,7 +172,7 @@ export function PortfolioDialog({project,close,api,connectionCode,onConnected}:{
           <label>Tasdiqlash uchun do‘kon nomini kiriting<input autoFocus value={confirmedStoreName}
             onChange={e=>setConfirmedStoreName(e.target.value)}/></label>
           <button type="button" disabled={busy||confirmedStoreName!==store.name} onClick={removeStore}>Ha, do‘konni o‘chirish</button>
-          <button type="button" disabled={busy} onClick={()=>{setConfirmStoreDelete(false);setConfirmedStoreName('')}}>Bekor qilish</button>
+          <button type="button" disabled={busy} onClick={()=>{setConfirmStoreDelete(false);setConfirmedStoreName('')}}>{tr("Bekor qilish")}</button>
         </div>:<div className="portfolio-actions">
           <button type="submit" className="primary" disabled={busy}>{store?'Do‘konni saqlash':'Do‘kon yaratish'}</button>
           {store&&<button type="button" disabled={busy} onClick={()=>{setError('');setNotice('');setConfirmStoreDelete(true)}}>Do‘konni o‘chirish</button>}
@@ -186,7 +187,7 @@ export function PortfolioDialog({project,close,api,connectionCode,onConnected}:{
       </>}
       {tab==='manage'&&<>
         <div className="portfolio-picker">
-          <label>Loyiha<select aria-label="Joylangan loyiha" value={editing?.id||''} disabled={busy} onChange={e=>choose(rows.find(row=>row.id===e.target.value)||null)}>
+          <label>{tr("Loyiha")}<select aria-label="Joylangan loyiha" value={editing?.id||''} disabled={busy} onChange={e=>choose(rows.find(row=>row.id===e.target.value)||null)}>
             <option value="">Loyihani tanlang</option>
             {rows.map(row=><option key={row.id} value={row.id}>{row.title} · {row.category}{row.visible===false?' · Yashirilgan':''}</option>)}
           </select></label>
@@ -201,7 +202,7 @@ export function PortfolioDialog({project,close,api,connectionCode,onConnected}:{
           {confirmRemove?<div className="portfolio-confirm" role="group" aria-label="Olib tashlashni tasdiqlash">
             <p>«{rows.find(row=>row.id===editing.id)?.title}» Seller katalogidan olib tashlanadi.</p>
             <button type="button" disabled={busy} onClick={remove}>Ha, katalogdan olib tashlash</button>
-            <button type="button" disabled={busy} onClick={()=>setConfirmRemove(false)}>Bekor qilish</button>
+            <button type="button" disabled={busy} onClick={()=>setConfirmRemove(false)}>{tr("Bekor qilish")}</button>
           </div>:<div className="portfolio-actions">
             <button type="submit" className="primary" disabled={busy||!editing.title.trim()}>O‘zgarishlarni saqlash</button>
             <button type="button" disabled={busy} onClick={()=>setConfirmRemove(true)}>Katalogdan olib tashlash</button>

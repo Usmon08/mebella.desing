@@ -1,3 +1,4 @@
+import {tr} from '../i18n'
 import React,{useEffect,useRef,useState} from 'react'
 import {flushSync} from 'react-dom'
 import {Mic,MicOff,X,Settings2,ChevronDown} from 'lucide-react'
@@ -112,9 +113,9 @@ export function VoiceWorkshop({module,part,execute,close,otherAI}:Props){
    }catch(error:any){if(isCurrent(id))stop(error?.message||'Mikrofonni ochib bo‘lmadi.')}
  }
  return <aside className={'live-voice '+(expanded?'':'live-voice-min')} aria-label="Jonli ovozli AI Usta">
-   <header><div className="live-voice-brand"><span className={'live-voice-dot '+(running?'on':'')}/><b>AI Usta · Jonli</b></div><button type="button" aria-label="Ovoz sozlamalari" disabled={running} onClick={()=>{setSettings(!settings);setExpanded(true)}}><Settings2 size={16}/></button><button type="button" aria-label="Panelni ixchamlash" onClick={()=>setExpanded(!expanded)}><ChevronDown size={16}/></button><button type="button" aria-label="Ovozli AI Ustani yopish" onClick={()=>{stop();close()}}><X size={17}/></button></header>
+   <header><div className="live-voice-brand"><span className={'live-voice-dot '+(running?'on':'')}/><b>AI Usta · Jonli</b></div><button type="button" aria-label={tr("Ovoz sozlamalari")} disabled={running} onClick={()=>{setSettings(!settings);setExpanded(true)}}><Settings2 size={16}/></button><button type="button" aria-label="Panelni ixchamlash" onClick={()=>setExpanded(!expanded)}><ChevronDown size={16}/></button><button type="button" aria-label="Ovozli AI Ustani yopish" onClick={()=>{stop();close()}}><X size={17}/></button></header>
    <div className="live-voice-content">
-   <div className="live-voice-controls"><button type="button" className={running?'live-stop primary':'primary'} onClick={running?()=>stop():start}>{running?<><MicOff size={17}/> To‘xtatish</>:<><Mic size={17}/> Boshlash</>}</button><span>{running?(busy?'Bajarmoqda':'Tinglash yoqilgan'):mode==='router'?'OpenRouter':'Brauzer ovozi'}</span></div>
+   <div className="live-voice-controls"><button type="button" className={running?'live-stop primary':'primary'} onClick={running?()=>stop():start}>{running?<><MicOff size={17}/> {tr("To‘xtatish")}</>:<><Mic size={17}/> {tr("Boshlash")}</>}</button><span>{running?(busy?'Bajarmoqda':'Tinglash yoqilgan'):mode==='router'?'OpenRouter':'Brauzer ovozi'}</span></div>
    <p className="live-voice-status" role="status">{message}</p>
    {expanded&&<>
     <small className="voice-target">{module?module.name:'Modul tanlanmagan'}{part?' / '+part.name:''}</small>
@@ -128,7 +129,7 @@ export function VoiceWorkshop({module,part,execute,close,otherAI}:Props){
     </div>}
     {steps.length>0?<ol className="live-voice-history" aria-label="Bajarilgan amallar">{steps.map((s,i)=><li key={i}>{s}</li>)}</ol>:<div className="live-voice-example"><small>Sinab ko‘ring:</small><br/>«Yangi loyiha och»<br/>«800 mm moyka qo‘y»<br/>«Undan keyin to‘rtta tortmali 700 mm shkaf qo‘y»</div>}
     <small>3D sahna ochiq qoladi. «Orqaga qaytar» yoki «To‘xtat» deng.</small>
-    {otherAI&&!running&&<button type="button" className="outline live-other" onClick={otherAI}>Boshqa AI vositalari</button>}
+    {otherAI&&!running&&<button type="button" className="outline live-other" onClick={otherAI}>{tr("Boshqa AI vositalari")}</button>}
    </>}
    </div>
  </aside>

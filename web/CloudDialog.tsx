@@ -1,3 +1,4 @@
+import {tr,useLanguage,LanguagePicker} from '../src/i18n'
 import React,{useEffect,useState} from 'react'
 import {account,cloud,listProjects,loadProject,type ProjectToken} from './cloud'
 
@@ -10,6 +11,7 @@ type Props = {
 }
 
 export function CloudDialog({close,importFile,downloadFile,onOpen,authOnly=false}:Props){
+  useLanguage()
   const [rows,setRows]=useState<CloudItem[]>([])
   const [loading,setLoading]=useState(Boolean(account))
   const [busy,setBusy]=useState(false)
@@ -80,9 +82,9 @@ export function CloudDialog({close,importFile,downloadFile,onOpen,authOnly=false
   }
 
   return <div className="scrim"><section className="dialog web-cloud-dialog" role="dialog" aria-modal="true" aria-labelledby="cloud-title">
-    <header><h2 id="cloud-title">{authOnly?'MEBELLA3D hisobiga kirish':'Bulutdagi loyihalar'}</h2>{!authOnly&&<button type="button" disabled={busy} onClick={close}>Yopish</button>}</header>
+    <header><h2 id="cloud-title">{tr(authOnly?'MEBELLA3D hisobiga kirish':'Bulutdagi loyihalar')}</h2><LanguagePicker/>{!authOnly&&<button type="button" disabled={busy} onClick={close}>{tr("Yopish")}</button>}</header>
     <div className="dialog-body">
-      {authOnly&&<p className="muted">Davom etish uchun hisobingizga kiring yoki ro‘yxatdan o‘ting.</p>}
+      {authOnly&&<p className="muted">{tr("Davom etish uchun hisobingizga kiring yoki ro‘yxatdan o‘ting.")}</p>}
       {!authOnly&&<div className="cloud-file-actions">
         <button className="outline" disabled={busy} onClick={importFile}>.m3d faylini ochish</button>
         <button className="outline" disabled={busy} onClick={downloadFile}>.m3d nusxasini yuklab olish</button>
@@ -94,7 +96,7 @@ export function CloudDialog({close,importFile,downloadFile,onOpen,authOnly=false
               const {error}=await cloud.auth.signOut({scope:'local'})
               if(error)throw error
               location.reload()
-            })}>Hisobdan chiqish</button></div>
+            })}>{tr("Hisobdan chiqish")}</button></div>
           {loading ? <p className="muted">Loyihalar yuklanmoqda…</p> : !rows.length&&!error ? <p className="muted">Bulutda saqlangan loyiha yo‘q.</p> :
             <div className="cloud-gallery">
               <div className="cloud-gallery-tools">
@@ -124,22 +126,22 @@ export function CloudDialog({close,importFile,downloadFile,onOpen,authOnly=false
             setNotice('')
             void run(()=>submitAuth(fields))
           }}>
-            <label>Email<input type="email" name="email" autoComplete="username" value={email} onChange={event=>setEmail(event.target.value)} disabled={busy} required /></label>
-            <label>{register?'Parol (kamida 8 belgi)':'Parol'}<input type="password" name="password" autoComplete={register?'new-password':'current-password'} minLength={register?8:undefined} disabled={busy} required /></label>
-            {register&&<label>Parolni takrorlang<input type="password" name="confirmPassword" autoComplete="new-password" minLength={8} disabled={busy} required /></label>}
+            <label>{tr("Email")}<input type="email" name="email" autoComplete="username" value={email} onChange={event=>setEmail(event.target.value)} disabled={busy} required /></label>
+            <label>{tr(register?'Parol (kamida 8 belgi)':'Parol')}<input type="password" name="password" autoComplete={register?'new-password':'current-password'} minLength={register?8:undefined} disabled={busy} required /></label>
+            {register&&<label>{tr("Parolni takrorlang")}<input type="password" name="confirmPassword" autoComplete="new-password" minLength={8} disabled={busy} required /></label>}
             <div className="cloud-auth-actions">
-              <button className="primary" type="submit" disabled={busy}>{register?'Hisob yaratish':'Hisobga kirish'}</button>
+              <button className="primary" type="submit" disabled={busy}>{tr(register?'Hisob yaratish':'Hisobga kirish')}</button>
               <button className="outline" type="button" disabled={busy} onClick={()=>{
                 setRegister(!register)
                 setError('')
                 setNotice('')
-              }}>{register?'Kirishga qaytish':'Ro‘yxatdan o‘tish'}</button>
+              }}>{tr(register?'Kirishga qaytish':'Ro‘yxatdan o‘tish')}</button>
             </div>
           </form>
           <div className="cloud-social-login">
-            <span className="cloud-or">yoki</span>
+            <span className="cloud-or">{tr("yoki")}</span>
             <button className="outline cloud-google-button" type="button" disabled={busy} onClick={()=>void run(signInWithGoogle)}>
-              <span className="cloud-google-mark" aria-hidden="true">G</span>Google orqali kirish
+              <span className="cloud-google-mark" aria-hidden="true">G</span>{tr("Google orqali kirish")}
             </button>
           </div>
         </>}

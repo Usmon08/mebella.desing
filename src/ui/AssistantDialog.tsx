@@ -1,3 +1,4 @@
+import {tr} from '../i18n'
 import React,{useEffect,useState} from 'react'
 import {assistantCatalog,assistantProject,assistantContext} from '../store/assistantProject'
 import {UstaRobot,moods,type RobotMood} from './UstaRobot'
@@ -104,7 +105,7 @@ export function AssistantDialog({close,onCreate,project,initialMode='design',ini
     finally{Busy(false)}
   }
   return <div className="scrim"><section className="dialog workshop-stock v5-assistant-dialog" role="dialog" aria-modal="true" aria-labelledby="assistant-title">
-    <header><h2 id="assistant-title">Mebel AI yordamchi</h2><button disabled={busy} onClick={close}>Yopish</button></header>
+    <header><h2 id="assistant-title">{tr("Mebel AI yordamchi")}</h2><button disabled={busy} onClick={close}>{tr("Yopish")}</button></header>
     <div className="dialog-body workshop-form">
       <div className="v5-assistant-intro"><UstaRobot mood={robotMood} bubble/><div><small>MEBELLA · AI USTA</small><h3>Salom, usta!</h3><p>Loyiha tuzish, mebel bo‘yicha maslahat va mahsulot qidirishda yordam beraman.</p></div></div>
       <div className="usta-state-picker" role="group" aria-label="Robot animatsiyalari">{(Object.keys(moods) as RobotMood[]).map(mood=><button type="button" key={mood} disabled={busy} aria-pressed={robotMood===mood} onClick={()=>onRobotMood?.(mood)}>{moods[mood].label}</button>)}</div>
@@ -115,11 +116,11 @@ export function AssistantDialog({close,onCreate,project,initialMode='design',ini
         <button type="button" disabled={busy||!key.trim()} onClick={()=>saveKey()}>Kalitni ulash</button>
         {configured&&<button type="button" disabled={busy} onClick={()=>saveKey(true)}>Kalitni uzish</button>}
       </details>:<p>{configured?'Veb saytdagi AI xizmati tayyor.':'Sayt AI kaliti sozlanmagan. Administrator OpenAI kalitini Vercel’da OPENAI_API_KEY nomi bilan ulashi kerak.'}</p>}
-      <div className="seg" role="group" aria-label="AI vazifasi">{Object.entries(modes).map(([id,label])=><button key={id} type="button" aria-pressed={mode===id} disabled={busy} onClick={()=>{Mode(id as Mode);Picture(undefined);clear();onRobotMood?.(id==='design'||id==='variants'?'design':id==='search'?'measure':'help')}}>{label}</button>)}</div>
+      <div className="seg" role="group" aria-label="AI vazifasi">{Object.entries(modes).map(([id,label])=><button key={id} type="button" aria-pressed={mode===id} disabled={busy} onClick={()=>{Mode(id as Mode);Picture(undefined);clear();onRobotMood?.(id==='design'||id==='variants'?'design':id==='search'?'measure':'help')}}>{tr(label)}</button>)}</div>
       <form onSubmit={run}>
         <label htmlFor="assistant-prompt">{mode==='design'||mode==='variants'?'Xona o‘lchami, oshxona shakli va istaklaringiz':mode==='search'?'Mahsulot, shahar va o‘lcham':mode==='actions'?'Bitta buyruq yozing':'Mebel bo‘yicha savolingiz'}</label>
         <textarea id="assistant-prompt" rows={4} maxLength={3000} value={prompt} onChange={e=>{Prompt(e.target.value);if(mode==='actions')clear()}} disabled={busy} placeholder={mode==='design'?'Masalan: 3,6 × 2,8 m oshxona, L shakl, rakovina chapda, pech va 4 tortma, oq fasad, eman korpus. Shift 2,7 m.':mode==='actions'?'Masalan: enini 700 mm qil':'Savolingizni yozing...'}/>
-        {(mode==='design'||mode==='variants')&&<label>Surat (ixtiyoriy) <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={e=>{Picture(e.target.files?.[0]);clear()}}/></label>}
+        {(mode==='design'||mode==='variants')&&<label>{tr("Surat (ixtiyoriy)")} <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={e=>{Picture(e.target.files?.[0]);clear()}}/></label>}
         <button type="submit" className="primary" disabled={busy||(mode!=='actions'&&!configured)||(!prompt.trim()&&!(mode==='design'&&picture))}>{busy?'Bajarilmoqda…':mode==='variants'?'3 variant yaratish':mode==='design'?'3D loyihani yaratish':mode==='search'?'Internetdan qidirish':mode==='actions'?'Natijani ko‘rish':'So‘rash'}</button>
       </form>
       {mode==='actions'&&<small>Bu rejim bepul va lokal ishlaydi. Bir vaqtning o‘zida bitta tahrir: oldindan ko‘rish, so‘ng tasdiqlash. AI API'ga so‘rov yuborilmaydi.</small>}
@@ -127,7 +128,7 @@ export function AssistantDialog({close,onCreate,project,initialMode='design',ini
       {mode==='actions'&&actionPreview&&<section className="property-set" aria-label="Amalni oldindan ko‘rish"><h3>Taklif qilinadigan amal</h3>
         <p>{actionPreview.label}</p><p>Loyiha hali o‘zgarmagan. O‘lcham, raskroy va presadkani keyin tekshiring.</p>
         <button type="button" className="primary" onClick={()=>{if(onApplyAction(actionPreview)){ActionPreview(null);Prompt('');onRobotMood?.('ready')}}}>Tasdiqlash va bajarish</button>
-        <button type="button" onClick={()=>ActionPreview(null)}>Bekor qilish</button>
+        <button type="button" onClick={()=>ActionPreview(null)}>{tr("Bekor qilish")}</button>
       </section>}
       {answer&&<div style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{answer}</div>}
       {!!sources.length&&<ul>{sources.map(s=><li key={s.url}>{desktop()?<button type="button" onClick={()=>desktop().openSource(s.url).catch(()=>ErrorText('Manbani ochib bo‘lmadi.'))}>{s.title}</button>:<a href={s.url} target="_blank" rel="noopener noreferrer">{s.title}</a>}</li>)}</ul>}

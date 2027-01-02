@@ -1,3 +1,4 @@
+import {tr} from '../i18n'
 import React,{useState} from 'react'
 import {Box,Plus,Save} from 'lucide-react'
 import {account,cloud,storageKey} from '../../web/cloud'
@@ -49,7 +50,7 @@ function TemplatePanel({project,selected,query,onAdd,doc,scope}:Props&{doc:Docum
     {notice&&<p role="status">{notice}</p>}
     {shown.length?<div className="library-grid">{shown.map(entry=><article key={entry.id} className="library-personal-card"><button type="button" disabled={doc.busy} className="library-module-card" title={entry.name+' · Loyihaga qo‘shish'} onClick={()=>onAdd(entry)}>
       <span className="library-media"><Box size={38}/><span className="library-add"><Plus size={15}/></span></span><span className="library-card-info"><strong>{entry.name}</strong><span className="library-dimensions">{[entry.modules[0].w,entry.modules[0].h,entry.modules[0].d].join(' × ')} mm</span></span></button>
-      {remove===entry.id?<div><p>Faqat andozani o‘chirish?</p><button disabled={!doc.ready||doc.busy} onClick={()=>deleteEntry(entry.id)}>Ha</button><button onClick={()=>Remove('')}>Yo‘q</button></div>:<button disabled={!doc.ready||doc.busy} onClick={()=>Remove(entry.id)}>O‘chirish</button>}</article>)}</div>:<p>Shaxsiy andoza topilmadi.</p>}
+      {remove===entry.id?<div><p>Faqat andozani o‘chirish?</p><button disabled={!doc.ready||doc.busy} onClick={()=>deleteEntry(entry.id)}>Ha</button><button onClick={()=>Remove('')}>Yo‘q</button></div>:<button disabled={!doc.ready||doc.busy} onClick={()=>Remove(entry.id)}>{tr("O‘chirish")}</button>}</article>)}</div>:<p>Shaxsiy andoza topilmadi.</p>}
   </section>
 }
 export function PersonalTemplates(props:Props){return account&&cloud?<CloudPanel {...props}/>:<LocalPanel {...props}/>}

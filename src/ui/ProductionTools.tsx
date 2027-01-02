@@ -1,3 +1,4 @@
+import {tr} from '../i18n'
 import React,{useMemo,useState} from 'react'
 import {useAccountDocument} from '../../web/accountDocuments'
 import {cabinetPreset,readCabinetPresets,saveCabinetPresets} from '../core/cabinetPresets.js'
@@ -13,7 +14,7 @@ const titles:Record<string,string>={
 export function ProductionTools({type,project,module,analysis,close,applyPreset,applyBatch,focus,openReport,saveCard}:any){
   return <div className="scrim" onMouseDown={e=>{if(e.target===e.currentTarget)close()}}>
     <section className="dialog wide" role="dialog" aria-modal="true" aria-label={titles[type]}>
-      <header><h2>{titles[type]}</h2><button onClick={close}>Yopish</button></header>
+      <header><h2>{titles[type]}</h2><button onClick={close}>{tr("Yopish")}</button></header>
       <div className="dialog-body">
         {type==='presets'?<Presets module={module} project={project} apply={applyPreset}/>:null}
         {type==='batch'?<Batch project={project} module={module} analysis={analysis} apply={applyBatch}/>:null}
@@ -61,8 +62,8 @@ function Presets({module,project,apply}:any){
         onChange={e=>change(key,e.target.valueAsNumber)}/></label>)}
     <label className="form-row">Tub birikmasi<select value={draft.bottomJoint} onChange={e=>change('bottomJoint',e.target.value)}>
       <option value="under">Yon panellar tub ustida</option><option value="between">Tub yon panellar orasida</option></select></label>
-    <label className="form-row">Fasad turi<select value={draft.facadeStyle} onChange={e=>change('facadeStyle',e.target.value)}>
-      <option value="handles">Ruchkali</option><option value="gola">Gola profilli</option><option value="facadeless">Fasadsiz</option></select></label>
+    <label className="form-row">{tr("Fasad turi")}<select value={draft.facadeStyle} onChange={e=>change('facadeStyle',e.target.value)}>
+      <option value="handles">{tr("Ruchkali")}</option><option value="gola">{tr("Gola profilli")}</option><option value="facadeless">{tr("Fasadsiz")}</option></select></label>
     <p className="rp-note">{doc.error||(!doc.ready?'Bulutdan yuklanmoqda…':doc.revision?'Hisobingiz bilan sinxronlandi.':'Mahalliy zaxira ko‘rsatildi; birinchi saqlash bulutga yozadi.')}</p><div className="rp-actions"><button disabled={!doc.ready||doc.busy} className="rp-btn rp-primary" onClick={save}>Andozani saqlash</button>
       <button className="rp-btn" disabled={!doc.ready||doc.busy||!choice} onClick={remove}>Andozani o‘chirish</button>
       <button className="rp-btn" disabled={!selected||!cabinetPreset(draft)} onClick={()=>apply(draft,false)}>Tanlangan shkafga</button>
@@ -137,7 +138,7 @@ function Assembly({project,module,save}:any){
     try{await save(scope==='all'?undefined:selectedId)}finally{B(null)}
   }
   return <>
-    {modules.length>0?<label className="form-row">Modul<select value={selectedId} onChange={e=>I(e.target.value)}>
+    {modules.length>0?<label className="form-row">{tr("Modul")}<select value={selectedId} onChange={e=>I(e.target.value)}>
       {modules.map((m:any)=><option key={m.id} value={m.id}>{m.name} · {m.w} × {m.h} × {m.d} mm</option>)}
     </select></label>:<p>Yig‘ish kartasi chiqarish uchun modul qo‘shing.</p>}
     <p className="rp-note">Bitta PDFga saqlanganda har bir modul yangi sahifadan boshlanadi.</p>

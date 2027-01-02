@@ -1,3 +1,4 @@
+import {tr} from '../i18n'
 import React,{useEffect,useMemo,useState} from 'react'
 import {Cloud,ClipboardCheck,PackageCheck,Ruler,Store,Wifi,WifiOff,Mic,Sparkles} from 'lucide-react'
 import {legacyValue,useAccountDocument} from '../../web/accountDocuments'
@@ -121,7 +122,7 @@ export function BusinessCenter({project,projectKey,analysis,close,updateProject,
   }
   const tabs=[['voice','Ovozli konstruktor',Mic],['order','Buyurtma',ClipboardCheck],['room','Xona o‘lchovi',Ruler],['prices','Yetkazib beruvchilar',Store],['floor','Sex oqimi',PackageCheck],['versions','Versiyalar',Cloud]] as const
   return <div className="scrim" onMouseDown={event=>{if(event.target===event.currentTarget)close()}}><section className="dialog wide business-center" role="dialog" aria-modal="true" aria-labelledby="business-title">
-    <header><div><h2 id="business-title">Loyiha ish markazi</h2><p className="business-subtitle">{project.name} · loyiha ma’lumotlari hisobingizga saqlanadi</p></div><button type="button" onClick={close}>Yopish</button></header>
+    <header><div><h2 id="business-title">{tr("Loyiha ish markazi")}</h2><p className="business-subtitle">{project.name} · loyiha ma’lumotlari hisobingizga saqlanadi</p></div><button type="button" onClick={close}>{tr("Yopish")}</button></header>
     <div className="business-status" role="status">{online?<Wifi size={15}/>:<WifiOff size={15}/>} {online?(doc.error||(!doc.ready?'Bulutdan yuklanmoqda…':doc.busy?'Bulutga saqlanmoqda…':doc.revision?'Hisob bilan sinxronlandi':'Mahalliy zaxira · Saqlash bulutga yozadi')):'Internet uzilgan · bulutga yozilmaydi'}</div>
     <nav className="business-tabs" aria-label="Ish markazi bo‘limlari">{tabs.map(([id,label,Icon])=><button type="button" key={id} className={tab===id?'on':''} aria-pressed={tab===id} onClick={()=>setTab(id)}><Icon size={16}/>{label}</button>)}</nav>
     <div className="dialog-body business-body">{['order','prices','floor'].includes(tab)&&!doc.ready&&<p className="rp-note">{doc.error||'Hisob ma’lumotlari yuklanmoqda…'}</p>}
@@ -129,18 +130,18 @@ export function BusinessCenter({project,projectKey,analysis,close,updateProject,
         <p className="rp-note">Nutqni aniqlash brauzerga bog‘liq va audio tarmoqdagi xizmatga yuborilishi mumkin. Qo‘lda matn kiritish ham mumkin. Andoza tanlash qurilmada bajariladi.</p>
         <label className="form-row">Oshxona tarkibi<textarea rows={3} maxLength={1200} value={voiceText} onChange={e=>setVoiceText(e.target.value)} placeholder="Masalan: 3 metr oshxona, moyka 800, 2 ta tortmali 600, pech 600"/></label>
         <div className="rp-actions"><button type="button" className="rp-btn" onClick={dictate}><Mic size={14}/>{listening?'Tinglayapman…':'Ovozdan kiritish'}</button><span>{voiceLayout.length} ta modul topildi</span></div>
-        {!!voiceLayout.length&&<div className="rp-scroll"><table className="rp-table"><thead><tr><th>Modul</th><th>O‘lcham</th><th>Qavat</th></tr></thead><tbody>{voiceLayout.map((item:any,i:number)=><tr key={item.id||i}><td>{item.name}</td><td>{item.w} × {item.h} × {item.d} mm</td><td>{item.category}</td></tr>)}</tbody></table></div>}
+        {!!voiceLayout.length&&<div className="rp-scroll"><table className="rp-table"><thead><tr><th>{tr("Modul")}</th><th>{tr("O‘lcham")}</th><th>{tr("Qavat")}</th></tr></thead><tbody>{voiceLayout.map((item:any,i:number)=><tr key={item.id||i}><td>{item.name}</td><td>{item.w} × {item.h} × {item.d} mm</td><td>{item.category}</td></tr>)}</tbody></table></div>}
         <button type="button" className="rp-btn rp-primary" disabled={!voiceLayout.length} onClick={()=>createFromVoice(voiceLayout)}><Sparkles size={14}/>Ko‘rib chiqib yangi loyiha yaratish</button>
         <p className="business-footnote">Ovoz aniqligi brauzer, mikrofon ruxsati va til qo‘lloviga bog‘liq; loyiha faqat siz tasdiqlaganingizda yaratiladi.</p>
       </>}
       {tab==='order'&&doc.ready&&<>
-        <div className="business-summary"><span>Joriy smeta<strong>{money(analysis.totals.total)}</strong></span><span>Holat<strong>{currentOrder?.stage||stage}</strong></span><span>Detallar<strong>{parts.length}</strong></span></div>
+        <div className="business-summary"><span>Joriy smeta<strong>{money(analysis.totals.total)}</strong></span><span>{tr("Holat")}<strong>{currentOrder?.stage||stage}</strong></span><span>{tr("Detallar")}<strong>{parts.length}</strong></span></div>
         <div className="three-fields"><label className="form-row">Mijoz nomi<input value={customer} maxLength={120} onChange={e=>setCustomer(e.target.value)} placeholder="Masalan, Aliyevlar oilasi"/></label><label className="form-row">Telefon<input type="tel" value={phone} maxLength={40} onChange={e=>setPhone(e.target.value)} placeholder="+998 …"/></label><label className="form-row">Topshirish sanasi<input type="date" value={due} onChange={e=>setDue(e.target.value)}/></label></div>
         <label className="form-row">Kelishilgan narx (so‘m)<input type="number" min="0" step="1" value={price} onChange={e=>setPrice(e.target.value)}/></label>
         <button type="button" className="rp-btn" onClick={()=>setPrice(String(Math.round(analysis.totals.total||0)))}>Joriy smeta narxini olish</button>
         {due&&stage!=='Yetkazildi'&&due<new Date().toLocaleDateString('sv-SE')&&<p role="status">Buyurtma muddati o‘tgan.</p>}
         <label className="form-row">Buyurtma bosqichi<select value={stage} onChange={e=>setStage(e.target.value)}>{stages.map(value=><option key={value}>{value}</option>)}</select></label>
-        <label className="form-row">Izoh<textarea rows={3} maxLength={600} value={note} onChange={e=>setNote(e.target.value)} placeholder="Rang, yetkazish yoki montaj bo‘yicha kelishuvlar"/></label>
+        <label className="form-row">{tr("Izoh")}<textarea rows={3} maxLength={600} value={note} onChange={e=>setNote(e.target.value)} placeholder="Rang, yetkazish yoki montaj bo‘yicha kelishuvlar"/></label>
         <div className="rp-actions"><button type="button" className="rp-btn rp-primary" disabled={doc.busy||!online} onClick={saveOrder}>Buyurtmani saqlash</button><button type="button" className="rp-btn" disabled={doc.busy||!online} onClick={refreshBusiness}>Bulutdan yangilash</button><button type="button" className="rp-btn" onClick={saveQuote}><Cloud size={14}/> Taklif matnini nusxalash</button></div>
         {currentOrder?.stageHistory?.length>0&&<details><summary>Buyurtma bosqichlari tarixi</summary>{currentOrder.stageHistory.map((row:any,i:number)=><p key={i}>{row.stage} · {new Date(row.at).toLocaleString('uz-UZ')}</p>)}</details>}
         {orders.length>0&&<section className="property-set"><h3>So‘nggi buyurtmalar ({orders.length})</h3>{orders.slice(0,8).map(row=><div className="business-order-row" key={row.jobId}><span><b>{row.project}</b><small>{row.customer||'Mijoz belgilanmagan'} · {row.updatedAt?new Date(row.updatedAt).toLocaleDateString('uz-UZ'):''}</small></span><strong>{row.stage}</strong></div>)}</section>}
@@ -151,16 +152,16 @@ export function BusinessCenter({project,projectKey,analysis,close,updateProject,
         <div className="business-section-head"><h3>To‘siqlar</h3><button type="button" className="rp-btn" onClick={addObstacle}>+ To‘siq qo‘shish</button></div>
         {!obstacles.length&&<p className="muted">Hali to‘siq kiritilmagan.</p>}
         {obstacles.map((item,index)=><div className="business-obstacle" key={item.id||index}>
-          <label className="form-row">Nomi<input value={item.name||''} onChange={e=>setObstacles(rows=>rows.map((row,i)=>i===index?{...row,name:e.target.value}:row))}/></label>
+          <label className="form-row">{tr("Nomi")}<input value={item.name||''} onChange={e=>setObstacles(rows=>rows.map((row,i)=>i===index?{...row,name:e.target.value}:row))}/></label>
           {['x','y','z','w','h','d'].map(key=><label className="form-row" key={key}>{key.toUpperCase()}, mm<input type="number" value={item[key]} onChange={e=>setObstacles(rows=>rows.map((row,i)=>i===index?{...row,[key]:e.target.valueAsNumber}:row))}/></label>)}
-          <button type="button" className="rp-btn" onClick={()=>setObstacles(rows=>rows.filter((_,i)=>i!==index))}>O‘chirish</button>
+          <button type="button" className="rp-btn" onClick={()=>setObstacles(rows=>rows.filter((_,i)=>i!==index))}>{tr("O‘chirish")}</button>
         </div>)}
         <button type="button" className="rp-btn rp-primary" onClick={saveRoom}>Xona o‘lchovlarini saqlash</button>
         <p className="business-footnote">Bu qo‘lda kiritilgan o‘lchov yordamchisi; telefon kamerasi/LiDAR avtomatik skaneri emas. Devordagi o‘lchovlarni qayta tekshiring.</p>
       </>}
       {tab==='prices'&&doc.ready&&<>
         <p className="rp-note">Har bir material uchun mahalliy yetkazib beruvchi va kelishilgan narxni kiriting. Narxlar real vaqt onlayn API’sidan olinmaydi; kiritilgan ma’lumot smetaga qo‘llanadi.</p>
-        <div className="rp-scroll"><table className="rp-table"><thead><tr><th>Material</th><th>Yetkazib beruvchi</th><th>Telefon / havola</th><th>Narx / list</th></tr></thead><tbody>
+        <div className="rp-scroll"><table className="rp-table"><thead><tr><th>{tr("Material")}</th><th>Yetkazib beruvchi</th><th>Telefon / havola</th><th>Narx / list</th></tr></thead><tbody>
           {(analysis.materials||[]).map((material:any)=><tr key={material.id}><td>{material.name}<small className="business-inline">{material.thickness} mm · {material.w} × {material.h}</small></td>
             <td><input aria-label={material.name+' yetkazib beruvchi'} value={supplierMeta[material.id]?.name||''} onChange={e=>setSupplierField(material.id,'name',e.target.value)} placeholder="Kompaniya nomi"/></td>
             <td><input aria-label={material.name+' aloqa'} value={supplierMeta[material.id]?.contact||''} onChange={e=>setSupplierField(material.id,'contact',e.target.value)} placeholder="Telefon yoki URL"/></td>
@@ -176,7 +177,7 @@ export function BusinessCenter({project,projectKey,analysis,close,updateProject,
         <h3>Joriy qoralama detallar holati</h3>
         <button type="button" className="rp-btn" disabled={doc.busy||!online} onClick={refreshBusiness}>Qoralama holatini bulutdan yangilash</button>
         <p className="rp-note">Har bir detalni sexdagi bosqich bilan belgilang; qoralama holatlari QR tasdiqlangan versiyasidan alohida.</p>
-        <div className="rp-scroll"><table className="rp-table"><thead><tr><th>Kod / detal</th><th>O‘lcham</th><th>Holat</th></tr></thead><tbody>{parts.map((part:any)=><tr key={part.id}><td><b>{part.code}</b><small className="business-inline">{part.moduleName} / {part.name}</small></td><td>{part.w} × {part.h} × {part.t} mm</td><td><select aria-label={part.code+' ishlab chiqarish holati'} disabled={doc.busy||!online} value={partStates[part.id]||'Kutilmoqda'} onChange={e=>setPartStage(part.code,e.target.value)}>{['Kutilmoqda','Kesildi','Qirralandi','Preslandi','Yig‘ildi','Tekshirildi'].map(value=><option key={value}>{value}</option>)}</select></td></tr>)}</tbody></table></div>
+        <div className="rp-scroll"><table className="rp-table"><thead><tr><th>Kod / detal</th><th>{tr("O‘lcham")}</th><th>{tr("Holat")}</th></tr></thead><tbody>{parts.map((part:any)=><tr key={part.id}><td><b>{part.code}</b><small className="business-inline">{part.moduleName} / {part.name}</small></td><td>{part.w} × {part.h} × {part.t} mm</td><td><select aria-label={part.code+' ishlab chiqarish holati'} disabled={doc.busy||!online} value={partStates[part.id]||'Kutilmoqda'} onChange={e=>setPartStage(part.code,e.target.value)}>{['Kutilmoqda','Kesildi','Qirralandi','Preslandi','Yig‘ildi','Tekshirildi'].map(value=><option key={value}>{value}</option>)}</select></td></tr>)}</tbody></table></div>
       </>}
       {notice&&<p className="share-message" role="status">{notice}</p>}
     </div>

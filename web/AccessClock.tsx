@@ -1,3 +1,4 @@
+import {tr} from '../src/i18n'
 import React,{useCallback,useEffect,useRef,useState} from 'react'
 import {cloud} from './cloud'
 
@@ -148,7 +149,7 @@ export function AccessClock(){
       Surat AI · {photo?.token_balance??'…'} token
     </button>
     {panelOpen&&<section className="photo-token-panel" aria-label="Surat AI tokenlari">
-      <header><b>Suratdan loyiha</b><button type="button" onClick={()=>setPanelOpen(false)}>Yopish</button></header>
+      <header><b>Suratdan loyiha</b><button type="button" onClick={()=>setPanelOpen(false)}>{tr("Yopish")}</button></header>
       <p className="photo-token-count">Sinov: <b>{photo?.trial_active?(photo.trial_remaining?'1 ta bepul tahlil qoldi':'1/1 ishlatildi'):'yakunlangan'}</b></p>
       <p className="photo-token-count">Obuna bonusi: <b>{photo?.subscription_active?`${photo.monthly_remaining}/5 · 30 kunlik`:'faol obuna yo‘q'}</b></p>
       <p className="photo-token-count">Token balansi: <b>{photo?.token_balance??'—'}</b> · 1 token = 1 tahlil</p>

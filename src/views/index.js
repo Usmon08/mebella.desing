@@ -1,3 +1,4 @@
+import {tr} from '../i18n/language.js'
 import {gibProject} from './gibProject.js';
 import {holesByPart} from '../core/partQr.js';
 import {partLabel,replacementCard} from './productionPrint.js';
@@ -14,7 +15,7 @@ const titles = {parts:'Detallar va kromka',drilling:'Presadka chizmalari',nestin
 const stateByContainer = new WeakMap();
 
 function paperHeader(project,title) {
-  return el('header','rp-paper-head',el('span','','MEBEL3D PRO'),el('h1','',project.name),el('p','',title));
+  return el('header','rp-paper-head',el('span','','MEBEL3D PRO'),el('h1','',project.name),el('p','',tr(title)));
 }
 function attachPrintReport(paper) {
   document.getElementById('report-print')?.remove();
@@ -173,7 +174,7 @@ export function renderReport(container,mode,project,analysis,api) {
   const a = analysis;
   const state = stateByContainer.get(container) || {};
   stateByContainer.set(container,state);
-  const printCurrent = producer => printButton('Chizmani A4 bosish',project,api,() => stage(project,titles[mode],producer()));
+  const printCurrent = producer => printButton('Chizmani A4 bosish',project,api,() => stage(project,tr(titles[mode]),producer()));
   const modes = {
     parts: () => partsPanel(project,a,api),
     drilling: () => drillingPanel(project,a,api,state),
@@ -188,12 +189,12 @@ export function renderReport(container,mode,project,analysis,api) {
     actions.append(printButton('Joriy hisobotni bosish',project,api,() => {
       if (mode === 'nesting') {
         const mats=materialMap(a), byId=new Map(a.parts.map(p => [p.id,p]));
-        return stage(project,titles[mode],[unplacedBlock(a,mats),...a.sheets.map(s=>sheetCard(s,mats,byId,a.settings||project.settings,true))].filter(Boolean));
+        return stage(project,tr(titles[mode]),[unplacedBlock(a,mats),...a.sheets.map(s=>sheetCard(s,mats,byId,a.settings||project.settings,true))].filter(Boolean));
       }
       const current=container.querySelector('.rp-report-body').cloneNode(true);
       current.querySelectorAll('.rp-controls,.rp-actions,.rp-formbox').forEach(node=>node.remove());
       current.querySelectorAll('.rp-module-link').forEach(node=>node.replaceWith(el('small','',node.textContent)));
-      return stage(project,titles[mode],[current]);
+      return stage(project,tr(titles[mode]),[current]);
     }));
   }
   if (mode === 'estimate') {
@@ -207,6 +208,6 @@ export function renderReport(container,mode,project,analysis,api) {
   }
   const content = (modes[mode] || modes.parts)().filter(Boolean);
   container.replaceChildren(el('article','rp-root',
-    el('header','rp-head',el('div','',el('div','rp-project',project.name),el('h2','rp-title',titles[mode] || titles.parts)),actions),el('div','rp-report-body',content)));
+    el('header','rp-head',el('div','',el('div','rp-project',project.name),el('h2','rp-title',tr(titles[mode]) || titles.parts)),actions),el('div','rp-report-body',content)));
 }
 

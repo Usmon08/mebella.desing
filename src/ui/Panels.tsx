@@ -1,3 +1,4 @@
+import {tr} from '../i18n'
 import {hasCarcass,projectCarcassThickness} from '../core/projectCarcass.js'
 import React,{useEffect,useRef,useState} from 'react'
 import {Box,ChevronDown,SlidersHorizontal,DoorOpen,ArrowRight,PanelLeftOpen,Layers3,Ruler,Minus} from 'lucide-react'
@@ -5,7 +6,7 @@ import {antresolDoorOpening,singleDoorCandidate,storedSingleDoorHingeSide} from 
 import {money} from '../store/project'
 import {boardThicknesses,detailSizeAxes,DETAIL_MIN,DETAIL_MAX} from '../core/manualAssembly.js'
 import {hardwareRecommendations} from '../core/hardwareRecommendations.js'
-export function IconBtn({icon:Icon,label,active=false,children,...props}:any){return <button type="button" title={label} aria-label={label} className={'icon-btn '+(active?'active':'')} {...props}><Icon size={17} strokeWidth={1.75}/>{children}</button>}
+export function IconBtn({icon:Icon,label,active=false,children,...props}:any){return <button type="button" title={tr(label)} aria-label={tr(label)} className={'icon-btn '+(active?'active':'')} {...props}><Icon size={17} strokeWidth={1.75}/>{children}</button>}
 export function Tile({m}:any){return <span className={'swatch-chip '+(m.grain?'wood ':m.id==='marble'?'marble ':'')} style={{backgroundColor:m.color||'#bd976c'}}/>}
 export function Field({label,value,onCommit,min,max,step=1,unit='mm',type='number'}:any){
  const [text,S]=useState(String(value??''));useEffect(()=>S(String(value??'')),[value])
@@ -24,7 +25,7 @@ export function Field({label,value,onCommit,min,max,step=1,unit='mm',type='numbe
    S(String(next))
    if(next!==value&&onCommit(next)===false)S(String(value))
  }
- return <label className="field"><span>{label}</span><span className="input-box"><input type={type} value={text} aria-label={label} min={min} max={max} step={step} onChange={e=>S(e.target.value)} onBlur={commit} onKeyDown={e=>{
+ return <label className="field"><span>{tr(label)}</span><span className="input-box"><input type={type} value={text} aria-label={tr(label)} min={min} max={max} step={step} onChange={e=>S(e.target.value)} onBlur={commit} onKeyDown={e=>{
    if(e.key==='Enter')e.currentTarget.blur()
    if(e.key==='Escape'){
      e.stopPropagation();cancelled.current=true;S(String(value));e.currentTarget.blur()
@@ -35,10 +36,10 @@ export function BoardSizeFields({part,resize}:any){
  const [width,height,thickness]=detailSizeAxes(part.plane)
  const oldThickness=!boardThicknesses.includes(part.t)
  return <>
-   <Field label="Eni" value={part.w} min={DETAIL_MIN} max={DETAIL_MAX} step={.01} onCommit={(value:number)=>resize({[width]:value})}/>
-   <Field label="Uzunligi" value={part.h} min={DETAIL_MIN} max={DETAIL_MAX} step={.01} onCommit={(value:number)=>resize({[height]:value})}/>
-   <label className="field"><span>Qalinligi</span>
-     <select aria-label="Detal qalinligi" disabled={Boolean(part.projectCarcassThickness)} value={part.t} onChange={e=>{
+   <Field label={tr("Eni")} value={part.w} min={DETAIL_MIN} max={DETAIL_MAX} step={.01} onCommit={(value:number)=>resize({[width]:value})}/>
+   <Field label={tr("Uzunligi")} value={part.h} min={DETAIL_MIN} max={DETAIL_MAX} step={.01} onCommit={(value:number)=>resize({[height]:value})}/>
+   <label className="field"><span>{tr("Qalinligi")}</span>
+     <select aria-label={tr("Detal qalinligi")} disabled={Boolean(part.projectCarcassThickness)} value={part.t} onChange={e=>{
        if(resize({[thickness]:Number(e.target.value)})===false)e.currentTarget.value=String(part.t)
      }}>
        {oldThickness&&<option value={part.t} disabled>{part.t} mm · eski qiymat</option>}
@@ -61,25 +62,25 @@ export function Inspector({p,m,a,scene,update,resizePanel,chooseCarcassThickness
  const singleDoor=m?singleDoorCandidate(m,(a.parts||[]).filter((p:any)=>p.moduleId===m.id)):undefined
  const frontRail=cabinetRails.find((part:any)=>part.cabinetRail.key==='frontRailDepth')?.cabinetRail
  const rearRail=cabinetRails.find((part:any)=>part.cabinetRail.key==='rearRailDepth')?.cabinetRail
- return <aside className="inspect pane"><div className="panel-title"><SlidersHorizontal size={18}/><h2>Xususiyatlar</h2></div><label className="field inspect-seg"><span>Loyiha korpusi</span><select aria-label="Loyiha korpus qalinligi" value={corpusThickness??''} onChange={e=>{if(!chooseCarcassThickness(e.target.value))e.currentTarget.value=String(corpusThickness??'')}}><option value="">Har modul alohida</option><option value="16">16 mm</option><option value="18">18 mm</option></select></label>{!m?<div className="empty"><Box size={26}/><p>Modulni tanlang yoki kutubxonadan qo‘shing.</p></div>:<>
- <div className="inspect-intro"><div className="selected-icon"><Box size={22}/></div><div><small>{m.category}</small><strong>{m.name}</strong></div></div>
- <div className="seg inspect-seg">{['Modul','Joylashuv','Furnitura'].map(k=><button className={active===k?'on':''} key={k} onClick={()=>A(k)}>{k}</button>)}</div>
+ return <aside className="inspect pane"><div className="panel-title"><SlidersHorizontal size={18}/><h2>{tr("Xususiyatlar")}</h2></div><label className="field inspect-seg"><span>{tr("Loyiha korpusi")}</span><select aria-label={tr("Loyiha korpus qalinligi")} value={corpusThickness??''} onChange={e=>{if(!chooseCarcassThickness(e.target.value))e.currentTarget.value=String(corpusThickness??'')}}><option value="">{tr("Har modul alohida")}</option><option value="16">16 mm</option><option value="18">18 mm</option></select></label>{!m?<div className="empty"><Box size={26}/><p>{tr("Modulni tanlang yoki kutubxonadan qo‘shing.")}</p></div>:<>
+ <div className="inspect-intro"><div className="selected-icon"><Box size={22}/></div><div><small>{tr(m.category)}</small><strong>{m.name}</strong></div></div>
+ <div className="seg inspect-seg">{['Modul','Joylashuv','Furnitura'].map(k=><button className={active===k?'on':''} key={k} onClick={()=>A(k)}>{tr(k)}</button>)}</div>
  <div className="inspect-scroll">{active==='Modul'?<>
- <div className="property-set"><h3><Ruler size={14}/>O‘lchamlar</h3>{m.kind==='custom'?<p>Yig‘ilgan modul: {m.w} × {m.h} × {m.d} mm. Detallar orqali o‘zgartiring.</p>:singlePanel?(panel&&<BoardSizeFields part={panel} resize={(patch:any)=>resizePanel(m.id,panel.id,patch)}/>):fields([
+ <div className="property-set"><h3><Ruler size={14}/>{tr("O‘lchamlar")}</h3>{m.kind==='custom'?<p>Yig‘ilgan modul: {m.w} × {m.h} × {m.d} mm. Detallar orqali o‘zgartiring.</p>:singlePanel?(panel&&<BoardSizeFields part={panel} resize={(patch:any)=>resizePanel(m.id,panel.id,patch)}/>):fields([
    ['w','Eni',50,10000],['h','Balandligi',10,10000],['d','Chuqurligi',5,6000],...(!projectThickness?[['thickness','Plita qalinligi',3,80]]:[])
  ])}{projectThickness&&<small>Korpus qalinligi: {projectThickness} mm · loyiha sozlamasi</small>}</div>
- {cabinetRails.length>0 && <div className="property-set"><h3><Ruler size={14}/>Plankalar</h3>{cabinetRails.map(({cabinetRail:rail}:any)=><Field key={m.id+rail.key} label={rail.key==='frontRailDepth'?'Old planka chuqurligi':'Orqa planka chuqurligi'} value={rail.depth} min={rail.min} max={rail.max} step={0.01} onCommit={(v:number)=>update(m.id,{[rail.key]:Math.round(v*100)/100})}/>)}
- {frontRail && rearRail && <div className="front-list"><button type="button" className="front" onClick={()=>applyRailsToLowerCabinets(frontRail.depth,rearRail.depth)}>Barcha pastki shkaflarga qo‘llash</button></div>}</div>}
+ {cabinetRails.length>0 && <div className="property-set"><h3><Ruler size={14}/>{tr("Plankalar")}</h3>{cabinetRails.map(({cabinetRail:rail}:any)=><Field key={m.id+rail.key} label={rail.key==='frontRailDepth'?'Old planka chuqurligi':'Orqa planka chuqurligi'} value={rail.depth} min={rail.min} max={rail.max} step={0.01} onCommit={(v:number)=>update(m.id,{[rail.key]:Math.round(v*100)/100})}/>)}
+ {frontRail && rearRail && <div className="front-list"><button type="button" className="front" onClick={()=>applyRailsToLowerCabinets(frontRail.depth,rearRail.depth)}>{tr("Barcha pastki shkaflarga qo‘llash")}</button></div>}</div>}
  {m.category==='Antresol' && <div className="property-set"><h3><DoorOpen size={15}/>Antresol eshigi</h3>
- <label className="field"><span>Ochilish yo‘nalishi</span>
+ <label className="field"><span>{tr("Ochilish yo‘nalishi")}</span>
  <select aria-label="Antresol eshigi ochilish yo‘nalishi" value={antresolDoorOpening(m)}
    onChange={e=>update(m.id,{antresolDoorOpening:e.target.value})}>
-   <option value="top">Tepaga · gazlift</option><option value="left">Chapga</option><option value="right">O‘ngga</option>
+   <option value="top">Tepaga · gazlift</option><option value="left">{tr("Chapga")}</option><option value="right">{tr("O‘ngga")}</option>
  </select></label></div>}
- {singleDoor && <div className="property-set"><h3><DoorOpen size={15}/>Bir eshikli fasad</h3>
- <label className="field"><span>Petlya tomoni</span>
+ {singleDoor && <div className="property-set"><h3><DoorOpen size={15}/>{tr("Bir eshikli fasad")}</h3>
+ <label className="field"><span>{tr("Petlya tomoni")}</span>
  <select aria-label="Eshik ochilish yo‘nalishi" value={singleDoor.hingeSide} onChange={e=>update(m.id,{singleDoorHingeSide:storedSingleDoorHingeSide(m,e.target.value)})}>
- <option value="left">Chapda · chapga ochiladi</option><option value="right">O‘ngda · o‘ngga ochiladi</option>
+ <option value="left">{tr("Chapda · chapga ochiladi")}</option><option value="right">{tr("O‘ngda · o‘ngga ochiladi")}</option>
  </select></label></div>}
  {m.kind==='sink' && <label className="field"><span>Moyka ustidagi stoleshnitsa</span>
  <select aria-label="Moyka ustidagi stoleshnitsa" value={m.worktop?'on':'off'} onChange={e=>update(m.id,{worktop:e.target.value==='on'?'worktop':null})}>
@@ -89,9 +90,9 @@ export function Inspector({p,m,a,scene,update,resizePanel,chooseCarcassThickness
  <select aria-label="Pishirish plitasi" value={m.hasHob?'on':'off'} onChange={e=>update(m.id,{hasHob:e.target.value==='on'})}>
  <option value="off">Plitasiz</option><option value="on">Plita va stoleshnitsa kesimi</option>
  </select></label>}
- {m.kind==='wall' && m.doors>0 && !m.sliding && <label className="field"><span>Fasad turi</span>
- <select aria-label="Fasad turi" value={m.glassFront?'glass':'solid'} onChange={e=>update(m.id,{glassFront:e.target.value==='glass'})}>
- <option value="solid">Yaxlit fasad</option><option value="glass">Romli shisha fasad</option>
+ {m.kind==='wall' && m.doors>0 && !m.sliding && <label className="field"><span>{tr("Fasad turi")}</span>
+ <select aria-label={tr("Fasad turi")} value={m.glassFront?'glass':'solid'} onChange={e=>update(m.id,{glassFront:e.target.value==='glass'})}>
+ <option value="solid">{tr("Yaxlit fasad")}</option><option value="glass">{tr("Romli shisha fasad")}</option>
  </select></label>}
  {fronts.length>0 && <div className="property-set"><h3><DoorOpen size={15}/>Ochilish</h3><div className="front-list">{fronts.map((f:any)=><button key={f.key} className={'front '+(f.open?'on':'')} data-front={f.key} onClick={()=>scene.toggleFront(m.id,f.key)}><span>{f.label}</span><b>{f.open?'Yopish':'Ochish'}</b></button>)}</div></div>}
  <div className="property-set"><h3><Layers3 size={14}/>{singlePanel?'Material':'Materiallar'}</h3>{(singlePanel?['front']:['body','front']).map(k=>{const mat=a.materials.find((v:any)=>v.id===m[k]);return <button key={k} className="mat-line" onClick={()=>materialDialog(k)}><Tile m={mat||{}}/><span>{!singlePanel&&<small>{k==='front'?'Fasad':'Korpus'}</small>}{mat?.name||m[k]}</span><ChevronDown size={13}/></button>})}</div>
@@ -104,7 +105,7 @@ export function Palette({a,m,target,setTarget,apply,expand,all,setAll}:any){
  const data=a.materials.filter((v:any)=>v.id!=='hdf' && (kind==='Ranglar'?!v.grain:kind==='Fakturalar'?v.grain:true))
  const order=['white','cream','gray','graphite','oak','sonoma','walnut','wenge','concrete','marble']
  const first=order.map(id=>data.find((m:any)=>m.id===id)).filter(Boolean)
- return <div className="palette"><div className="palette-head"><div className="plain-tabs">{['Materiallar','Ranglar','Fakturalar'].map(k=><button key={k} className={kind===k?'on':''} onClick={()=>K(k)}>{k}</button>)}</div>{(m?.kind!=='panel'||all)&&<div className="target"><button className={target==='body'?'on':''} onClick={()=>setTarget('body')}>Korpus</button><button className={target==='front'?'on':''} onClick={()=>setTarget('front')}>Fasad</button></div>}<button type="button" className={'palette-all '+(all?'on':'')} aria-pressed={all}
+ return <div className="palette"><div className="palette-head"><div className="plain-tabs">{['Materiallar','Ranglar','Fakturalar'].map(k=><button key={k} className={kind===k?'on':''} onClick={()=>K(k)}>{k}</button>)}</div>{(m?.kind!=='panel'||all)&&<div className="target"><button className={target==='body'?'on':''} onClick={()=>setTarget('body')}>{tr("Korpus")}</button><button className={target==='front'?'on':''} onClick={()=>setTarget('front')}>{tr("Fasad")}</button></div>}<button type="button" className={'palette-all '+(all?'on':'')} aria-pressed={all}
  onClick={()=>setAll(!all)}>Hammasini belgilash</button><button className="all-mats" title="Barcha materiallar" aria-label="Barcha materiallar"  onClick={expand}><PanelLeftOpen size={15}/></button></div>
  <div className="swatches">{[...first,...data.filter((v:any)=>!first.includes(v))].map((v:any)=><button key={v.id} title={v.name} aria-label={v.name} className={m?.[target]===v.id?'on':''} onClick={()=>apply(v.id)}><Tile m={v}/><small>{v.name}</small></button>)}</div></div>
 }
