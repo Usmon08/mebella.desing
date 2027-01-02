@@ -1,6 +1,6 @@
 import {createClient} from '@supabase/supabase-js'
 
-const MODEL='gpt-6-luna'
+const MODEL='gpt-6.2-sol'
 const COLORS=['white','cream','oak','walnut','gray','graphite','green','blue']
 const BASE_KINDS=['base','drawer','sink','oven','fridge','tall']
 const MODULE_SCHEMA={
@@ -79,7 +79,7 @@ export function createPhotoProjectHandler({clientFactory=createClient,aiFetch=fe
       const response=await aiFetch('https://api.openai.com/v1/chat/completions',{
         method:'POST',headers:{Authorization:`Bearer ${process.env.OPENAI_API_KEY}`,'Content-Type':'application/json'},
         body:JSON.stringify({
-          model:MODEL,max_completion_tokens:1200,
+          model:MODEL,reasoning_effort:'low',max_completion_tokens:2200,
           response_format:{type:'json_schema',json_schema:{name:'kitchen_project_draft',strict:true,schema:SCHEMA}},
           messages:[
             {role:'system',content:'You inspect one photo of a fitted kitchen and produce an approximate, editable cabinet layout draft for a furniture constructor. Only include cabinets clearly visible in the photo. Preserve the left-to-right order. Use baseModules for floor cabinets and wallModules for upper cabinets. Return a visible sink as sink, oven cabinet as oven, refrigerator enclosure as fridge, drawer fronts as drawer, tall pantry as tall, and ordinary lower cabinets as base. Use nominal widths in millimeters that fit the supplied wall width. Do not invent precise measurements from pixels; the wall width is the only user-measured dimension. Select the dominant visible cabinet finish from the allowed color list. observation must be short Uzbek Latin text and mention that measurements are approximate.'},
@@ -91,7 +91,7 @@ export function createPhotoProjectHandler({clientFactory=createClient,aiFetch=fe
         }),signal:AbortSignal.timeout(45000)
       })
       if(response.status===429)return res.status(429).json({error:'OpenAI API limiti yoki krediti tugagan. Billing va limitni tekshiring.'})
-      if(response.status===401||response.status===403)return res.status(502).json({error:'OpenAI kaliti yaroqsiz yoki GPT‑6 Luna modeli uchun ruxsat yo‘q.'})
+      if(response.status===401||response.status===403)return res.status(502).json({error:'OpenAI kaliti yaroqsiz yoki GPT‑6.2 Sol modeli uchun ruxsat yo‘q.'})
       if(!response.ok)return res.status(502).json({error:'OpenAI surat tahlilini hozir bajara olmadi. Keyinroq qayta urinib ko‘ring.'})
       const payload=await response.json()
       const content=payload?.choices?.[0]?.message?.content

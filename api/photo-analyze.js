@@ -1,6 +1,6 @@
 import {createClient} from '@supabase/supabase-js'
 
-const MODEL='gpt-6-luna'
+const MODEL='gpt-6.2-sol'
 const KEYS=['sink','oven','fridge','drawers','upper']
 const SCHEMA={type:'object',properties:Object.fromEntries(KEYS.map(key=>[key,{type:'boolean'}])),required:KEYS,additionalProperties:false}
 
@@ -41,7 +41,7 @@ export function createHandler({clientFactory=createClient,aiFetch=fetch}={}){
 
       const response=await aiFetch('https://api.openai.com/v1/chat/completions',{
         method:'POST',headers:{Authorization:`Bearer ${process.env.OPENAI_API_KEY}`,'Content-Type':'application/json'},
-        body:JSON.stringify({model:MODEL,max_completion_tokens:160,response_format:{type:'json_schema',json_schema:{name:'kitchen_fixtures',strict:true,schema:SCHEMA}},messages:[
+        body:JSON.stringify({model:MODEL,reasoning_effort:'low',max_completion_tokens:600,response_format:{type:'json_schema',json_schema:{name:'kitchen_fixtures',strict:true,schema:SCHEMA}},messages:[
           {role:'system',content:'Inspect the kitchen photo. Return booleans only for clearly visible fixtures. Do not infer hidden objects, dimensions, or layout. upper means wall-mounted cabinets.'},
           {role:'user',content:[{type:'text',text:'Identify visible sink, oven, fridge, drawers, and upper cabinets.'},{type:'image_url',image_url:{url:image,detail:'low'}}]}
         ]}),signal:AbortSignal.timeout(30000)
