@@ -1,3 +1,4 @@
+import {moduleOutline} from '../core/cornerGeometry.js';
 import {partCode} from '../core/partCode.js';
 import { dimensions, n } from './common.js';
 import { edgeDrill, edgeDrillOutline } from '../core/drillGeometry.js';
@@ -27,6 +28,36 @@ function canvas(title, w, h, scale = 1) {
 }
 function label(x, y, text, size, opts = {}) {
   return svgEl('text', { x, y, fill: ink, 'font-size': size, 'text-anchor': 'middle', ...opts }, text);
+}
+export function mountingDrawing(project,room,points){
+  const {svg,unit}=canvas('Montaj chizmasi',room.w,room.d);
+  svg.setAttribute('width','100%');svg.removeAttribute('height');
+  svg.style.maxHeight='124mm';
+  svg.append(svgEl('rect',{x:0,y:0,width:room.w,height:room.d,fill:'#f4f8fc',stroke:ink,'stroke-width':2*unit}));
+  for(const module of project.modules.filter(m=>m.y<1050&&m.kind!=='countertop')){
+    const rad=(module.rotation||0)*Math.PI/180,c=Math.cos(rad),s=Math.sin(rad);
+    const coordinates=moduleOutline(module).map(([x,z])=>[(module.x||0)+x*c+z*s,(module.z||0)-x*s+z*c].join(',')).join(' ');
+    svg.append(svgEl('polygon',{points:coordinates,fill:'#d4e2ed',stroke:'#456888','stroke-width':unit}));
+  }
+  svg.append(label(room.w/2,-13*unit,'A · '+n(room.w)+' mm',14*unit),label(-12*unit,room.d/2,'B',14*unit),
+    label(room.w+12*unit,room.d/2,'C',14*unit),label(room.w/2,room.d+23*unit,'D · '+n(room.w)+' mm',14*unit));
+  const marks=[];
+  points.forEach((point,i)=>{
+    const moved=(x,z)=>marks.some(([a,b])=>Math.hypot(x-a,z-b)<22*unit);
+    let x=point.x,z=point.z;
+    for(let step=1;moved(x,z)&&step<=36;step++){
+      const radius=Math.ceil(step/8)*23*unit,angle=(step-1)*Math.PI/4;
+      x=Math.max(-25*unit,Math.min(room.w+25*unit,point.x+radius*Math.cos(angle)));
+      z=Math.max(-24*unit,Math.min(room.d+24*unit,point.z+radius*Math.sin(angle)));
+    }
+    marks.push([x,z]);
+    if(x!==point.x||z!==point.z){
+      svg.append(line(point.x,point.z,x,z,'#116854',unit),svgEl('circle',{cx:point.x,cy:point.z,r:2*unit,fill:'#116854'}));
+    }
+    svg.append(svgEl('circle',{cx:x,cy:z,r:10*unit,fill:'#116854',stroke:'#fff','stroke-width':unit}),
+      label(x,z+3.2*unit,String(i+1),9*unit,{fill:'#fff'}));
+  });
+  return svg;
 }
 function line(x1, y1, x2, y2, stroke, width, opts = {}) {
   return svgEl('line', { x1, y1, x2, y2, stroke, 'stroke-width': width, ...opts });

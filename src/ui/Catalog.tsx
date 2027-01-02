@@ -10,9 +10,10 @@ import {
 import {catalog, categories, hardwareCatalog} from '../core/index.js'
 import {isOrderConsumable} from '../core/orderConsumables.js'
 import type {Hardware, ModuleTemplate} from '../core/types'
-import {money} from '../store/project'
+import {example,money} from '../store/project'
 import {referenceKitchens} from '../store/referenceKitchens.js'
-import {kitchenPlanPreview,kitchenProjects,kitchenShapes} from '../store/kitchenProjects.js'
+import {kitchenFeatures,kitchenPlanPreview,kitchenProjects,kitchenShapes} from '../store/kitchenProjects.js'
+import {analyze} from '../core/index.js'
 import {PersonalTemplates} from './PersonalTemplates'
 
 const categoryIcons = [Archive,PanelTop,PanelsTopLeft,DoorClosed,Monitor,Refrigerator,RectangleHorizontal,AppWindow]
@@ -39,6 +40,7 @@ interface CatalogProps {
   setLibrary:(library:LibraryView)=>void
   add:(definition:ModuleTemplate)=>void
   preset:(name:string)=>void
+  fitPreset:(name:string)=>void
   custom:()=>void
   hardware:(item:Hardware)=>void
   navigate:()=>void
@@ -146,12 +148,14 @@ function KitchenPlan({plan}:{plan:(typeof kitchenProjects)[number]}){
   </span>
 }
 
-export function Catalog({project,selected,library,setLibrary,add,preset,custom,hardware,navigate,isFull=false,active=true,addPersonal,openSeller}: CatalogProps) {
+export function Catalog({project,selected,library,setLibrary,add,preset,fitPreset,custom,hardware,navigate,isFull=false,active=true,addPersonal,openSeller}: CatalogProps) {
   const {page,category,query} = library
   const [collectionPage,setCollectionPage] = React.useState(0)
   const [projectPage,setProjectPage] = React.useState(0)
   const [projectShape,setProjectShape] = React.useState('')
   const [projectLevels,setProjectLevels] = React.useState('')
+  const [projectExtra,setProjectExtra] = React.useState({minWidth:'',maxWidth:'',sink:'',pantry:'',minPrice:'',maxPrice:''})
+  const [priceResults,PriceResults] = React.useState<{key:string;values:Map<string,number>}|null>(null)
   const term = searchable(query)
   const all = [...catalog,...(project.customCatalog || [])]
   const groups = (term ? categories : [category]).map(title=>({
@@ -164,13 +168,46 @@ export function Catalog({project,selected,library,setLibrary,add,preset,custom,h
   const currentPage=Math.min(collectionPage,lastPage)
   const shownSets=sets.slice(currentPage*pageSize,(currentPage+1)*pageSize)
   const fixtures = hardwareCatalog.filter(item=>!isOrderConsumable(item.id)&&searchable(item.name+' '+item.id).includes(term))
-  const projects = presets.filter(item=>{
+  const projectCandidates = presets.filter(item=>{
     const plan='plan' in item?item.plan:undefined
     if(projectShape && plan?.shape!==projectShape || projectLevels && String(plan?.levels)!==projectLevels)return false
+    if(projectExtra.minWidth&&(!plan||plan.width<Number(projectExtra.minWidth)))return false
+    if(projectExtra.maxWidth&&(!plan||plan.width>Number(projectExtra.maxWidth)))return false
+    if(projectExtra.sink||projectExtra.pantry){
+      if(!plan)return false
+      const features=kitchenFeatures(plan)
+      if(projectExtra.sink&&features.sink!==projectExtra.sink)return false
+      if(projectExtra.pantry&&features.pantry!==(projectExtra.pantry==='yes'))return false
+    }
     const size='size' in item?item.size:''
     const shapeWords=plan?.shape==='u'?' U shakli P shakli Pe shakli':''
     return searchable(item.name+' '+catalogLabel(item.name)+' '+size+shapeWords).includes(term)
   })
+  const priceActive=Boolean(projectExtra.minPrice||projectExtra.maxPrice)
+  const priceKey=page==='Loyihalar'&&priceActive?projectCandidates.filter(item=>'plan' in item).map(item=>item.name).join('\n'):''
+  React.useEffect(()=>{
+    if(!priceKey)return
+    const names=priceKey.split('\n'),values=new Map<string,number>()
+    let i=0,timer:number
+    const calculate=()=>{
+      const name=names[i++]
+      const estimate=analyze(example(name))
+      if(!estimate.unplaced.length)values.set(name,estimate.totals.total)
+      if(i<names.length)timer=window.setTimeout(calculate,0)
+      else PriceResults({key:priceKey,values})
+    }
+    timer=window.setTimeout(calculate,0)
+    return ()=>clearTimeout(timer)
+  },[priceKey])
+  const priceMap=priceResults?.key===priceKey?priceResults.values:undefined
+  const pricing=Boolean(priceKey&&!priceMap)
+  const projects=priceActive?projectCandidates.filter(item=>{
+    const value=priceMap?.get(item.name)
+    return value!==undefined&&value>=Number(projectExtra.minPrice||0)&&value<=Number(projectExtra.maxPrice||Infinity)
+  }):projectCandidates
+  const changeProjectExtra=(key:keyof typeof projectExtra,value:string)=>{
+    setProjectPage(0);setProjectExtra(prev=>({...prev,[key]:value}))
+  }
   const projectsPerPage=12
   const maxProjectPage=Math.max(0,Math.ceil(projects.length/projectsPerPage)-1)
   const visibleProjectPage=Math.min(projectPage,maxProjectPage)
@@ -244,15 +281,32 @@ export function Catalog({project,selected,library,setLibrary,add,preset,custom,h
               <option value="">{tr("Barcha qavatlar")}</option><option value="2">{tr("2 qavatli")}</option><option value="3">{tr("3 qavatli")}</option>
             </select></label>
           </div>
+          <details className="library-project-more">
+            <summary>En, moyka, penal va narx</summary>
+            <div className="library-project-filters">
+              {([['minWidth','Eng kichik en (mm)'],['maxWidth','Eng katta en (mm)'],['minPrice','Narx kamida (so‘m)'],['maxPrice','Narx ko‘pi bilan (so‘m)']] as const).map(([key,label])=>
+                <label key={key}>{label}<input aria-label={label} type="number" min="0" value={projectExtra[key]} onChange={e=>changeProjectExtra(key,e.target.value)}/></label>)}
+              <label>Moyka tomoni<select aria-label="Moyka tomoni" value={projectExtra.sink} onChange={e=>changeProjectExtra('sink',e.target.value)}>
+                <option value="">Ikkala tomon</option><option value="left">Chap</option><option value="right">O‘ng</option></select></label>
+              <label>Penal<select aria-label="Penal" value={projectExtra.pantry} onChange={e=>changeProjectExtra('pantry',e.target.value)}>
+                <option value="">Barchasi</option><option value="yes">Bor</option><option value="no">Yo‘q</option></select></label>
+            </div>
+            <small>Narxlar ombor qoldig‘isiz hisoblanadi.</small>
+          </details>
+          {pricing&&<p role="status">Loyiha narxlari hisoblanmoqda…</p>}
           <div className="library-preset-grid">
-          {shownProjects.map(item=><button type="button" className="library-preset" key={item.name} onClick={()=>preset(item.name)}>
+          {shownProjects.map(item=><div className="library-project-entry" key={item.name}>
+          <button type="button" className="library-preset" onClick={()=>preset(item.name)}>
             {isFull && ('plan' in item && item.plan ? <KitchenPlan plan={item.plan}/> :
               'thumb' in item && item.thumb && <span className="library-media"><img src={'./assets/catalog-thumbs/'+item.thumb+'.webp'} alt="" loading="lazy"/></span>)}
             <span className="library-preset-caption"><item.icon size={18} strokeWidth={1.6}/><span>
               <strong>{catalogLabel(item.name)}</strong>
               {'size' in item && <small className="library-dimensions">{item.size}</small>}
+              {priceActive&&priceMap?.has(item.name)&&<small className="library-dimensions">{money(priceMap.get(item.name)!)}</small>}
             </span><ArrowRight size={15}/></span>
-          </button>)}
+          </button>
+          {'plan' in item&&<button type="button" className="outline" onClick={()=>fitPreset(item.name)}>Xonaga moslash</button>}
+          </div>)}
           </div>
           {maxProjectPage>0&&<nav className="library-project-pages" aria-label="Namunaviy loyiha sahifalari">
             <button className="library-icon" type="button" disabled={visibleProjectPage===0} aria-label="Oldingi loyihalar" onClick={()=>setProjectPage(visibleProjectPage-1)}><ArrowLeft size={15}/></button>
@@ -267,7 +321,7 @@ export function Catalog({project,selected,library,setLibrary,add,preset,custom,h
             <Plus size={15}/>
           </button>)}
         </div>}
-        {page!=='Andozalar'&&!count && <div className="library-empty"><Search size={23} strokeWidth={1.6}/><p>Qidiruv natijasi topilmadi.</p></div>}
+        {page!=='Andozalar'&&!count&&!(page==='Loyihalar'&&pricing) && <div className="library-empty"><Search size={23} strokeWidth={1.6}/><p>Qidiruv natijasi topilmadi.</p></div>}
       </div>
     </div>
     {!isFull && <footer className="library-footer"><button className="outline" type="button" onClick={custom}><Plus size={16}/>{tr("Yangi modul")}</button></footer>}

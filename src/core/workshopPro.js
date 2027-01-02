@@ -4,7 +4,7 @@ import {usageClearance} from './innovation.js';
 import {edgeSegments,edgeThicknessAt} from './edgebandEngine.js';
 import {drillError} from './drillEditing.js';
 import {edgeDrill} from './drillGeometry.js';
-import {productionDrillError} from './productionChecks.js';
+import {productionDrillError,drillEdgeClearance} from './productionChecks.js';
 
 export const selectedFeatures=[1,2,3,4,5,6,10,13,14,19,23,27,28,30,31,33,34,38,40,41,42,45,48,49,51,55,57,58,61,62,63,64,76,79,80,82,83,84,97,98,99,100];
 export function finite(value,min,max,label='Qiymat'){
@@ -113,7 +113,11 @@ export function readiness(project,analysis){
   for(const h of analysis.holes){
     const p=parts.get(h.partId);if(!p){issues.push({moduleId:h.moduleId,moduleName:h.moduleName,type:'Presadka',message:'Teshik tegishli detalga biriktirilmagan.',severity:'error'});continue;}
     const error=productionDrillError(p,h);if(error)add(p,'Presadka',`${h.label}: ${error}`,'error');
-    else if(!edgeDrill(h)&&h.depth===p.t&&!/confirmat|through/.test(h.type||''))add(p,'Chuqurlik',`${h.label}: teshik detalni teshib o‘tadi.`);
+    else{
+      if(!edgeDrill(h)&&h.depth===p.t&&!/confirmat|through/.test(h.type||''))add(p,'Chuqurlik',`${h.label}: teshik detalni teshib o‘tadi.`);
+      const clearance=drillEdgeClearance(p,h);
+      if(clearance<2)add(p,'Presadka qirrasi',`${h.label}: teshik bilan qirra orasida ${Math.max(0,clearance).toFixed(1)} mm qoldi.`);
+    }
   }
   for(const m of project.modules){
     const installed=analysis.holes.filter(h=>h.moduleId===m.id);

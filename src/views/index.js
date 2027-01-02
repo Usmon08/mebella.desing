@@ -5,7 +5,8 @@ import {partLabel,replacementCard} from './productionPrint.js';
 import {assemblyCard} from './assemblyCard.js';
 import { el, n, money, dimensions, section, summary, table, field, select, empty, note, button, materialMap, matName, safeName, saveButton } from './common.js';
 import { partsTable, partsPanel, sheetCard, unplacedBlock, nestingPanel, estimatePanel, costRows, worktopHeaders, worktopCostRows, worktopCostTable, glassCostTable, consumableHeaders, consumableCostRows, consumableCostTable, drillingCostReport, drillingCostSettings, drillingCostExport } from './tables.js';
-import { drillingDrawing, svgText } from './drawings.js';
+import { drillingDrawing, mountingDrawing, svgText } from './drawings.js';
+import {installationPoints,utilityTypes} from '../core/installationPlan.js';
 import {drillEditor,deleteDrill,resetDrills} from './drillEditor.js';
 import {drillSurfaces,surfaceById,holesOnSurface,isEdgeSurface} from '../core/drillSurfaces.js';
 import { gibRows, compactRows, gibHeaders, compactHeaders, gibCSV, csvText, partDXF } from './exports.js';
@@ -26,6 +27,20 @@ function attachPrintReport(paper) {
 }
 function stage(project,title,content) {
   return attachPrintReport(el('article','rp-print',paperHeader(project,title),content));
+}
+export function stageMountingPlan(project){
+  const room=project.room||project.settings?.room||{w:6000,h:2800,d:4000};
+  const points=installationPoints(project,room);
+  const paper=stage(project,'Montaj chizmasi',[
+    note('Xona eni × chuqurligi × balandligi · '+dimensions(room.w,room.d,room.h)+' mm'),
+    mountingDrawing(project,room,points),
+    note('Devor boshidan masofa A va D da chapdan, B va C da orqa devordan olinadi. Balandlik tayyor poldan o‘lchanadi.'),
+    points.length?table(['№','Montaj nuqtasi','Devor','Devordagi masofa (mm)','Poldan (mm)','X / Z (mm)'],
+      points.map((p,i)=>[String(i+1),utilityTypes[p.type]||p.name||'Nuqta',p.wall||'—',p.wall?n(p.offset):'—',n(p.y),n(p.x)+' / '+n(p.z)])):
+      note('Montaj nuqtalari kiritilmagan.')
+  ]);
+  paper.classList.add('rp-mounting');
+  return paper;
 }
 export function stageAssemblyCards(project,analysis,modules) {
   const cards=modules.map((module,index)=>{
@@ -214,6 +229,7 @@ export function renderReport(container,mode,project,analysis,api) {
     }));
   }
   if (mode === 'estimate') {
+    if(api.compareFacades)actions.append(button('Fasad narxlarini solishtirish',api.compareFacades));
     actions.append(saveButton('Excel yuklash',api,() => safeName(project.name)+'_smeta.xlsx',() => estimateXlsx(project,a),true),
       saveButton('Ishlab chiqarish ZIP',api,() => safeName(project.name)+'_ishlab-chiqarish.zip',() => productionZip(project,a)));
     actions.append(saveButton('CSV yuklash',api,() => safeName(project.name)+'_smeta.csv',

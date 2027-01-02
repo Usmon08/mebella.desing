@@ -60,27 +60,86 @@ function runs(plan){
   return {x,back,left:leftDepth?side(leftDepth):[],right}
 }
 
+export function kitchenFeatures(plan){
+  const {back,left,right,x}=runs(plan)
+  let sinkX=x
+  for(const item of back){
+    if(item.kind==='sink'){sinkX+=item.w/2;break}
+    sinkX+=item.w
+  }
+  return {
+    sink:left.some(m=>m.kind==='sink')?'left':right.some(m=>m.kind==='sink')?'right':sinkX<=plan.width/2?'left':'right',
+    pantry:[...back,...left,...right].some(m=>m.kind==='pantry')
+  }
+}
+
 const lowerStock={
   base:['mod5','Idish shkafi'],drawers:['mod10','Tortmali shkaf'],
   sink:['mod19','Moyka shkafi'],oven:['mod18','Pech va plita'],
   pantry:['mod22','Baland penal'],fridge:['mod58','Sovutgich']
 }
 
-export function collectionKitchen(name){
-  const plan=projectByName.get(name)
-  if(!plan)return null
+export const kitchenTemplate=name=>projectByName.get(name)
+
+function resizeRun(items,target,locked){
+  const result=[]
+  let pending=[],start=0,offset=0
+  const flexible=item=>item.kind==='base'||item.kind==='drawers'
+  function finish(end){
+    const fixed=pending.filter(item=>!flexible(item)).reduce((sum,item)=>sum+item.w,0)
+    let count=pending.filter(flexible).length,space=end-start-fixed
+    if(space<count*250)throw Error('Qatorda joy yetmaydi. Devorni uzaytiring yoki modul qulfini yeching.')
+    for(const item of pending){
+      if(!flexible(item)){result.push(item);continue}
+      const w=Math.min(1000,Math.floor(space/count))
+      result.push({...item,w});space-=w;count--
+    }
+    if(space>0){
+      if(space<250)throw Error('Qatorda '+space+' mm bo‘shliq qoldi. O‘lchamni o‘zgartiring yoki qulfni yeching.')
+      result.push(...storage(space))
+    }
+    pending=[];start=end
+  }
+  for(const item of items){
+    if(locked.includes(item.kind)){
+      finish(offset);result.push(item);start=offset+item.w
+    }else pending.push(item)
+    offset+=item.w
+  }
+  finish(target)
+  return result
+}
+
+export function collectionKitchen(name,fit=null){
+  const base=kitchenTemplate(name)
+  if(!base)return null
+  const plan=fit?{...base,width:fit.width,leftDepth:base.leftDepth?fit.leftDepth:0,rightDepth:base.rightDepth?fit.rightDepth:0}:base
   const {width,levels,leftDepth,rightDepth,lower,upper}=plan
-  const {x,back,left,right}=runs(plan)
+  const {back:originalBack,left:originalLeft,right:originalRight}=runs(base)
+  const x=leftDepth?lowerCorner:0
+  const depth=fit?.depth??Math.max(leftDepth,rightDepth,1950)+650
+  const height=fit?.height??KITCHEN_HEIGHT
+  if(![width,depth,height,leftDepth,rightDepth].every(Number.isInteger)||width<1200||width>12000||
+    depth<1250||depth>12000||height<2400||height>3200||
+    (base.leftDepth&&(leftDepth<1500||leftDepth>depth))||(base.rightDepth&&(rightDepth<1500||rightDepth>depth))){
+    throw Error('En 1200–12000 mm, xona chuqurligi 1250–12000 mm, balandlik 2400–3200 mm bo‘lsin. Yon qator kamida 1500 mm bo‘lib, xona ichiga sig‘sin.')
+  }
+  if(base.shape==='u'&&width<2200)throw Error('П shaklida yon qatorlar orasida kamida 1000 mm joy qoldiring.')
+  const adjust=(items,total)=>fit&&items.reduce((sum,item)=>sum+item.w,0)!==total?resizeRun(items,total,fit.locks||[]):items
+  const back=adjust(originalBack,width-x-(rightDepth?lowerCorner:0))
+  const left=leftDepth?adjust(originalLeft,leftDepth-lowerCorner):[]
+  const right=rightDepth?adjust(originalRight,rightDepth-lowerCorner):[]
   const modules=[]
   const add=(id,name,w,options)=>modules.push({...createModule(id),name,w,...options})
-  const regularTop=levels===3?loftY:KITCHEN_HEIGHT
+  const loftTop=Math.min(loftY,height-330)
+  const regularTop=levels===3?loftTop:height
   const board={body:'white',front:upper}
   function bay({kind,w},position,wallPosition){
     const [id,title]=lowerStock[kind]
     if(kind==='fridge'||kind==='pantry'){
       const h=kind==='fridge'?1900:2250
       add(id,title,w,{...position,h,d:500,body:'white',front:kind==='fridge'?'graphite':lower,worktop:null})
-      add('mod56','Ustki saqlash shkafi',w,{...position,...board,y:h,h:KITCHEN_HEIGHT-h,d:500,antresolDoorOpening:'top'})
+      add('mod56','Ustki saqlash shkafi',w,{...position,...board,y:h,h:height-h,d:500,antresolDoorOpening:'top'})
       return
     }
     add(id,title,w,{...position,body:'white',front:lower,h:lowerHeight,
@@ -92,7 +151,7 @@ export function collectionKitchen(name){
     if(aboveHob)add('mod70','Dudburon',w,{...position,y:hoodY,h:hoodHeight})
     add('mod15',aboveHob?'Dudburon usti shkafi':'Osma shkaf',w,
       {...position,...board,y,h:regularTop-y,d:350,shelves:levels===2?3:2,doors:w<550?1:2})
-    if(levels===3)add('mod56','Antresol',w,{...position,...board,y:loftY,h:KITCHEN_HEIGHT-loftY,d:375,antresolDoorOpening:'top'})
+    if(levels===3)add('mod56','Antresol',w,{...position,...board,y:loftTop,h:height-loftTop,d:375,antresolDoorOpening:'top'})
   }
   function corner(isRight){
     const edge=isRight?width:0
@@ -103,7 +162,7 @@ export function collectionKitchen(name){
     const upperPosition={x:isRight?edge-upperCorner:0,z:0,mirrorX:isRight}
     add('mbl-41','Osma L burchak',upperCorner,{...upperPosition,...board,y:upperY,h:regularTop-upperY,d:upperCorner})
     if(levels===3)add('mbl-41','L burchak antresoli',upperCorner,{...upperPosition,...board,
-      category:'Antresol',y:loftY,h:KITCHEN_HEIGHT-loftY,d:upperCorner})
+      category:'Antresol',y:loftTop,h:height-loftTop,d:upperCorner})
     wallBay(lowerCorner-upperCorner,{x:isRight?edge-lowerCorner:upperCorner,z:0,rotation:0})
     wallBay(lowerCorner-upperCorner,{x:edge,z:isRight?upperCorner:lowerCorner,rotation:isRight?-90:90})
   }
@@ -124,7 +183,7 @@ export function collectionKitchen(name){
       cursor+=isRight?item.w:-item.w
     }
   }
-  return {modules,room:{w:width,h:KITCHEN_HEIGHT,d:Math.max(leftDepth,rightDepth,1950)+650}}
+  return {modules,room:{w:width,h:height,d:depth},shape:base.shape==='l'?(leftDepth?'left':'right'):base.shape,leftDepth,rightDepth}
 }
 
 export function kitchenPlanPreview(plan){

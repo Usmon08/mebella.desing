@@ -20,6 +20,11 @@ const inside=(p,polygon)=>{
 };
 const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
 const properCross=(a,b,c,d)=>cross(a,b,c)*cross(a,b,d)<-eps&&cross(c,d,a)*cross(c,d,b)<-eps;
+export function drillEdgeClearance(part,hole){
+  if(edgeDrill(hole))return Infinity;
+  const polygon=part.outline?.length>=3?part.outline:[[0,0],[part.w,0],[part.w,part.h],[0,part.h]];
+  return Math.min(...polygon.map((p,i)=>pointOnSegment([hole.x,hole.y],p,polygon[(i+1)%polygon.length])))-hole.diameter/2;
+}
 export function productionDrillError(part,hole){
  const basic=drillError(part,hole);if(basic)return basic;
  const center=[hole.x,hole.y],r=hole.diameter/2,edge=edgeDrill(hole);

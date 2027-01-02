@@ -33,4 +33,18 @@ for(const preset of kitchenProjects){
   for(const hole of a.holes)assert.equal(drillError(parts.get(hole.partId),hole),'',preset.name+' / '+hole.label)
 }
 assert.notEqual(collectionKitchen(kitchenProjects[0].name).modules[0].id,collectionKitchen(kitchenProjects[0].name).modules[0].id)
+for(const template of [kitchenProjects[10],kitchenProjects[34],kitchenProjects[68]]){
+  const old=collectionKitchen(template.name),fit=collectionKitchen(template.name,{
+    width:template.width+350,depth:old.room.d+250,height:2700,
+    leftDepth:template.leftDepth?template.leftDepth+200:0,rightDepth:template.rightDepth?template.rightDepth+200:0,locks:['sink']
+  })
+  const before=old.modules.find(m=>m.kind==='sink'),after=fit.modules.find(m=>m.kind==='sink')
+  assert.equal(after.w,before.w)
+  if(after.rotation===0)assert.equal(after.x,before.x)
+  else if(after.rotation===90)assert.equal(after.z-after.w,before.z-before.w)
+  else assert.equal(after.z,before.z)
+  for(const module of fit.modules)assert.equal(placementIssue(module,fit.modules,fit.room),null)
+  assert.equal(Math.max(...fit.modules.map(m=>m.y+m.h)),2700)
+}
+assert.throws(()=>collectionKitchen(kitchenProjects[0].name,{width:1300,depth:2300,height:2700,locks:['sink','oven']}),/joy yetmaydi/)
 console.log('PASS 100 editable kitchens: room, widths, height, return runs, placement, worktop cutouts, nesting and drilling')

@@ -138,6 +138,12 @@ export function createProjectModule(def:any,project:any){
   return isLowerCabinet(module) ? {...applyCabinetPreset(module,project.settings?.lowerCabinetPreset),...projectRailDefaults(project)} : module
 }
 function stock(id:string){const d=catalog.find((d:any)=>d.id===id);if(!d)throw Error('Andoza topilmadi: '+id);return createModule(d)}
+export function makeKitchenProject(name:string,kitchen:NonNullable<ReturnType<typeof collectionKitchen>>,title=name){
+  const project=makeProject(title,kitchen.modules)
+  return {...project,room:kitchen.room,settings:{...project.settings,kitchenTemplate:name,kitchenFitRuns:{
+    leftDepth:kitchen.leftDepth,rightDepth:kitchen.rightDepth
+  },plan2d:{shape:kitchen.shape}}}
+}
 export function example(name='Oshxona loyihasi'){
   const wardrobe=wardrobeSetByName(name)
   if(wardrobe){
@@ -150,7 +156,7 @@ export function example(name='Oshxona loyihasi'){
     return makeProject(name,modules)
   }
   const kitchen=collectionKitchen(name)
-  if(kitchen)return {...makeProject(name,kitchen.modules),room:kitchen.room}
+  if(kitchen)return makeKitchenProject(name,kitchen)
   const reference=referenceKitchen(name)
   if(reference)return withRememberedSheetProfiles(withRememberedCarcassThickness({...reference,settings:{...reference.settings,algorithm:'panelSaw'}}))
   const layouts:Record<string,[string,number,number][]> = {

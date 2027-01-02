@@ -5,20 +5,21 @@ import {cabinetPreset,readCabinetPresets,saveCabinetPresets} from '../core/cabin
 import {isLowerCabinet} from '../core/lowerCabinet.js'
 import {readiness} from '../core/workshopPro.js'
 import {hardwareRecommendations} from '../core/hardwareRecommendations.js'
+import {hardwareShortages,readHardwareStock} from '../core/productionWorkflow.js'
 
 const titles:Record<string,string>={
   presets:'Korpus andozalari',batch:'Guruhlab tahrirlash',
   review:'Ishlab chiqarish tekshiruvi',assembly:'Yig‘ish kartasi',
 }
 
-export function ProductionTools({type,project,module,analysis,close,applyPreset,applyBatch,focus,openReport,saveCard}:any){
+export function ProductionTools({type,project,module,analysis,close,applyPreset,applyBatch,focus,openReport,openPart,openHardware,saveCard}:any){
   return <div className="scrim" onMouseDown={e=>{if(e.target===e.currentTarget)close()}}>
     <section className="dialog wide" role="dialog" aria-modal="true" aria-label={titles[type]}>
       <header><h2>{titles[type]}</h2><button onClick={close}>{tr("Yopish")}</button></header>
       <div className="dialog-body">
         {type==='presets'?<Presets module={module} project={project} apply={applyPreset}/>:null}
         {type==='batch'?<Batch project={project} module={module} analysis={analysis} apply={applyBatch}/>:null}
-        {type==='review'?<Review project={project} analysis={analysis} focus={focus} openReport={openReport}/>:null}
+        {type==='review'?<Review project={project} analysis={analysis} focus={focus} openReport={openReport} openPart={openPart} openHardware={openHardware}/>:null}
         {type==='assembly'?<Assembly project={project} module={module} save={saveCard}/>:null}
       </div>
     </section>
@@ -98,8 +99,18 @@ function Batch({project,module,analysis,apply}:any){
   </form>
 }
 
-function Review({project,analysis,focus,openReport}:any){
-  const issues=useMemo(()=>readiness(project,analysis).sort((a,b)=>Number(b.severity==='error')-Number(a.severity==='error')),[project,analysis])
+function Review({project,analysis,focus,openReport,openPart,openHardware}:any){
+  const [stock,Stock]=useState(readHardwareStock)
+  React.useEffect(()=>{
+    const refresh=()=>Stock(readHardwareStock())
+    window.addEventListener('warehouse-updated',refresh)
+    return ()=>window.removeEventListener('warehouse-updated',refresh)
+  },[])
+  const issues=useMemo(()=>{
+    const shortages=hardwareShortages(analysis.hardware,stock).map(row=>({type:'Furnitura',severity:'warning',
+      message:Object.hasOwn(stock,row.id)?row.name+' · '+row.missing+' '+row.unit+' yetishmaydi.':row.name+' · ombor qoldig‘i kiritilmagan, kerak: '+row.qty+' '+row.unit+'.'}))
+    return [...readiness(project,analysis),...shortages].sort((a,b)=>Number(b.severity==='error')-Number(a.severity==='error'))
+  },[project,analysis,stock])
   const [filter,F]=useState('all')
   const [hardware,H]=useState(false)
   const errors=issues.filter(i=>i.severity==='error').length
@@ -113,8 +124,10 @@ function Review({project,analysis,focus,openReport}:any){
       <h3>{issue.severity==='error'?'⛔':'⚠'} {issue.type} · {issue.code||issue.moduleName||''}</h3><p>{issue.message}</p>
       <div className="rp-actions">
         {issue.moduleId&&<button className="rp-btn" onClick={()=>focus(issue.moduleId)}>3D sahnada ko‘rsatish</button>}
+        {issue.partId&&issue.moduleId&&<button className="rp-btn" onClick={()=>openPart(issue.moduleId,issue.partId)}>Detalni ochish</button>}
         {issue.type==='Raskroy'&&openReport&&<button className="rp-btn" onClick={()=>openReport('nesting')}>Raskroy xaritasini ochish</button>}
-        {['Presadka','Qo‘lda presadka','Presadka tahriri','Chuqurlik'].includes(issue.type)&&openReport&&<button className="rp-btn" onClick={()=>openReport('drilling',issue.partId)}>Presadkani ochish</button>}
+        {['Presadka','Presadka qirrasi','Qo‘lda presadka','Presadka tahriri','Chuqurlik'].includes(issue.type)&&openReport&&<button className="rp-btn" onClick={()=>openReport('drilling',issue.partId)}>Presadkani ochish</button>}
+        {issue.type==='Furnitura'&&<button className="rp-btn" onClick={openHardware}>Furnitura omborini ochish</button>}
       </div>
     </section>)}
     {!issues.length&&<p>Tekshirilgan qoidalar bo‘yicha muammo topilmadi.</p>}

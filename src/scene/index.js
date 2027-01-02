@@ -9,6 +9,7 @@ import { Dimensions } from './dimensions.js';
 import { PartEditor } from './partEditor.js';
 import {placementIssue,magneticPosition,sweepPosition} from './placement.js';
 import {isWardrobeSection,snapWardrobeSection} from './wardrobePlacement.js';
+import {utilityPosition} from '../core/installationPlan.js';
 
 const radians=T.MathUtils.degToRad;
 const clamp=T.MathUtils.clamp;
@@ -207,7 +208,8 @@ export class FurnitureScene {
       const box=new T.Box3Helper(moduleBounds(mod),0xff3b30);
       box.userData.ownGeometry=true;box.userData.ownMaterial=true;this.proOverlay.add(box);
     }
-    if(project.settings?.showUtilities!==false)for(const point of project.settings?.utilities||[]){
+    if(project.settings?.showUtilities!==false)for(const item of project.settings?.utilities||[]){
+      const point=utilityPosition(item,this.roomConfig);
       if(!['x','y','z'].every(k=>Number.isFinite(point[k])))continue;
       const color={water:0x2ba8ff,electric:0xffcf43,gas:0xff8351}[point.type]||0xffffff;
       const mesh=new T.Mesh(new T.SphereGeometry(25,12,8),new T.MeshBasicMaterial({color}));

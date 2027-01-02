@@ -24,8 +24,12 @@ import {FurnitureScene} from './scene/index.js'
 import {placementIssue,placementChangeIssue,placementSetIssue,freeModulePosition} from './scene/placement.js'
 import {resizeWardrobeNeighbors,seatWardrobeSection} from './scene/wardrobePlacement.js'
 import {SceneQuickDimensions} from './ui/SceneQuickDimensions'
-import {focusReportPart,renderReport,stageProjectPrint,stageAssemblyCards,stagePartLabels,stageReplacementCard} from './views/index.js'
-import {makeProject,example,session,restore,editSession,history,changed,nextPosition,parseProject,money,uuid,createProjectModule,rememberRailDepths,saveCloudRailDefaults,rememberCarcassThickness,saveCloudCarcassThickness,withRememberedCarcassThickness} from './store/project'
+import {KitchenFit} from './ui/KitchenFit'
+import {OpeningCheck} from './ui/OpeningCheck'
+import {FacadeComparison} from './ui/FacadeComparison'
+import {showChecks} from './scene/installation.js'
+import {focusReportPart,renderReport,stageProjectPrint,stageAssemblyCards,stagePartLabels,stageReplacementCard,stageMountingPlan} from './views/index.js'
+import {makeProject,makeKitchenProject,example,session,restore,editSession,history,changed,nextPosition,parseProject,money,uuid,createProjectModule,rememberRailDepths,saveCloudRailDefaults,rememberCarcassThickness,saveCloudCarcassThickness,withRememberedCarcassThickness} from './store/project'
 import {Inspector,Palette,IconBtn} from './ui/Panels'
 import {Catalog,initialLibraryView} from './ui/Catalog'
 import {PartInspector} from './ui/PartInspector'
@@ -58,6 +62,8 @@ function App(){
  const initial=useMemo(restore,[]),[tabs,Tabs]=useState<any[]>(initial.tabs),[index,I]=useState(initial.index)
  const active=tabs[index]||tabs[0],p=active.project,m=p.modules.find((v:any)=>v.id===active.selected)
  const [mode,Mode]=useState('design'),[dialog,D]=useState(''),[menu,Menu]=useState(''),[tool,Tool]=useState('select'),[view,V]=useState('3d'),[target,Target]=useState('front')
+ const [opening,Opening]=useState<{project:any;rows:any[]}|null>(null)
+ const [fitTemplate,FitTemplate]=useState('')
  const [portfolioDevice,setPortfolioDevice]=useState(deviceLink)
  const [sellerModel,setSellerModel]=useState(takeSellerModel)
  useEffect(()=>{if(sellerModel)D('sellerImport')},[sellerModel])
@@ -370,7 +376,7 @@ function App(){
  function downloadProject(){download(p.name+'.m3d',JSON.stringify(p,null,2))}
  const api=useMemo(()=>({
   saveFile:async(name:string,data:any)=>{try{const r=await browserStudio.exportFile(name,data);if(r)actions.current.toast('Eksport qilindi · '+r);return r}catch(e){actions.current.fail(e);return null}},
-  inventory:()=>D('stock'),print:async()=>browserStudio.print(),select:(id:string)=>{actions.current.exitPartEditor();actions.current.select(id);actions.current.mode('design')},
+  inventory:()=>D('stock'),compareFacades:()=>D('facadeComparison'),print:async()=>browserStudio.print(),select:(id:string)=>{actions.current.exitPartEditor();actions.current.select(id);actions.current.mode('design')},
   editPart:(id:string,partId:string)=>actions.current.openPartEditor(id,partId),
   changeSettings:(patch:any)=>actions.current.changeReportSettings(patch),updateModule:(id:string,patch:any)=>actions.current.update(id,patch)
  }),[])
@@ -412,6 +418,10 @@ function App(){
  async function print(){
    let paper:HTMLElement|undefined
    try{paper=stageProjectPrint(p,a);await browserStudio.print()}catch(e){fail(e)}finally{paper?.remove()}
+ }
+ async function exportMountingPdf(){
+   const paper=stageMountingPlan(p)
+   try{await browserStudio.printPdf(p.name+' · Montaj')}catch(e){fail(e)}finally{paper.remove()}
  }
  function useCabinetPreset(value:any,all:boolean){
    const preset=cabinetPreset(value)
@@ -537,6 +547,11 @@ function App(){
    return true
  }
  function fit(){sc.current?.resetView()}
+ function fitPreset(name:string){FitTemplate(name);D('kitchenFit');Menu('')}
+ function highlightOpenings(rows:any[],id?:string){
+   D('');Installation(false);Tool('select');switchMode('design');Opening({project:p,rows})
+   if(id){select(id);sc.current?.focusModule(id)}
+ }
  const commands:any={
   new:()=>D('new'),open:()=>D('cloud'),save:()=>save(),saveAs:()=>save(true),rename:()=>D('rename'),undo:()=>mapTab(s=>history(s,false)),redo:()=>mapTab(s=>history(s,true)),
   copy:()=>!partMode&&duplicate(),delete:()=>!partMode&&remove(),align:()=>!partMode&&align(),
@@ -544,16 +559,18 @@ function App(){
   editParts:()=>m?openPartEditor(m.id):toast('Avval modul tanlang'),
   presets:()=>D('presets'),batch:()=>D('batch'),review:()=>D('review'),assembly:()=>D('assembly'),
   wall:()=>D('wall'),releases:()=>D('releases'),remake:()=>D('remake'),
+  kitchenFit:()=>fitPreset(p.settings?.kitchenTemplate||p.name),openings:()=>D('openings'),
+  facadeComparison:()=>D('facadeComparison'),mountingPdf:()=>void exportMountingPdf(),
   hardwareStock:()=>D('hardwareStock'),partLabels:()=>D('partLabels'),
   stockfit:()=>D('stockfit'),usage:()=>D('usage'),market:()=>D('market'),voice:()=>D('voice-workshop'),layout:()=>D('layout'),
    inventory:()=>D('stock'),installation:()=>{Tool('select');switchMode('design');Installation(true);PhonePanel('properties')},shareCustomer:()=>D('share'),businessCenter:()=>D('business')
  }
  const menus:any={
-  'Loyiha':[['Yangi loyiha','new','Ctrl+N'],['Ochish…','open','Ctrl+O'],['Saqlash','save','Ctrl+S'],[account?'Bulutga nusxa saqlash':'Faylga nusxa saqlash','saveAs'],['Nomini o‘zgartirish','rename'],['Korpus andozalari','presets'],['Ishlab chiqarish versiyalari','releases'],['Hamjamiyat shablonlari','market'],['Matndan loyiha','layout']],
+  'Loyiha':[['Yangi loyiha','new','Ctrl+N'],['Ochish…','open','Ctrl+O'],['Saqlash','save','Ctrl+S'],[account?'Bulutga nusxa saqlash':'Faylga nusxa saqlash','saveAs'],['Nomini o‘zgartirish','rename'],['Oshxonani xonaga moslash','kitchenFit'],['Korpus andozalari','presets'],['Ishlab chiqarish versiyalari','releases'],['Hamjamiyat shablonlari','market'],['Matndan loyiha','layout']],
   'Tahrirlash':[['Qaytarish','undo','Ctrl+Z'],['Takrorlash','redo','Ctrl+Y'],['Modul detallarini siljitish','editParts'],['Guruhlab tahrirlash','batch'],['Nusxa olish','copy','Ctrl+D'],['90° burish','rotate'],['Qatorni tekislash','align'],['Modullarni devorga moslash','wall'],['O‘chirish','delete','Del']],
   'Ko‘rinish':[['Sahnaga sig‘dirish','fit'],['O‘lcham chiziqlari','dims'],['Kataklar','grid'],['Magnit bog‘lash','snap'],['Xona o‘lchamlari','settings'],['Boshqaruv tugmalari','help']],
-  'Hisob-kitob':[['Loyiha ish markazi','businessCenter'],['2D','installation'],['Ishlab chiqarish tekshiruvi','review'],['Qoldiq plitalar ombori','inventory'],['Furnitura qoldig‘i','hardwareStock'],['Detallar jadvali','parts'],['Presadka','drilling'],['Raskroy xaritasi','nesting'],['Stoleshnitsa','worktop'],['Loyiha smetasi','estimate'],['Qoldiqdan loyihalash','stockfit'],['Foydalanish sinovi','usage']],
-  'Eksport':[['Mijozga 3D yuborish','shareCustomer'],['GibLab .project','giblab'],['Teshiklar DXF','drilling'],['Smeta va ishlab chiqarish paketi','estimate'],['A4 loyiha hisoboti','print'],['Yig‘ish kartasi PDF','assembly'],['Detal etiketkalari','partLabels'],['Detalni qayta ishlab chiqarish','remake']]
+  'Hisob-kitob':[['Loyiha ish markazi','businessCenter'],['2D','installation'],['Eshik va tortma ochilishini tekshirish','openings'],['Ishlab chiqarish tekshiruvi','review'],['Qoldiq plitalar ombori','inventory'],['Furnitura qoldig‘i','hardwareStock'],['Detallar jadvali','parts'],['Presadka','drilling'],['Raskroy xaritasi','nesting'],['Stoleshnitsa','worktop'],['Loyiha smetasi','estimate'],['Fasad narxlarini solishtirish','facadeComparison'],['Qoldiqdan loyihalash','stockfit'],['Foydalanish sinovi','usage']],
+  'Eksport':[['Mijozga 3D yuborish','shareCustomer'],['GibLab .project','giblab'],['Teshiklar DXF','drilling'],['Smeta va ishlab chiqarish paketi','estimate'],['A4 loyiha hisoboti','print'],['Montaj chizmasi PDF','mountingPdf'],['Yig‘ish kartasi PDF','assembly'],['Detal etiketkalari','partLabels'],['Detalni qayta ishlab chiqarish','remake']]
  }
  actions.current={edit,select,update,newTab,changeReportSettings,updatePart,openPartEditor,exitPartEditor,mode:switchMode,toast,fail,commands}
  useLayoutEffect(()=>{
@@ -570,6 +587,7 @@ function App(){
   sc.current=scene;Rev(x=>x+1);return ()=>scene.dispose?.()
  },[])
  useLayoutEffect(()=>{if(sc.current){sc.current.update(p,active.selected);if(lastTab.current!==active.id||liveFit.current){lastTab.current=active.id;liveFit.current=false;sc.current.resetView()}Rev(x=>x+1)}},[p,active.id,active.selected])
+ useLayoutEffect(()=>{if(opening?.project===p&&mode==='design'&&!installation&&sc.current)return showChecks(sc.current,p,opening.rows,false)},[opening,p,mode,installation])
  useLayoutEffect(()=>{
    sc.current?.setPartEditor(partMode&&editableParts.length?m:null,editableParts,exploded,selectedPart?.id)
    if(m?.id===pendingPanelFocus.current){
@@ -597,7 +615,7 @@ function App(){
   const cmd=ctrl?({s:e.shiftKey?'saveAs':'save',o:'open',n:'new',z:e.shiftKey?'redo':'undo',y:'redo',d:'copy',p:'print'} as any)[k]:k==='delete'?'delete':null
   if(cmd){e.preventDefault();actions.current.commands[cmd]()}
  };window.addEventListener('keydown',handler);return ()=>window.removeEventListener('keydown',handler)},[dialog,error])
- const catProps={project:p,selected:m,library,setLibrary,add,addPersonal,openSeller:()=>{setSellerModel(undefined);D('sellerImport')},preset:(s:string)=>openNewDraft(()=>example(s)),custom:()=>D('custom'),hardware:extra}
+ const catProps={project:p,selected:m,library,setLibrary,add,addPersonal,openSeller:()=>{setSellerModel(undefined);D('sellerImport')},preset:(s:string)=>openNewDraft(()=>example(s)),fitPreset,custom:()=>D('custom'),hardware:extra}
  const openAssistant=()=>{switchMode('design');MobileMenu('');setAssistantPrompt('');chooseRobot('help');D('voice-workshop')}
  const robotOnScene=mode==='design'&&!installation&&phonePanel==='scene'&&!partMode
  const mobileScene=()=>{Installation(false);switchMode('design');Tool('select');PhonePanel('scene')}
@@ -674,7 +692,7 @@ function App(){
   </div>
  </div>
  <Palette a={a} m={m} target={!allMaterials&&m?.kind==='panel'?'front':target} setTarget={Target} all={allMaterials} setAll={AllMaterials} apply={material} expand={()=>D('materials')}/></main>
- {installation?<Room2DPanel project={p} scene={sc.current} edit={edit} close={()=>{Installation(false);PhonePanel('scene')}}/>:partMode
+ {installation?<Room2DPanel project={p} scene={sc.current} edit={edit} exportMountingPdf={exportMountingPdf} close={()=>{Installation(false);PhonePanel('scene')}}/>:partMode
    ? <PartInspector module={m} parts={editableParts} part={selectedPart} exploded={exploded} setExploded={setExploded}
        select={setPartId} move={delta=>selectedPart&&updatePart(m.id,selectedPart.id,delta)} resize={resizeDetail} append={addDetail} removeManual={removeDetail} startVoice={()=>D('voice-workshop')} materials={a.materials} changeMaterial={changeDetailMaterial} changeEdges={changePartEdges} close={exitPartEditor}/>
    : <Inspector p={p} m={m} a={a} scene={sc.current} update={update} chooseCarcassThickness={chooseCarcassThickness} resizePanel={(id:string,partId:string,patch:any)=>mutateDetail(id,{kind:'resize',partId,patch})} applyRailsToLowerCabinets={applyRailsToLowerCabinets} mode={switchMode} removeExtra={(id:string)=>extra({id},-1)} materialDialog={(k:string)=>{Target(k);D('materials')}}/>}
@@ -683,17 +701,28 @@ function App(){
  {mode!=='catalog'&&mode!=='design'&&<main className="report-page" ref={report}/>}</div>
  <footer className="status"><span><FileBox size={14}/>{p.name}</span><span>{p.modules.length} modul</span><span>{a.parts.length} detal</span><span>{a.sheets.length} list</span>{a.unplaced?.length>0&&<button onClick={()=>switchMode('nesting')}>{a.unplaced.length} detal sig‘madi</button>}<div className="fill"/><span>{tr("Jami narx")}</span><strong>{money(a.totals.total)}</strong></footer>
  {note&&<div role="status" className="toast"><Check size={16}/>{note}</div>}
+ {opening?.project===p&&mode==='design'&&!installation&&<button type="button" className="outline opening-overlay-dismiss" onClick={()=>Opening(null)}>To‘qnashuv belgilarini yashirish ({opening.rows.length})</button>}
+ {dialog==='kitchenFit'&&<KitchenFit key={fitTemplate} template={fitTemplate}
+   room={fitTemplate===(p.settings?.kitchenTemplate||p.name)?p.room:undefined} runs={fitTemplate===p.settings?.kitchenTemplate?p.settings?.kitchenFitRuns:undefined}
+   close={()=>D('')} apply={(kitchen:any)=>{
+     const title=fitTemplate.replace(/ · \d+ mm · /,' · '+kitchen.room.w+' mm · ')+' · moslangan'
+     D('');Installation(false);openNewDraft(()=>makeKitchenProject(fitTemplate,kitchen,title))
+   }}/>}
+ {dialog==='openings'&&<OpeningCheck scene={sc.current} project={p} close={()=>D('')} highlight={highlightOpenings}/>}
+ {dialog==='facadeComparison'&&<FacadeComparison project={p} analysis={a} stock={stock} close={()=>D('')}/>}
  {dialog==='voice-workshop'?<VoiceWorkshop module={m} part={partMode?selectedPart:undefined} execute={executeLiveVoice} close={()=>D('')} otherAI={()=>D('assistant')}/>:dialog==='workshopPro'?<WorkshopPro project={p} analysis={a} selected={m} edit={workshopEdit} close={()=>D('')} scene={sc.current} openAI={(prompt:string)=>{setAssistantPrompt(prompt);D('assistant')}}/>:dialog==='business'?<BusinessCenter key={p.jobId} project={p} projectKey={active.token?.id||p.jobId} analysis={a} close={()=>D('')} updateProject={edit} createFromVoice={(modules:any[])=>{try{if(!Array.isArray(modules)||!modules.length)throw Error('Natijada loyiha modullari topilmadi. Matnni o‘zgartiring va qayta urinib ko‘ring.');const project=makeProject('Ovozdan tuzilgan loyiha',modules);if(project.modules.length!==modules.length)throw Error('Modullar loyihaga qo‘shilmadi. Qayta urinib ko‘ring.');openNewDraft(()=>project);D('');toast('Yangi loyiha yaratildi — yuqoridagi loyiha tabiga o‘tdim.')}catch(error:any){toast(error?.message||'Loyiha yaratilmadi.');return false}return true}}/>:['wall','releases','remake','hardwareStock','partLabels'].includes(dialog)?<ProductionWorkflow key={dialog}
    type={dialog} project={p} selected={m} analysis={a} close={()=>D('')} applyWall={applyWallPlan}
    exportPdf={exportProductionPdf} approve={approveRelease} saveFile={api.saveFile} edit={edit}/>:['presets','batch','review','assembly'].includes(dialog)?<ProductionTools key={dialog} type={dialog} project={p}
    module={m} analysis={a} close={()=>D('')} applyPreset={useCabinetPreset} applyBatch={applyModuleBatch}
    focus={(id:string)=>{D('');Tool('select');switchMode('design');select(id);sc.current?.focusModule(id)}}
+   openPart={(id:string,partId:string)=>{D('');Installation(false);openPartEditor(id,partId)}}
+   openHardware={()=>D('hardwareStock')}
    openReport={(kind:string,id?:string)=>{D('');Tool('select');if(mode===kind&&report.current){if(id)focusReportPart(report.current,id);renderReport(report.current,kind,p,a,api)}else{pendingReportPart.current=id||'';switchMode(kind)}}}
    saveCard={saveAssemblyCard}/>:['stockfit','usage','market','voice'].includes(dialog)?<InnovationHub type={dialog} project={p} selected={m} analysis={a}
     stock={stock} scene={sc.current} close={()=>D('')} apply={applyInnovation}
     onClone={(copy:any)=>{newTab(parseProject(copy.content),false,copy.token);toast('Shablon nusxasi bulutga saqlandi.')}}
     onPhotoCreate={(draft:any)=>{openNewDraft(()=>withRememberedCarcassThickness(parseProject(JSON.stringify(draft))));D('');toast('Suratdan qoralama ochildi. O‘lchamlarni tekshiring.')}}/>
-    :dialog==='stock'?<div className="scrim"><section className="dialog workshop-stock"><header><h2>{tr("Qoldiq plitalar ombori")}</h2><button onClick={()=>D('')}>{tr("Yopish")}</button></header><div className="dialog-body workshop-form"><StockPanel project={p} state={stock} signature={signature} cut={cut} analysis={a}/></div></section></div>:dialog==='assistant'?<AssistantDialog selectedId={m?.id} onApplyAction={applyAssistantAction} robotMood={robotMood} onRobotMood={chooseRobot} close={()=>{D('');reactRobot(robotMood)}} project={p} initialMode='advice' initialPrompt={assistantPrompt} onCreate={(project:any,keepOpen?:boolean)=>{openNewDraft(()=>withRememberedCarcassThickness(parseProject(JSON.stringify(project))));if(!keepOpen)D('');reactRobot('ready');toast('AI qoralamasi ochildi')}}/>:dialog==='sellerImport'?<SellerImportDialog initialId={sellerModel} api={portfolio} openFile={()=>browserStudio.open()} add={addSeller} newProject={newSeller} close={()=>{setSellerModel(undefined);D('')}}/>:dialog==='portfolio'?<PortfolioDialog project={p} close={()=>D('')} api={portfolio} connectionCode={portfolioDevice} onConnected={()=>{clearDeviceLink();setPortfolioDevice(undefined)}}/>:dialog==='share'?<ShareDialog project={p} projectKey={active.token?.id||p.jobId} price={a.totals.total} close={()=>D('')}/>:dialog&&dialog!=='cloud'&&<Dialog key={dialog} type={dialog} quit={()=>D('')} ok={accept} p={dialog==='close'?tabs.find(s=>s.id===closing.current)?.project||p:p} m={m} a={a} target={!allMaterials&&m?.kind==='panel'?'front':target} allMaterials={allMaterials} setAllMaterials={AllMaterials} setMaterialTarget={Target}/> }
+    :dialog==='stock'?<div className="scrim"><section className="dialog workshop-stock"><header><h2>{tr("Qoldiq plitalar ombori")}</h2><button onClick={()=>D('')}>{tr("Yopish")}</button></header><div className="dialog-body workshop-form"><StockPanel project={p} state={stock} signature={signature} cut={cut} analysis={a}/></div></section></div>:dialog==='assistant'?<AssistantDialog selectedId={m?.id} onApplyAction={applyAssistantAction} robotMood={robotMood} onRobotMood={chooseRobot} close={()=>{D('');reactRobot(robotMood)}} project={p} initialMode='advice' initialPrompt={assistantPrompt} onCreate={(project:any,keepOpen?:boolean)=>{openNewDraft(()=>withRememberedCarcassThickness(parseProject(JSON.stringify(project))));if(!keepOpen)D('');reactRobot('ready');toast('AI qoralamasi ochildi')}}/>:dialog==='sellerImport'?<SellerImportDialog initialId={sellerModel} api={portfolio} openFile={()=>browserStudio.open()} add={addSeller} newProject={newSeller} close={()=>{setSellerModel(undefined);D('')}}/>:dialog==='portfolio'?<PortfolioDialog project={p} close={()=>D('')} api={portfolio} connectionCode={portfolioDevice} onConnected={()=>{clearDeviceLink();setPortfolioDevice(undefined)}}/>:dialog==='share'?<ShareDialog project={p} projectKey={active.token?.id||p.jobId} price={a.totals.total} close={()=>D('')}/>:dialog&&!['cloud','kitchenFit','openings','facadeComparison'].includes(dialog)&&<Dialog key={dialog} type={dialog} quit={()=>D('')} ok={accept} p={dialog==='close'?tabs.find(s=>s.id===closing.current)?.project||p:p} m={m} a={a} target={!allMaterials&&m?.kind==='panel'?'front':target} allMaterials={allMaterials} setAllMaterials={AllMaterials} setMaterialTarget={Target}/> }
  {error&&<div className="scrim"><section className="dialog"><header><h2>Amalni bajarib bo‘lmadi</h2></header><div className="dialog-body"><p>{error}</p><button className="primary" onClick={()=>E('')}>{tr("Yopish")}</button></div></section></div>}
  </div>
 }
