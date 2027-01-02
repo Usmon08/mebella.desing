@@ -7,6 +7,7 @@ import { el, n, money, dimensions, section, summary, table, field, select, empty
 import { partsTable, partsPanel, sheetCard, unplacedBlock, nestingPanel, estimatePanel, costRows, worktopHeaders, worktopCostRows, worktopCostTable, glassCostTable, consumableHeaders, consumableCostRows, consumableCostTable, drillingCostReport, drillingCostSettings, drillingCostExport } from './tables.js';
 import { drillingDrawing, svgText } from './drawings.js';
 import {drillEditor,deleteDrill,resetDrills} from './drillEditor.js';
+import {drillSurfaces,surfaceById,holesOnSurface,isEdgeSurface} from '../core/drillSurfaces.js';
 import { gibRows, compactRows, gibHeaders, compactHeaders, gibCSV, csvText, partDXF } from './exports.js';
 import { worktopPanel } from './worktop.js';
 import { estimateXlsx, productionZip, drillingCostXlsx } from './archive.js';
@@ -112,27 +113,42 @@ function drillingPanel(project,a,api,state) {
   const draw = () => {
     state.part = picker.value;
     const part = a.parts.find(p => p.id === picker.value) || selected;
-    const holes = byPart.get(part.id) || [];
+    const allHoles=byPart.get(part.id)||[];
+    const surface=surfaceById(state.drillSurface).id;
+    const holes=holesOnSurface(allHoles,surface);
+    const surfaceName=tr(surfaceById(surface).label);
+    const surfaceTabs=el('div','rp-drill-surfaces');
+    surfaceTabs.setAttribute('role','group');surfaceTabs.setAttribute('aria-label',tr('Presadka yuzasi'));
+    for(const item of drillSurfaces){
+      const control=button(item.label,()=>{state.drillSurface=item.id;state.drillEditing=null;draw();});
+      control.setAttribute('aria-pressed',String(item.id===surface));control.dataset.surface=item.id;
+      control.append(el('small','',String(holesOnSurface(allHoles,item.id).length)));
+      surfaceTabs.append(control);
+    }
     const mod=project.modules.find(m=>m.id===part.moduleId);
     const finish=()=>{state.drillEditing=null;draw();};
     const validType = type => ({confirmat:'Konfirmat',dowel:'Shkant',hinge:'Petlya',shelf:'Raf tutqichi',runner:'Rels',handle:'Ruchka'}[type] || type);
-    const figure = section(part.code+' · '+part.moduleName + ' / ' + part.name,
-      el('div','rp-figure rp-drill-figure',drillingDrawing(part,holes)),
-      note('0,0 chap pastki burchakda. X o‘ngga, Y yuqoriga o‘sadi. Qirra teshiklarida X/Y — kirish nuqtasi: X=0 chap, X=eni o‘ng qirra. Teshik o‘qi qalinlikning yarmida ('+n(part.t/2)+' mm). Punktir chuqurlikni, strelka teshish yo‘nalishini bildiradi. Barcha o‘lchamlar mm.'));
+    const figure = section(part.code+' · '+part.moduleName+' / '+part.name+' · '+surfaceName,
+      el('div','rp-figure rp-drill-figure',drillingDrawing(part,allHoles,1,surface)),
+      note(isEdgeSurface(surface)?`Qirra ${n(part.t)} mm · teshik markazi ${n(part.t/2)} mm. Jadvaldagi X/Y — asl detal koordinatalari, chuqurlik qirradan ichkariga.`:
+        surface==='back'?'Orqa yuza: X o‘ngdan chapga, Y pastdan yuqoriga. Jadval va eksportda old yuzaning asl X/Y koordinatalari saqlanadi.':
+        '0,0 chap pastki burchakda. X o‘ngga, Y yuqoriga o‘sadi. Qirra teshiklarida X/Y — kirish nuqtasi. Teshik o‘qi qalinlikning yarmida ('+n(part.t/2)+' mm). Barcha o‘lchamlar mm.')); 
     const schedule = section('Teshik koordinatalari', holes.length ? table(['№','Teshik','Yuza','X','Y','Ø','Chuqurlik',...(api.updateModule?['Tahrir']:[])],
-      holes.map((h,i) => [i+1,h.label || validType(h.type),h.face,n(h.x),n(h.y),n(h.diameter),typeof h.depth === 'number' ? n(h.depth) : h.depth,
+      holes.map((h,i) => [i+1,h.label || validType(h.type),tr(h.face==='Tashqi yuza'?'Orqa yuza · tashqi':h.face==='Ichki yuza'?'Old yuza · ichki':h.face),n(h.x),n(h.y),n(h.diameter),typeof h.depth === 'number' ? n(h.depth) : h.depth,
         ...(api.updateModule?[el('div','rp-actions',button('Tahrirlash',()=>openEditor(h.id)),button('O‘chirish',()=>{deleteDrill(mod,h,api);state.drillEditing=null;}))]:[])])) :
       empty('Bu detalda presadka teshiklari yo‘q.'));
+    schedule.classList.add('rp-drill-schedule');
     const stem = part.code+'_presadka';
+    const viewStem=surface==='all'?stem:stem+'_'+surface;
     const tools = el('div','rp-actions',
-      saveButton('SVG yuklash',api,() => stem+'.svg',() => svgText(drillingDrawing(part,holes,Number(scale.value)))),
-      saveButton('DXF yuklash',api,() => stem+'.dxf',() => partDXF(part,holes)),
-      printButton('Chizmani A4 bosish',project,api,() => stage(project,'Presadka · '+part.name,[figure.cloneNode(true),schedule.cloneNode(true)])));
+      saveButton('SVG yuklash',api,() => viewStem+'.svg',() => svgText(drillingDrawing(part,allHoles,Number(scale.value),surface))),
+      saveButton('DXF · barcha yuzalar',api,() => stem+'.dxf',() => partDXF(part,allHoles)),
+      printButton('Chizmani A4 bosish',project,api,() => stage(project,'Presadka · '+part.name+' · '+surfaceName,[figure.cloneNode(true),schedule.cloneNode(true)])));
     if (api.select) tools.append(button('Modulni 3D sahnada ochish',() => api.select(part.moduleId)));
-    if(api.updateModule)tools.append(button('Teshik qo‘shish',()=>openEditor('new'),true),button('Avtomatik presadkaga qaytarish',()=>{resetDrills(mod,part,api);state.drillEditing=null;}));
+    if(api.updateModule){tools.append(button('Teshik qo‘shish',()=>openEditor('new'),true));if(surface==='all')tools.append(button('Avtomatik presadkaga qaytarish',()=>{resetDrills(mod,part,api);state.drillEditing=null;}));}
     const editing=holes.find(h=>h.id===state.drillEditing);
-    area.replaceChildren(summary([['Zagotovka',dimensions(part.w,part.h,part.t)+' mm'],['Teshiklar',holes.length],['Detal presadkasi · alohida',money(drillingCostExport(holes,rates).at(-1)[3])]]),tools,
-      ...(api.updateModule&&(editing||state.drillEditing==='new')?[drillEditor(part,editing,mod,api,finish)]:[]),figure,schedule);
+    area.replaceChildren(summary([['Zagotovka',dimensions(part.w,part.h,part.t)+' mm'],['Teshiklar',`${holes.length} / ${allHoles.length}`],['Detal presadkasi · alohida',money(drillingCostExport(allHoles,rates).at(-1)[3])]]),surfaceTabs,tools,
+      ...(api.updateModule&&(editing||state.drillEditing==='new')?[drillEditor(part,editing,mod,api,finish,surface)]:[]),figure,schedule);
   };
   picker.onchange = ()=>{state.drillEditing=null;draw();};
   draw();
